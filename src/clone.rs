@@ -2,7 +2,7 @@
 
 use crate::args::parse_args;
 use crate::context::ExecutionContext;
-use crate::fetch::{fetch_by_id, fetch_upstream};
+use crate::fetch::{download_lfs, fetch_by_id, fetch_upstream};
 use crate::message::{self, Message, KNOWN};
 use crate::repo::*;
 use crate::state::*;
@@ -75,6 +75,16 @@ fn upstream_branch_to_clone(
         .or(recorded_default)
         .unwrap_or(container_default)
         .to_string()
+}
+
+/// Downloads the Git LFS content of <commit> from <url>, before <path> gets
+/// it checked out, and fails if that fails.
+fn download_lfs_for(path: &str, url: &str, commit: &str) -> Res<()> {
+    if let Err(output) = download_lfs(url, commit) {
+        eprint_text(&format!("{output}\n"));
+        return die(format!("{path}: Git LFS download failed"));
+    }
+    Ok(())
 }
 
 /// Prints the git output of a fetch and fails if it failed.
@@ -633,6 +643,7 @@ fn clone_url(repo: &mut Repo, merge: bool) -> Res<i32> {
         }
     }
 
+    download_lfs_for(&path, &url, &target)?;
     let blob = InitialState {
         path: &path,
         url: &url,
@@ -802,6 +813,7 @@ fn clone_from_submodule(repo: &mut Repo, path: &str, recursive: bool) -> Res<i32
         }
     }
 
+    download_lfs_for(&path, &url, &commit)?;
     let blob = InitialState {
         path: &path,
         url: &url,
