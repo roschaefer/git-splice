@@ -29,6 +29,10 @@ impl Repo<'_> {
             )),
             Uncommitted::NoChanges => {}
         }
+        let mirrors = self.mirror_difference(path)?;
+        if !mirrors.is_empty() {
+            log_warn(format!("{path}: {mirrors}"));
+        }
         let c = self.classify_splice(path, branch)?;
         let label = c.upstream_label.clone();
         let option = self.upstream_option(path);
