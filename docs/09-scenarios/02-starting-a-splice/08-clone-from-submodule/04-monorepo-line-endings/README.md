@@ -177,11 +177,12 @@ $ printf 'echo test\r\n' >>vendor/a/build.bat && git commit -q -a -m "test in bu
 $ git splice status
 On branch main
 
-  ahead 1  vendor/a
+  ahead 1  vendor/a  attributes differ from upstream's: build.bat: text set here, unspecified in upstream, eol crlf here, unspecified in upstream
 ```
 
 ```scrut
 $ git splice push vendor/a
+??   vendor/a: attributes differ from upstream's: build.bat: text set here, unspecified in upstream, eol crlf here, unspecified in upstream
 ok   vendor/a: pushed 8f5490f to main
 ```
 

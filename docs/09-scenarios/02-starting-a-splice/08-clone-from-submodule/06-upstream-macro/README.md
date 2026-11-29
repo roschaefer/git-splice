@@ -210,11 +210,12 @@ $ printf 'echo start\r\necho test\r\n' >vendor/a/start.cmd && git commit -q -a -
 $ git splice status
 On branch main
 
-  ahead 1  vendor/a
+  ahead 1  vendor/a  attributes differ from upstream's: start.cmd: text unspecified here, set in upstream, eol unspecified here, crlf in upstream
 ```
 
 ```scrut
 $ git splice push vendor/a
+??   vendor/a: attributes differ from upstream's: start.cmd: text unspecified here, set in upstream, eol unspecified here, crlf in upstream
 ok   vendor/a: pushed 40de4e8 to main
 ```
 

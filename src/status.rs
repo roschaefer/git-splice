@@ -163,6 +163,11 @@ fn classify_row(repo: &mut Repo, path: &str, branch: &str) -> Res<Row> {
         Uncommitted::Failed => "could not check for uncommitted changes (git status failed)",
         Uncommitted::NoChanges => "",
     };
+    let attributes = crate::attributes::describe(path);
+    if !attributes.is_empty() {
+        add_hint(&mut hint, &attributes);
+        rank = rank.min(QUIET_RANK - 1);
+    }
     if !uncommitted.is_empty() {
         add_hint(&mut hint, uncommitted);
         // Uncommitted changes need the user even where the splice doesn't.

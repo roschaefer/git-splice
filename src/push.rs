@@ -29,6 +29,10 @@ impl Repo<'_> {
             )),
             Uncommitted::NoChanges => {}
         }
+        let attributes = crate::attributes::describe(path);
+        if !attributes.is_empty() {
+            log_warn(format!("{path}: {attributes}"));
+        }
         let c = self.classify_splice(path, branch)?;
         let label = c.upstream_label.clone();
         let option = self.upstream_option(path);

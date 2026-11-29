@@ -2,6 +2,7 @@
 //! checks drawings against what it does.
 
 pub mod args;
+pub mod attributes;
 pub mod clone;
 pub mod context;
 pub mod diff;
