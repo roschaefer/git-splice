@@ -635,18 +635,28 @@ impl Repo<'_> {
         if self.remake_synced_from(path, "HEAD", synced, path) {
             return true;
         }
-        let mut dir = path.to_string();
-        while let Some(above) = splice_above_in("HEAD", &dir) {
-            dir = above.clone();
-            let above_synced = splice_config(&above, "commit", "HEAD");
-            if above_synced.is_empty() || !commit_here(&above_synced) {
-                continue;
-            }
-            let inner = &path[above.len() + 1..];
-            if splice_config(inner, "commit", &above_synced) == synced
-                && self.remake_synced_from(inner, &above_synced, synced, path)
-            {
-                return true;
+        let lineage = splice_lineage(path, "HEAD");
+        let mut segments = lineage.moves;
+        segments.push(Segment {
+            path: lineage.path,
+            range: lineage.upper,
+        });
+        for segment in segments {
+            let upper = upper_of(&segment.range);
+            let mut dir = segment.path.clone();
+            while let Some(above) = splice_above_in(upper, &dir) {
+                dir = above.clone();
+                let above_synced = splice_config(&above, "commit", upper);
+                if above_synced.is_empty() || !commit_here(&above_synced) {
+                    continue;
+                }
+                let inner = &segment.path[above.len() + 1..];
+                if same_splice(inner, &above_synced, upper, &segment.path)
+                    && splice_config(inner, "commit", &above_synced) == synced
+                    && self.remake_synced_from(inner, &above_synced, synced, path)
+                {
+                    return true;
+                }
             }
         }
         false
