@@ -4,9 +4,9 @@ use crate::repo::*;
 use crate::util::*;
 
 impl Repo<'_> {
-    /// Classifies the splice's sync state while the monorepo is on <branch>,
-    /// into `c`. Status, merge, push, diff and log all need it.
-    pub fn classify_splice(&mut self, path: &str, branch: &str) -> Res<()> {
+    /// Classifies the splice's sync state while the monorepo is on <branch>.
+    /// Status, merge, push, diff and log all need it.
+    pub fn classify_splice(&mut self, path: &str, branch: &str) -> Res<Classified> {
         self.require_splice_upstream(path)?;
         let target = self.resolve_upstream_target(path, branch)?;
         let mut c = Classified {
@@ -16,9 +16,8 @@ impl Repo<'_> {
             target: target.clone(),
             ..Classified::default()
         };
-        let result = self.classify_into(path, &target, &mut c);
-        self.c = c;
-        result
+        self.classify_into(path, &target, &mut c)?;
+        Ok(c)
     }
 
     fn classify_into(&mut self, path: &str, target: &Target, c: &mut Classified) -> Res<()> {
@@ -128,29 +127,35 @@ impl Repo<'_> {
 
     /// For a splice whose upstream lacks the current branch, compares the
     /// rebuild with upstream's default branch instead, as a PR from the branch
-    /// would, into `d`. Commits from the monorepo branch the current one was
-    /// cut from count too: upstream may never have taken them.
-    pub fn compare_with_default_branch(&mut self, path: &str) -> Res<()> {
-        self.d = Compared {
+    /// would. Commits from the monorepo branch the current one was cut from
+    /// count too: upstream may never have taken them. A failure comes with the
+    /// default branch's name, if known, for the message.
+    pub fn compare_with_default_branch(&mut self, path: &str) -> Result<Compared, (Fail, String)> {
+        let mut d = Compared {
             new_commits: "0".to_string(),
             behind_commits: "0".to_string(),
             ..Compared::default()
         };
+        match self.compare_into(path, &mut d) {
+            Ok(()) => Ok(d),
+            Err(failure) => Err((failure, d.default_branch)),
+        }
+    }
+
+    fn compare_into(&mut self, path: &str, d: &mut Compared) -> Res<()> {
         let target = self.resolve_default_target(path, None)?;
-        // Set by the caller's classify_splice for messages of the same splice.
-        self.c.target = target.clone();
         if target.name.is_empty() {
             return Err(Fail::Soft);
         }
-        self.d.default_branch = target.label();
+        d.default_branch = target.label();
         let rebuilt = contained(self.splice_rebuild(path))?;
-        self.d.rebuilt = rebuilt.unwrap_or_default();
-        if self.d.rebuilt.is_empty() {
+        d.rebuilt = rebuilt.unwrap_or_default();
+        if d.rebuilt.is_empty() {
             return Ok(());
         }
-        let rebuilt = self.d.rebuilt.clone();
+        let rebuilt = d.rebuilt.clone();
         if commit_of(&target.reference).is_some() {
-            self.d.default_ref = target.reference.clone();
+            d.default_ref = target.reference.clone();
             let counts = git(&[
                 "rev-list",
                 "--left-right",
@@ -160,15 +165,15 @@ impl Repo<'_> {
             .out()
             .ok_or(Fail::Soft)?;
             let mut counts = counts.split_whitespace();
-            self.d.new_commits = counts.next().unwrap_or("0").to_string();
-            self.d.behind_commits = counts.next().unwrap_or("0").to_string();
+            d.new_commits = counts.next().unwrap_or("0").to_string();
+            d.behind_commits = counts.next().unwrap_or("0").to_string();
             if let Some(base) = git(&["merge-base", &rebuilt, &target.reference]).out() {
                 if tree_of(&rebuilt) == tree_of(&base) {
-                    self.d.no_changes = true;
+                    d.no_changes = true;
                 }
             }
         } else {
-            self.d.new_commits = git(&["rev-list", "--count", &rebuilt])
+            d.new_commits = git(&["rev-list", "--count", &rebuilt])
                 .out()
                 .ok_or(Fail::Soft)?;
         }
@@ -177,10 +182,10 @@ impl Repo<'_> {
 
     /// What's known when the splice's synced commit isn't here: a fetch gets it
     /// unless upstream lacks it.
-    pub fn missing_synced_message(&self, path: &str) -> String {
+    pub fn missing_synced_message(&self, path: &str, synced: &str) -> String {
         format!(
             "synced commit {} isn't here -- run 'git splice fetch {}{path}', or check that upstream has it",
-            short(&self.c.synced),
+            short(synced),
             self.upstream_option(path)
         )
     }
@@ -216,7 +221,7 @@ pub const REGULAR_FILE: &str = "100644";
 /// in [splice], e.g. "commit"; others are given in full, e.g.
 /// "upstream.origin.url".
 pub fn state_blob_in(path: &str, rev: &str, settings: &[(&str, &str)]) -> Res<String> {
-    let file = Temp::new();
+    let file = contained(Temp::new())?;
     let current = git(&["cat-file", "blob", &format!("{rev}:{path}/{STATE_FILE}")])
         .q()
         .bytes()
@@ -250,6 +255,47 @@ pub fn state_blob(path: &str, settings: &[(&str, &str)]) -> Res<String> {
     state_blob_in(path, "HEAD", settings)
 }
 
+/// The state file a new splice at <path> starts with: of upstream <url>,
+/// synced at <commit>, if upstream has one yet, with the default upstream's
+/// <default_branch> and <pin>, where it has them.
+pub struct InitialState<'a> {
+    pub path: &'a str,
+    pub url: &'a str,
+    pub commit: Option<&'a str>,
+    pub default_branch: Option<&'a str>,
+    pub pin: Option<&'a str>,
+}
+
+impl InitialState<'_> {
+    /// The state file as a blob, under a new splice id. Like state_blob, it
+    /// starts from <path>/.splice at HEAD, which a new splice has none of.
+    pub fn blob(&self) -> Res<String> {
+        let id = new_splice_id(self.path, self.url, self.commit.unwrap_or_default());
+        let settings = self.settings(&id);
+        let settings: Vec<(&str, &str)> = settings
+            .iter()
+            .map(|(key, value)| (key.as_str(), *value))
+            .collect();
+        state_blob(self.path, &settings).map_err(|_| Fail::Hard)
+    }
+
+    /// The state file's settings, as state_blob takes them: only those with a
+    /// value.
+    fn settings<'a>(&'a self, id: &'a str) -> Vec<(String, &'a str)> {
+        let upstream = |key: &str| format!("upstream.{DEFAULT_UPSTREAM}.{key}");
+        [
+            ("id".to_string(), Some(id)),
+            ("commit".to_string(), self.commit),
+            (upstream("url"), Some(self.url)),
+            (upstream("default-branch"), self.default_branch),
+            (upstream("default-pin"), self.pin),
+        ]
+        .into_iter()
+        .filter_map(|(key, value)| Some((key, value?)))
+        .collect()
+    }
+}
+
 /// Tree <tree> (or commit <tree>'s) with each (folder, tree) of <folders> in
 /// place of that folder (none: no folder), then each (file, blob) of <files>
 /// written as a regular file. Uses a temporary index, so neither the worktree
@@ -262,7 +308,7 @@ pub fn tree_with(
     if folders.is_empty() && files.is_empty() {
         return Ok(tree.to_string());
     }
-    let index = Temp::new();
+    let index = contained(Temp::new())?;
     let indexed = |args: &[&str]| git(args).env("GIT_INDEX_FILE", &index.path);
     let mut ok = indexed(&["read-tree", tree]).ok();
     for (folder, content) in folders {
@@ -424,4 +470,81 @@ pub fn new_splice_id(path: &str, url: &str, commit: &str) -> String {
         .out()
         .unwrap_or_default();
     id[..id.len().min(16)].to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn initial_state<'a>() -> InitialState<'a> {
+        InitialState {
+            path: "vendor/lib",
+            url: "https://example.com/lib.git",
+            commit: None,
+            default_branch: None,
+            pin: None,
+        }
+    }
+
+    #[test]
+    fn initial_state_without_commit_default_branch_or_pin_leaves_those_keys_out() {
+        let state = initial_state();
+        let settings = state.settings("0123456789abcdef");
+        assert_eq!(
+            settings,
+            [
+                ("id".to_string(), "0123456789abcdef"),
+                (
+                    format!("upstream.{DEFAULT_UPSTREAM}.url"),
+                    "https://example.com/lib.git"
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn initial_state_records_its_commit_default_branch_and_pin_for_the_default_upstream() {
+        let state = InitialState {
+            commit: Some("c0ffee"),
+            default_branch: Some("trunk"),
+            pin: Some("v1.0"),
+            ..initial_state()
+        };
+        let settings = state.settings("0123456789abcdef");
+        assert_eq!(
+            settings[1..],
+            [
+                ("commit".to_string(), "c0ffee"),
+                (
+                    format!("upstream.{DEFAULT_UPSTREAM}.url"),
+                    "https://example.com/lib.git"
+                ),
+                (
+                    format!("upstream.{DEFAULT_UPSTREAM}.default-branch"),
+                    "trunk"
+                ),
+                (format!("upstream.{DEFAULT_UPSTREAM}.default-pin"), "v1.0"),
+            ]
+        );
+    }
+
+    #[test]
+    fn initial_state_blob_holds_only_the_keys_it_has_values_for() {
+        use crate::util::test_repo::{git, with_repository};
+        with_repository(|| {
+            git(&["commit", "-q", "--allow-empty", "-m", "start"]);
+            let state = InitialState {
+                commit: Some("c0ffee"),
+                ..initial_state()
+            };
+            let blob = state.blob().unwrap();
+            let file = Temp::new().unwrap();
+            std::fs::write(&file.path, git(&["cat-file", "blob", &blob])).unwrap();
+            let keys = git(&["config", "--file", &file.str(), "--name-only", "--list"]);
+            assert_eq!(
+                keys,
+                format!("splice.id\nsplice.commit\nupstream.{DEFAULT_UPSTREAM}.url")
+            );
+        });
+    }
 }
