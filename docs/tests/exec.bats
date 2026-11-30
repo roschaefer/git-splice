@@ -87,7 +87,7 @@ nested_updates() {
   cd "$monorepo"
   run splice push --exec true --exec false vendor/a
   [ "$status" -ne 0 ]
-  [[ "$output" == *"--exec can be given once; it runs one shell command"* ]]
+  [[ "$output" == *"--exec"*"cannot be used multiple times"* ]]
 }
 
 @test "exec: a pull hook that changes HEAD, the configuration, a tracked file or the index stops the pull" {

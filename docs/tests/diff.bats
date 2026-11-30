@@ -224,8 +224,8 @@ diff_in_terminal() {
   scenario_push_ahead "$monorepo" "$upstream"
   cd "$monorepo"
   run splice diff --name-only
-  [ "$status" -eq 1 ]
-  [[ "$output" == *"unknown option: --name-only"* ]]
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"unexpected argument '--name-only'"* ]]
 }
 
 @test "diff: a path after -- that looks like an option is still a path" {

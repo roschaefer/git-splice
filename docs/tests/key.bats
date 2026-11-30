@@ -101,21 +101,21 @@ setup() {
   scenario_up_to_date "$monorepo" "$upstream"
   cd "$monorepo"
   run splice key vendor/a --upstream
-  [ "$status" -eq 1 ]
-  [ "$output" = "!!   --upstream needs an upstream's name" ]
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"a value is required for '--upstream"* ]]
   run splice key --upstream= vendor/a
-  [ "$status" -eq 1 ]
+  [ "$status" -ne 0 ]
 }
 
 @test "--upstream: refused by commands that don't sync with an upstream" {
   scenario_up_to_date "$monorepo" "$upstream"
   cd "$monorepo"
   run splice clone --upstream origin "$upstream" vendor/b
-  [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   unknown option: --upstream" ]]
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"unexpected argument '--upstream'"* ]]
   run splice init --upstream=origin vendor/b "$upstream"
-  [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   unknown option: --upstream" ]]
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"unexpected argument '--upstream'"* ]]
 }
 
 @test "key: takes the path in any spelling the other commands take" {
