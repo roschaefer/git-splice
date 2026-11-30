@@ -204,9 +204,9 @@ fn default_branch_lacking(repo: &mut Repo, path: &str, c: &Classified) -> Option
     if n == "0" {
         return None;
     }
-    let plural = if n == "1" { "" } else { "s" };
     Some(format!(
-        "{n} commit{plural} behind upstream's '{}'",
+        "{} behind upstream's '{}'",
+        commits(&n),
         default.label()
     ))
 }
