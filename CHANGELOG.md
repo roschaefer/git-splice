@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.25.0](https://github.com/roschaefer/git-splice/compare/v0.24.1...v0.25.0) (2026-11-30)
+
+
+### Features
+
+* **cli:** print a short summary for -h, the full reference for --help ([#596](https://github.com/roschaefer/git-splice/issues/596)) ([83e6f2b](https://github.com/roschaefer/git-splice/commit/83e6f2b9b46c6c313d7bef14df04480e1f480ffa)), closes [#280](https://github.com/roschaefer/git-splice/issues/280)
+* **status:** count the default branch's commits a splice on another upstream branch lacks ([#597](https://github.com/roschaefer/git-splice/issues/597)) ([f1746a0](https://github.com/roschaefer/git-splice/commit/f1746a037efea21126644a2a2c2c7c0cfbe997ff)), closes [#222](https://github.com/roschaefer/git-splice/issues/222)
+
+
+### Bug Fixes
+
+* **help:** show the general usage manual by default ([#611](https://github.com/roschaefer/git-splice/issues/611)) ([07b6c3e](https://github.com/roschaefer/git-splice/commit/07b6c3e2a05946b911e571617db7d0e754935ae2))
+* **paths:** name at most five splices when asking which one ([#585](https://github.com/roschaefer/git-splice/issues/585)) ([d471fce](https://github.com/roschaefer/git-splice/commit/d471fce796aeddab34faa02a1980e1c856f887fb))
+* **pull:** report a splice below whose synced commit is missing on a retry ([#588](https://github.com/roschaefer/git-splice/issues/588)) ([c874486](https://github.com/roschaefer/git-splice/commit/c8744861368bfefcb0766e351a83dcd2b2283f57)), closes [#274](https://github.com/roschaefer/git-splice/issues/274)
+* **rebuild,merge:** fail when a nested splice's .splice can't be written ([#604](https://github.com/roschaefer/git-splice/issues/604)) ([2937888](https://github.com/roschaefer/git-splice/commit/29378883a2714e5f77dbf3df86ade771ccc5f65b)), closes [#601](https://github.com/roschaefer/git-splice/issues/601)
+* **state:** make a nested synced commit again from the upstream above ([#594](https://github.com/roschaefer/git-splice/issues/594)) ([84bcea2](https://github.com/roschaefer/git-splice/commit/84bcea2c17dc4f2c72f647833f8e66b93d05208b))
+* **state:** make a synced commit again after the splice moved since its bump ([#590](https://github.com/roschaefer/git-splice/issues/590)) ([42e5196](https://github.com/roschaefer/git-splice/commit/42e5196984a5d96aa7b92f9569c6054ae4fcf475)), closes [#466](https://github.com/roschaefer/git-splice/issues/466)
+* **status:** stop calling remade commits this branch's own ([#620](https://github.com/roschaefer/git-splice/issues/620)) ([39b54b1](https://github.com/roschaefer/git-splice/commit/39b54b1ae58e652b18694cdae153c27b8815a054))
+* **website:** show apostrophes in image alt text instead of &[#39](https://github.com/roschaefer/git-splice/issues/39); ([#603](https://github.com/roschaefer/git-splice/issues/603)) ([1528337](https://github.com/roschaefer/git-splice/commit/1528337690b3c93fdcc3c0a4d7a43f4e36f929a2)), closes [#172](https://github.com/roschaefer/git-splice/issues/172)
+
 ## [0.24.1](https://github.com/roschaefer/git-splice/compare/v0.24.0...v0.24.1) (2026-11-27)
 
 
