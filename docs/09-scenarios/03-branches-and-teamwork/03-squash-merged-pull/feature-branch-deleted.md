@@ -24,7 +24,8 @@ $ source "$TESTDIR/../../readme-setup.sh"
 ```scrut
 $ build_scenario scenario_squash_merged_pull &&
 >   MONOREPO="$PWD" &&
->   f="$(git rev-parse --short refs/splices/upstream/heads/feature)"
+>   f="$(git rev-parse --short refs/splices/upstream/heads/feature)" &&
+>   rebuilt="$(git splice rebuild vendor/a)"
 ```
 
 <div align="center">
@@ -73,6 +74,25 @@ $ git reflog expire --expire-unreachable=now --all &&
 fatal: Not a valid object name 1ee7bf7
 [128]
 ```
+
+The gap in the upstream history is *f*: the monorepo's *s* and *c*
+still contain its files, and `.splice` still records its hash, but the
+commit object is gone. The unreferenced rebuilt copy *c'* is gone too.
+
+<div align="center">
+
+![The monorepo's a, s and c remain, with H at c; only k remains on the upstream's main, while f and the rebuilt c prime are marked as deleted by git gc; .splice still records f](synced-commit-pruned.drawio.svg)
+
+</div>
+
+<!--
+```scrut
+$ ! git cat-file -e "$rebuilt" 2>/dev/null &&
+>   check_drawing "$TESTDIR/synced-commit-pruned.drawio.svg" \
+>     a=HEAD~2 k=refs/splices/upstream/heads/main
+ok   synced-commit-pruned.drawio.svg: 4 commits, 4 arrows, 2 boxes, 1 lanes
+```
+-->
 
 Every command that needs the synced commit stops:
 

@@ -10,10 +10,6 @@ A squash merge keeps the content and drops the history. With `git subtree`,
 that lost the sync point. Here *s* itself changed `.splice`, so it is B, and
 the rebuild starts at *f*.
 
-Only the upstream's `feature` has *f*. If the upstream deletes it
-before the next push, `git gc` can delete *f*:
-[feature branch deleted upstream](feature-branch-deleted.md).
-
 ## Output
 
 <!--
@@ -75,3 +71,9 @@ c: local change
 f: upstream feature work
 seed
 ```
+
+## Related scenario
+
+[Feature branch deleted upstream](feature-branch-deleted.md) shows what
+happens if the upstream deletes `feature` before the push and the
+monorepo garbage collects the synced commit.
