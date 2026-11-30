@@ -90,12 +90,12 @@ impl Repo<'_> {
             let fetched = git(&["merge-base", &c.synced, &c.target_ref])
                 .out()
                 .unwrap_or_default();
-            let own = git(&["rev-list", "--count", &format!("{fetched}..{}", c.synced)])
+            let on_top = git(&["rev-list", "--count", &format!("{fetched}..{}", c.synced)])
                 .out()
                 .unwrap_or_default();
-            let plural = if own == "1" { "" } else { "s" };
+            let plural = if on_top == "1" { "" } else { "s" };
             log_warn(format!(
-                "{path}: synced commit {} isn't on {} -- made it again here: {} and {own} commit{plural} on top",
+                "{path}: synced commit {} isn't on {} -- made it again here: {} and {on_top} commit{plural} on top",
                 short(&c.synced),
                 c.upstream_label,
                 short(&fetched)
