@@ -98,7 +98,7 @@ pub fn parse_args(usage: &str, allowed: &str, argv: &[String]) -> Res<Args> {
                 .allow_hyphen_values(true);
         } else {
             arg = arg.long(option.trim_start_matches("--").to_string());
-            if *option != "--exec" {
+            if !["--exec", "--shortlog"].contains(option) {
                 arg = arg.overrides_with(option.to_string());
             }
         }

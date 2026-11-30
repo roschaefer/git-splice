@@ -158,6 +158,22 @@ Upstream: $old..$new" ]
   [ "$(git rev-parse HEAD)" = "$before" ]
 }
 
+@test "message template: repeated --shortlog is refused before fetching or changing the monorepo" {
+  scenario_pull_ahead "$monorepo" "$upstream"
+  seed_bare_repo "$upstream" "not fetched yet"
+  cd "$monorepo"
+  local before refs_before first
+  before="$(git rev-parse HEAD)"
+  refs_before="$(git for-each-ref --format='%(refname) %(objectname)' refs/splices/)"
+  for first in bad all; do
+    run splice pull --shortlog "$first" --shortlog=0 --message-template '{command} {path}' vendor/a
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"--shortlog"*"cannot be used multiple times"* ]]
+    [ "$(git rev-parse HEAD)" = "$before" ]
+    [ "$(git for-each-ref --format='%(refname) %(objectname)' refs/splices/)" = "$refs_before" ]
+  done
+}
+
 @test "message template: --shortlog needs --message-template, as only a template has a {shortlog}, the way --track needs --branch" {
   scenario_pull_ahead "$monorepo" "$upstream"
   cd "$monorepo"
