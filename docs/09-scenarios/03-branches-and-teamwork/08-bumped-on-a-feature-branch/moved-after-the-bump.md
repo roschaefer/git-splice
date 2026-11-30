@@ -66,7 +66,7 @@ ok   libs/a fetched
 
 ```scrut
 $ git splice status libs/a
-??   libs/a: synced commit c625212 isn't on main -- made it again here: e859a6b and 1 commit of this branch's own
+??   libs/a: synced commit c625212 isn't on main -- made it again here: e859a6b and 1 commit on top
 On branch main
 
   ahead 1  libs/a

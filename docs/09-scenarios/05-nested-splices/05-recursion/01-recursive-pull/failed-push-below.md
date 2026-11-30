@@ -131,7 +131,7 @@ is its own:
 
 ```scrut
 $ git splice status
-??   c: synced commit 30bd30a isn't on main -- made it again here: 8c169b6 and 1 commit of this branch's own
+??   c: synced commit 30bd30a isn't on main -- made it again here: 8c169b6 and 1 commit on top
 On branch main
 
   ahead 1, behind 1  c
@@ -139,7 +139,7 @@ On branch main
 
 ```scrut
 $ git splice log c
-??   c: synced commit 30bd30a isn't on main -- made it again here: 8c169b6 and 1 commit of this branch's own
+??   c: synced commit 30bd30a isn't on main -- made it again here: 8c169b6 and 1 commit on top
 ===  c (main)
 < 30bd30a m1: c in the monorepo  (Test <test@example.com>)
 > 5f049ad c2: c upstream  (Test <test@example.com>)
@@ -155,7 +155,7 @@ to the next
 ```scrut
 $ git splice pull --rebase c
 ok   c fetched
-??   c: synced commit 30bd30a isn't on main -- made it again here: 8c169b6 and 1 commit of this branch's own
+??   c: synced commit 30bd30a isn't on main -- made it again here: 8c169b6 and 1 commit on top
 !!   c: synced commit 30bd30a was made again here -- --rebase doesn't replay what's above 8c169b6; pull without --rebase
 !!   Failed: c
 [1]
@@ -166,7 +166,7 @@ A plain pull merges instead:
 ```scrut
 $ git splice pull c
 ok   c fetched
-??   c: synced commit 30bd30a isn't on main -- made it again here: 8c169b6 and 1 commit of this branch's own
+??   c: synced commit 30bd30a isn't on main -- made it again here: 8c169b6 and 1 commit on top
 ok   c: pulled 5f049ad
 ```
 
