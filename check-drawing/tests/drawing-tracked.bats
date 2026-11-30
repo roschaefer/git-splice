@@ -31,6 +31,20 @@ edit_drawing() {
   xmlstarlet ed -L "$@" "$drawing"
 }
 
+@test "drawing tracked: URL mappings fetch and push only the test's upstream copy" {
+  local url=https://git.example.com/a.git shared copied
+  shared="$(git -C "$BATS_FILE_TMPDIR/upstream-a.git" rev-parse development)"
+  seed_bare_repo "$BATS_TEST_TMPDIR/upstream-a.git" "isolated change" development
+  copied="$(git -C "$BATS_TEST_TMPDIR/upstream-a.git" rev-parse development)"
+  splice fetch vendor/a >/dev/null
+  [ "$(git rev-parse refs/splices/a/heads/development)" = "$copied" ]
+  git push -q "$url" HEAD:refs/heads/isolated
+  [ "$(git -C "$BATS_TEST_TMPDIR/upstream-a.git" rev-parse isolated)" = "$(git rev-parse HEAD)" ]
+  [ "$(git -C "$BATS_FILE_TMPDIR/upstream-a.git" rev-parse development)" = "$shared" ]
+  run git -C "$BATS_FILE_TMPDIR/upstream-a.git" show-ref --quiet --verify refs/heads/isolated
+  [ "$status" -eq 1 ]
+}
+
 @test "drawing tracked: the committed one matches its scenario" {
   run check_drawing "$drawing"
   [ "$status" -eq 0 ]

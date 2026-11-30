@@ -184,11 +184,19 @@ hermetic_git_config() {
 # stays its own, and the originals stay as built for the next test. A
 # worktree doesn't survive the copy: its links are absolute paths.
 copy_file_repositories() {
-  local name
+  local name key base
   cp -a "$BATS_FILE_TMPDIR/." "$BATS_TEST_TMPDIR/"
   for name in "$BATS_FILE_TMPDIR"/*; do
     name="${name##*/}"
     git -C "$BATS_TEST_TMPDIR/$name" rev-parse --git-dir >/dev/null 2>&1 || continue
+    while IFS= read -r -d '' key; do
+      base="${key#url.}"
+      base="${base%.insteadof}"
+      [[ "$base" == "$BATS_FILE_TMPDIR/"* ]] || continue
+      git -C "$BATS_TEST_TMPDIR/$name" config --rename-section \
+        "url.$base" "url.$BATS_TEST_TMPDIR/${base#"$BATS_FILE_TMPDIR/"}"
+    done < <(git -C "$BATS_TEST_TMPDIR/$name" config --local --null --name-only \
+      --get-regexp '^url\..*\.insteadof$' | sort -zu)
     git -C "$BATS_TEST_TMPDIR/$name" config \
       "url.$BATS_TEST_TMPDIR/.insteadOf" "$BATS_FILE_TMPDIR/"
   done
