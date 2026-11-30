@@ -80,6 +80,11 @@ $ git splice status --help | check-help section output
     "ahead" is how many 'git splice push' would publish, "behind" how many
     'git splice pull' would bring in. 'git splice diff --stat' shows the
     files.
+
+    For an upstream branch other than upstream's default branch, a hint
+    counts the commits the default branch, as last fetched, has and the
+    splice lacks, which pull doesn't bring in: "2 commits behind
+    upstream's 'main'". A splice with a default-pin gets no such hint.
 ```
 
 Each state comes with a small, tested scenario, and `merge`, `pull` and
