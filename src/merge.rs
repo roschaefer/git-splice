@@ -157,9 +157,9 @@ impl Repo<'_> {
         let option = self.upstream_option(path);
         let label = c.upstream_label.clone();
         match c.state {
-            State::NeverFetched => {
+            State::NoLocalBranches => {
                 log_warn(format!(
-                    "{path}: not fetched yet -- run 'git splice fetch {option}{path}' first"
+                    "{path}: no upstream branches recorded -- run 'git splice fetch {option}{path}' first"
                 ));
                 return Err(Fail::Soft);
             }
@@ -170,15 +170,6 @@ impl Repo<'_> {
                 ));
             }
             State::MissingBranch => {
-                // Its URL was never fetched here, e.g. in a fresh clone, or one
-                // a merge above just named: merge can't tell whether upstream
-                // has the branch.
-                if self.key_of(path).is_empty() {
-                    log_warn(format!(
-                        "{path}: not fetched yet -- run 'git splice fetch {option}{path}' first"
-                    ));
-                    return Err(Fail::Soft);
-                }
                 if self.branch_arg_applies(path) {
                     return fail(format!(
                         "{path}: upstream has no '{label}' branch, which --branch names"
@@ -679,7 +670,7 @@ impl Repo<'_> {
             return self.prepare_fetch(branch, &entries).map(Some);
         } else if used_is_new && (!self.splice_fetched(path) || !synced_commit_here(path)) {
             log_warn(format!(
-                "{path}: not fetched yet -- run 'git splice fetch {}{path}' first",
+                "{path}: no upstream branches recorded -- run 'git splice fetch {}{path}' first",
                 self.upstream_option(path)
             ));
             return Err(Fail::Soft);

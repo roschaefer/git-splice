@@ -71,24 +71,21 @@ setup() {
   ! git -C "$upstream" rev-parse --verify --quiet feature
 }
 
-@test "init: records the upstream's key, so its empty upstream reads as fetched here" {
+@test "init: leaves key allocation until the first publication" {
   scenario_init_new_upstream "$monorepo" "$upstream"
   cd "$monorepo"
   splice init lib/a "$upstream" >/dev/null
-  [ "$(git config --local --get-regexp '^splice\..*\.url$' | cut -d' ' -f2)" = "$upstream" ]
+  ! git config --local --get-regexp '^splice\..*\.url$'
 }
 
-@test "init: commits nothing when it can't record the upstream's key" {
+@test "init: needs no key allocation lock" {
   scenario_init_new_upstream "$monorepo" "$upstream"
   cd "$monorepo"
-  local before
-  before="$(git rev-parse HEAD)"
   mkdir .git/splice-keys.lock
   run splice init lib/a "$upstream"
-  [ "$status" -eq 1 ]
-  [[ "$output" == *"another git splice is recording an upstream key"* ]]
-  [ "$(git rev-parse HEAD)" = "$before" ]
-  [ ! -e lib/a/.splice ]
+  [ "$status" -eq 0 ]
+  [ -e lib/a/.splice ]
+  ! git config --local --get-regexp '^splice\..*\.url$'
 }
 
 @test "init: leaves no key behind when a hook rejects its commit" {
@@ -116,17 +113,16 @@ setup() {
   [ "$(git config --local splice.mine.url)" = "$upstream" ]
 }
 
-@test "init: in a fresh clone of the monorepo, push refuses until a fetch, rather than announcing it creates the branch the upstream has" {
+@test "init: fresh clone rebuilds and pushes without fetching first" {
   scenario_init_then_cloned "$monorepo" "$upstream"
   cd "$monorepo"
   local tip
   tip="$(git -C "$upstream" rev-parse main)"
   run splice push lib/a
-  [ "$status" -eq 1 ]
-  [[ "$output" == *"??   lib/a: not fetched -- run 'git splice fetch lib/a' first"* ]]
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"attempting push"* ]]
   [[ "$output" != *"creates it"* ]]
   [ "$(git -C "$upstream" rev-parse main)" = "$tip" ]
-  splice fetch lib/a >/dev/null
   run splice push lib/a
   [ "$status" -eq 0 ]
   [[ "$output" == *"nothing to push"* ]]
@@ -257,7 +253,7 @@ setup() {
   run splice init lib/a "$upstream"
   [ "$status" -eq 0 ]
   [ -z "$(git for-each-ref "$(upstream_refs "$upstream")")" ]
-  [ "$(splice_state lib/a)" = missing-branch ]
+  [ "$(splice_state lib/a)" = no-local-branches ]
 }
 
 @test "init: stops, committing nothing, when it can't remove the refs fetched from the upstream before" {

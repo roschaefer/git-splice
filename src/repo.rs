@@ -65,7 +65,7 @@ impl Target {
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub enum State {
     #[default]
-    NeverFetched,
+    NoLocalBranches,
     MissingBranch,
     MissingPin,
     MissingSynced,
@@ -492,21 +492,6 @@ pub fn tree_of(rev: &str) -> Option<String> {
 
 pub fn ref_exists(reference: &str) -> bool {
     git(&["show-ref", "--verify", "--quiet", reference]).ok()
-}
-
-/// The ref that records a fetch of the upstream with key <key>, whatever
-/// branches it brought. It points at the empty tree: it names no commit, and
-/// an upstream without branches has one too.
-pub fn fetch_record(key: &str) -> String {
-    format!("refs/splices/{key}/fetched")
-}
-
-/// Records a fetch of the upstream with key <key>.
-pub fn record_fetch(key: &str) -> bool {
-    git(&["hash-object", "-w", "-t", "tree", "--stdin"])
-        .input("")
-        .out()
-        .is_some_and(|tree| git(&["update-ref", &fetch_record(key), &tree]).ok())
 }
 
 /// Succeeds if <path> would be valid in a ref name. Splice paths were part of
@@ -1646,8 +1631,8 @@ impl<'context> Repo<'context> {
         self.load_upstream_keys()
     }
 
-    /// The key the fetched refs of upstream <url> live under, or nothing if it
-    /// has never been fetched. The URL is taken exactly as written.
+    /// The key of upstream <url>, or nothing if none is allocated.
+    /// The URL is taken exactly as written.
     pub fn upstream_key(&mut self, url: &str) -> Res<String> {
         self.load_upstream_keys()?;
         if let Some(key) = self.key_of_url.get(url) {
@@ -1747,8 +1732,17 @@ impl<'context> Repo<'context> {
         Ok(key)
     }
 
-    /// Removes the key of an upstream that was never fetched: merge takes a
-    /// key as a sign the upstream was fetched here.
+    pub fn forget_unused_upstream_key(&mut self, key: &str) -> Res<()> {
+        if git(&["for-each-ref", "--count=1", &format!("refs/splices/{key}/")])
+            .out()
+            .is_some_and(|refs| refs.is_empty())
+        {
+            self.forget_upstream_key(key)?;
+        }
+        Ok(())
+    }
+
+    /// Removes an unused upstream key.
     pub fn forget_upstream_key(&mut self, key: &str) -> Res<()> {
         let _lock = self.lock_upstream_keys()?;
         if !git(&[
@@ -1759,9 +1753,7 @@ impl<'context> Repo<'context> {
         ])
         .ok()
         {
-            return die(format!(
-                "couldn't remove the key {key} of an upstream that wasn't fetched"
-            ));
+            return die(format!("couldn't remove unused upstream key {key}"));
         }
         if let Some(url) = self.url_of_key.remove(key) {
             self.key_of_url.remove(&url);
@@ -1836,14 +1828,6 @@ impl<'context> Repo<'context> {
             self.keys.insert(path.to_string(), key);
         }
         Ok(())
-    }
-
-    /// Splice <path>'s upstream was fetched here, whatever branches that
-    /// brought. Its commits being here doesn't tell: they get here other ways
-    /// too, e.g. in a local clone of the monorepo.
-    pub fn upstream_fetched(&self, path: &str) -> bool {
-        let key = self.key_of(path);
-        !key.is_empty() && ref_exists(&fetch_record(&key))
     }
 
     /// Any upstream branch of the splice has been fetched.

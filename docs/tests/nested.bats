@@ -900,7 +900,7 @@ b_moved_to_a_commit_upstream_lost() {
   splice fetch >/dev/null
   run splice merge --all
   [ "$status" -eq 1 ]
-  [[ "$output" == *"??   vendor/a/b: not fetched yet -- run 'git splice fetch vendor/a/b' first"* ]]
+  [[ "$output" == *"??   vendor/a/b: no upstream branches recorded -- run 'git splice fetch vendor/a/b' first"* ]]
   run splice pull vendor/a/b
   [ "$status" -eq 0 ]
 }

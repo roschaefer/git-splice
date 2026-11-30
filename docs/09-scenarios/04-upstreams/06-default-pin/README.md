@@ -43,7 +43,6 @@ ok   vendor/a fetched
 
 ```scrut
 $ git for-each-ref --format='%(refname)' refs/splices/
-refs/splices/upstream/fetched
 refs/splices/upstream/heads/main
 refs/splices/upstream/tags/v1
 ```
@@ -92,7 +91,7 @@ $ git splice push vendor/a
 
 ```scrut
 $ git switch -q -c fix-for-v1 && git splice push vendor/a
-??   vendor/a: upstream has no 'fix-for-v1' branch yet -- this push creates it
+??   vendor/a: no local record of upstream's 'fix-for-v1' branch -- attempting push
 ok   vendor/a: pushed ede30c3 to fix-for-v1
 ```
 

@@ -45,8 +45,9 @@ ok   vendor/b: initialized -- 'git splice push vendor/b' publishes it
 $ git splice log
 ===  vendor/a (main)
 < 8da07b1 a's unpushed work  (Test <test@example.com>)
-===  vendor/b (upstream has no 'main' branch)
+===  vendor/b (no upstream branches recorded)
 < 0b18046 splice: init vendor/b  (Test <test@example.com>)
+[0]
 ```
 
 The swap: three `git mv`, with a temporary name, in one commit.
@@ -91,13 +92,14 @@ nothing:
 
 ```scrut
 $ git splice log vendor/a
-===  vendor/a (upstream has no 'main' branch)
+===  vendor/a (no upstream branches recorded)
 < 0b18046 splice: init vendor/b  (Test <test@example.com>)
+[0]
 ```
 
 ```scrut
 $ git splice push vendor/a
-??   vendor/a: upstream has no 'main' branch yet -- this push creates it
+===  vendor/a: no upstream branches recorded -- attempting push to 'main'
 ok   vendor/a: pushed 0b18046 to main
 ```
 
