@@ -53,9 +53,9 @@ read once, when the command starts
 </div>
 
 The nested `.splice` is a file of the splice above, so it travels with
-it. In the drawing, commit *l* of the upstream above has the `.splice` of
-the splice below, which records *m*: U(l) = *m*. That ties the splices
-together in three ways:
+it. In the drawing, commit *l* of the upstream above has `b/.splice`, the
+`.splice` of `vendor/a/b/`, which records *m*: U(l) in `b/` is *m*. That
+ties the splices together in three ways:
 
 - **Pull top-down.** Pulling the splice above brings in the nested
   `.splice` as its upstream has it, which can move the synced commit of
