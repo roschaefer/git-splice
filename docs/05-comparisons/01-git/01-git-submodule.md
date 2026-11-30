@@ -333,7 +333,7 @@ $ cd ../splice-monorepo &&
 >   git splice status
 On branch feature
 
-  new, ahead 1  vendor/lib  push creates the branch
+  new, ahead 1  vendor/lib  push attempts to publish the branch
 ```
 
 What `git-splice` keeps outside the worktree, the fetched upstream
@@ -345,13 +345,12 @@ worktree. A push from one worktree is seen by the others:
 $ echo "fix 2" >>vendor/lib/src/parse.txt &&
 >   git commit -q -a -m "fix 2" &&
 >   git splice push vendor/lib
-??   vendor/lib: upstream has no 'feature' branch yet -- this push creates it
+??   vendor/lib: no local record of upstream's 'feature' branch -- attempting push
 ok   vendor/lib: pushed 6b3df25 to feature
 ```
 
 ```scrut
 $ cd ../splice-monorepo && git for-each-ref --format='%(refname)' refs/splices
-refs/splices/lib/fetched
 refs/splices/lib/heads/feature
 refs/splices/lib/heads/main
 ```

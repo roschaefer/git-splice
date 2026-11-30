@@ -75,5 +75,5 @@ $ git splice status
 ??   vendor/a/.splice: unknown key upstream.origin.defualt-branch -- the keys are splice.id, splice.commit, splice.default-upstream, upstream.<name>.url, upstream.<name>.default-branch, upstream.<name>.default-pin
 On branch main
 
-  new, ahead 2  vendor/a  push creates the branch
+  new, ahead 2  vendor/a  push attempts to publish the branch
 ```

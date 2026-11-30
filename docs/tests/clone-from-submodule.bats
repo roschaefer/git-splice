@@ -505,8 +505,8 @@ add_nested_submodule_with_branch() {
 }
 
 # Prints the URL `git splice clone --from-submodule` makes of submodule URL
-# $1, which goes into the key it records before it fetches. The fetch fails,
-# as no protocol is allowed: none of these URLs is real.
+# $1, captured when it reserves a key before fetching. The failed fetch
+# releases the unused key: none of these URLs is real.
 resolved_submodule_url() {
   local url="$1"
   git config --file .gitmodules submodule.s.path s
@@ -514,9 +514,23 @@ resolved_submodule_url() {
   git add .gitmodules
   git update-index --add --cacheinfo "160000,$(git rev-parse HEAD),s"
   git commit -q --allow-empty -m "s at $url"
-  GIT_ALLOW_PROTOCOL=none splice clone --from-submodule s >/dev/null 2>&1 || true
-  git config --local --get-regexp '^splice\..*\.url$' | cut -d' ' -f2-
-  git config --local --remove-section "$(git config --local --name-only --get-regexp '^splice\..*\.url$' | sed 's/\.url$//')"
+  local capture="$BATS_TEST_TMPDIR/resolved-url" bin real_git
+  bin="$(mktemp -d)"
+  real_git="$(command -v git)"
+  {
+    printf '#!/usr/bin/env bash\nreal_git=%q\n' "$real_git"
+    cat <<'SH'
+if [[ "$1 $2" = "config --local" && "$3" = splice.*.url && "$#" = 4 ]]; then
+  printf '%s\n' "$4" >"$RESOLVED_URL_CAPTURE"
+fi
+exec "$real_git" "$@"
+SH
+  } >"$bin/git"
+  chmod +x "$bin/git"
+  RESOLVED_URL_CAPTURE="$capture" PATH="$bin:$PATH" GIT_ALLOW_PROTOCOL=none \
+    splice clone --from-submodule s >/dev/null 2>&1 || true
+  cat "$capture"
+  ! git config --local --get-regexp '^splice\..*\.url$'
 }
 
 @test "clone --from-submodule: relative URLs, as git submodule reads them" {

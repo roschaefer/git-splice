@@ -16,6 +16,7 @@ struct PreparedPush {
     label: String,
     rebuilt_commit: String,
     fetched_ref: String,
+    new_key: bool,
 }
 
 impl Repo<'_> {
@@ -35,7 +36,6 @@ impl Repo<'_> {
         }
         let c = self.classify_splice(path, branch)?;
         let label = c.upstream_label.clone();
-        let option = self.upstream_option(path);
         let selection = self.selection_options(path);
         if c.target.kind != TargetKind::Branch {
             return fail(format!(
@@ -48,11 +48,18 @@ impl Repo<'_> {
         }
         let mut rebuilt = c.rebuilt.clone();
         match c.state {
-            State::NeverFetched => {
-                log_warn(format!(
-                    "{path}: not fetched -- run 'git splice fetch {option}{path}' first"
+            State::NoLocalBranches => {
+                if !self.context.supplied_rebuilds.contains_key(path)
+                    && !c.synced.is_empty()
+                    && !commit_here(&c.synced)
+                {
+                    log_warn(format!("{path}: {}", self.missing_synced_message(path)));
+                    return Err(Fail::Soft);
+                }
+                rebuilt = contained(self.splice_rebuild(path))?.unwrap_or_default();
+                log_step(format!(
+                    "{path}: no upstream branches recorded -- attempting push to '{label}'"
                 ));
-                return Err(Fail::Soft);
             }
             State::UpToDate => {
                 log_ok(format!("{path}: nothing to push"));
@@ -119,7 +126,7 @@ impl Repo<'_> {
                 }
                 if !rebuilt.is_empty() {
                     log_warn(format!(
-                        "{path}: upstream has no '{label}' branch yet -- this push creates it"
+                        "{path}: no local record of upstream's '{label}' branch -- attempting push"
                     ));
                 }
             }
@@ -134,6 +141,7 @@ impl Repo<'_> {
         let url = self.url_in_use(path);
         // Before the push, so a failure to record the key can't follow a push
         // that already happened.
+        let new_key = self.key_of(path).is_empty();
         self.ensure_splice_key(path)?;
         Ok(Some(PreparedPush {
             path: path.to_string(),
@@ -142,6 +150,7 @@ impl Repo<'_> {
             label,
             rebuilt_commit: rebuilt,
             fetched_ref: self.splice_ref(path, &c.upstream_branch),
+            new_key,
         }))
     }
 
@@ -159,6 +168,10 @@ impl Repo<'_> {
         }
         args.extend_from_slice(&["--quiet", "--", url, &refspec]);
         if git(&args).run() != 0 {
+            if prepared.new_key {
+                let key = self.key_of(path);
+                self.forget_unused_upstream_key(&key)?;
+            }
             return fail(format!("{path}: push failed"));
         }
         // Pushing to a URL updates no ref here, so record what upstream has now.
@@ -504,11 +517,6 @@ mod tests {
                 ),
             )
             .unwrap();
-            // As init records it: the empty upstream reads as known here.
-            let key = Repo::new(&mut ExecutionContext::new(), Default::default())
-                .create_upstream_key(splice.upstream)
-                .unwrap();
-            assert!(record_fetch(&key));
             git(&["add", "--", splice.path]);
         }
         git(&["commit", "-qm", "mount splices"]);
@@ -1123,10 +1131,6 @@ vendor/b.git/topic -> B (offline)"#,
                 "[splice]\n id = parent\n[upstream \"origin\"]\n url = upstream.git\n",
             )
             .unwrap();
-            let key = Repo::new(&mut context, Default::default())
-                .create_upstream_key("upstream.git")
-                .unwrap();
-            assert!(record_fetch(&key));
             git(&["add", "vendor/.splice"]);
             git(&["commit", "-qm", "mount parent"]);
             let (mut repo, mut progress) = progress(&mut context);

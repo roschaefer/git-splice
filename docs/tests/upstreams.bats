@@ -231,7 +231,6 @@ known_keys="the keys are splice.id, splice.commit, splice.default-upstream, upst
   add_upstream vendor/a mirror "$mirror" origin
   echo "local" >>vendor/a/file.txt
   git commit -q -am "a local change"
-  splice fetch --upstream mirror vendor/a >/dev/null
   splice push --upstream mirror vendor/a
   target="$(git -C "$mirror" rev-parse main)"
   run splice merge --upstream mirror --bump vendor/a
@@ -396,7 +395,7 @@ known_keys="the keys are splice.id, splice.commit, splice.default-upstream, upst
   splice fetch
   run splice merge --all
   [ "$status" -eq 1 ]
-  [ "${lines[1]}" = "??   vendor/a/b: not fetched yet -- run 'git splice fetch vendor/a/b' first" ]
+  [ "${lines[1]}" = "??   vendor/a/b: no upstream branches recorded -- run 'git splice fetch vendor/a/b' first" ]
   splice fetch vendor/a/b
   run splice merge vendor/a/b
   [ "$status" -eq 0 ]

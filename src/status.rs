@@ -45,9 +45,9 @@ fn classify_row(repo: &mut Repo, path: &str, branch: &str) -> Res<Row> {
     let fetch_hint =
         format!("run 'git splice fetch {option}{path}', or check that upstream has it");
     let (mut rank, label, mut hint) = match c.state {
-        State::NeverFetched => (
+        State::NoLocalBranches => (
             WARNING,
-            "?? never fetched".to_string(),
+            "?? no upstream branches recorded".to_string(),
             format!("run 'git splice fetch {option}{path}'"),
         ),
         State::MissingBranch => {
@@ -87,7 +87,11 @@ fn classify_row(repo: &mut Repo, path: &str, branch: &str) -> Res<Row> {
                             d.behind_commits, d.default_branch
                         ));
                     }
-                    (NEW, label, "push creates the branch".to_string())
+                    (
+                        NEW,
+                        label,
+                        "push attempts to publish the branch".to_string(),
+                    )
                 }
             }
         }

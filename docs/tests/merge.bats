@@ -704,7 +704,7 @@ a: add vendor/a" ]
   cd "$monorepo"
   run splice merge vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"not fetched yet"* ]]
+  [[ "$output" == *"no upstream branches recorded"* ]]
 }
 
 @test "merge: asks for a fetch when a teammate's pull names a synced commit that isn't here" {
@@ -1066,7 +1066,7 @@ layer_with_a_commit() {
   cd "$monorepo"
   run splice merge lib/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"??   lib/a: not fetched yet -- run 'git splice fetch lib/a' first"* ]]
+  [[ "$output" == *"??   lib/a: no upstream branches recorded -- run 'git splice fetch lib/a' first"* ]]
   splice fetch lib/a
   run splice merge lib/a
   [ "$status" -eq 0 ]
@@ -1081,7 +1081,7 @@ layer_with_a_commit() {
   mv "$upstream.away" "$upstream"
   run splice merge lib/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"??   lib/a: not fetched yet -- run 'git splice fetch lib/a' first"* ]]
+  [[ "$output" == *"??   lib/a: no upstream branches recorded -- run 'git splice fetch lib/a' first"* ]]
 }
 
 @test "pull says the synced commit is gone from its upstream before the ways out of a history it no longer shares" {

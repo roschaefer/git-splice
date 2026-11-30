@@ -188,7 +188,7 @@ $ git splice clone --help | check-help section upstream-branch
 ```
 
 On a branch the upstream doesn't have, `clone` takes the upstream's
-default branch. The first push creates the branch upstream, if the
+default branch. The first push attempts to publish the branch upstream, if the
 splice changed by then
 ([clone-on-feature-branch](../09-scenarios/02-starting-a-splice/03-clone-on-feature-branch/README.md)).
 

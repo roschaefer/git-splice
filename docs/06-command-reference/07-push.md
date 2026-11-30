@@ -221,6 +221,12 @@ See the [drawing-checked push scenario](../09-scenarios/01-everyday-sync/01-sync
 
 ```scrut
 $ git splice push --help | check-help section upstream-branch
+    A previous fetch isn't required if the commits needed to rebuild are
+    available locally. Without recorded upstream branches, push attempts
+    publication and Git checks the remote update. If a required synced
+    commit isn't available, fetch first and retry. As with Git, --force
+    can overwrite upstream changes that haven't been fetched.
+
     If the upstream has no branch named like the current one, push creates
     it -- but only if a PR from it to upstream's default branch would show
     changes, so working on a feature branch doesn't spawn empty branches

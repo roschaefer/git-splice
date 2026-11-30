@@ -1,7 +1,8 @@
 # Push before the fetch
 
 In the [same state](README.md), a fresh clone after `init`, a push before
-the first fetch refuses: it can't tell what the upstream has.
+the first fetch can rebuild from monorepo history and attempt publication.
+Git checks whether the remote accepts the update.
 
 ## Output
 
@@ -19,9 +20,8 @@ $ build_scenario scenario_init_then_cloned
 
 ```scrut
 $ git splice push lib/a
-??   lib/a: not fetched -- run 'git splice fetch lib/a' first
-!!   Failed: lib/a
-[1]
+===  lib/a: no upstream branches recorded -- attempting push to 'main'
+ok   lib/a: pushed f9832ad to main
 ```
 
 ```scrut
@@ -30,8 +30,9 @@ second version
 splice: init lib/a
 ```
 
-The clone still has fetched nothing, as before the push: *a*, *i* and
-*b* are the monorepo's own commits, and `lib/a/` is empty:
+The push records the upstream branch locally. The monorepo history is
+unchanged: *a*, *i* and *b* are the monorepo's own commits. The diagram
+below shows only those commits:
 
 <div align="center">
 

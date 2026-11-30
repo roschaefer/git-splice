@@ -45,7 +45,7 @@ ok   stacked-branch.drawio.svg: 5 commits, 7 arrows, 4 boxes, 1 lanes
 $ git splice status
 On branch stacked
 
-  new, ahead 1  vendor/a  push creates the branch
+  new, ahead 1  vendor/a  push attempts to publish the branch
 ```
 
 ```scrut
@@ -56,7 +56,7 @@ $ git splice log
 
 ```scrut
 $ git splice push vendor/a
-??   vendor/a: upstream has no 'stacked' branch yet -- this push creates it
+??   vendor/a: no local record of upstream's 'stacked' branch -- attempting push
 ok   vendor/a: pushed e859a6b to stacked
 ```
 

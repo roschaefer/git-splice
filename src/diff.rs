@@ -12,12 +12,6 @@ fn diff_one(repo: &mut Repo, path: &str, branch: &str) -> Res<()> {
     let option = repo.upstream_option(path);
     let mut old_tree = None;
     match c.state {
-        State::NeverFetched => {
-            log_warn(format!(
-                "{path}: not fetched -- run 'git splice fetch {option}{path}' first"
-            ));
-            return Err(Fail::Soft);
-        }
         State::UpToDate | State::Pull => return Ok(()),
         State::UnrelatedHistory => {
             log_warn(format!(
@@ -38,7 +32,7 @@ fn diff_one(repo: &mut Repo, path: &str, branch: &str) -> Res<()> {
                 c.target.description()
             ));
         }
-        State::MissingBranch => {
+        State::NoLocalBranches | State::MissingBranch => {
             let d = match repo.compare_with_default_branch(path) {
                 Err((Fail::Hard, _)) => return Err(Fail::Hard),
                 Err((_, default_branch)) => {

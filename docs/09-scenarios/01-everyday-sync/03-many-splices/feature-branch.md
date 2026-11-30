@@ -37,9 +37,9 @@ $ git commit -q -am "feature work"
 $ git splice status
 On branch feature
 
-  new, ahead 1                    libs/cli     push creates the branch
-  new, ahead 1                    libs/parser  push creates the branch
-  new, ahead 1, behind 1 on main  libs/store   push creates the branch
+  new, ahead 1                    libs/cli     push attempts to publish the branch
+  new, ahead 1                    libs/parser  push attempts to publish the branch
+  new, ahead 1, behind 1 on main  libs/store   push attempts to publish the branch
 
   unchanged, behind 2 on main     libs/http
   unchanged, no upstream branch   libs/theme
@@ -50,7 +50,7 @@ it:
 
 ```scrut
 $ git splice push libs/cli
-??   libs/cli: upstream has no 'feature' branch yet -- this push creates it
+??   libs/cli: no local record of upstream's 'feature' branch -- attempting push
 ok   libs/cli: pushed 4dd9993 to feature
 ```
 
@@ -58,8 +58,8 @@ ok   libs/cli: pushed 4dd9993 to feature
 $ git splice status
 On branch feature
 
-  new, ahead 1                    libs/parser  push creates the branch
-  new, ahead 1, behind 1 on main  libs/store   push creates the branch
+  new, ahead 1                    libs/parser  push attempts to publish the branch
+  new, ahead 1, behind 1 on main  libs/store   push attempts to publish the branch
 
   up to date                      libs/cli
   unchanged, behind 2 on main     libs/http

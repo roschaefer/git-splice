@@ -50,9 +50,8 @@ git commit -m "follow the fork's patches" -- vendor/a/.splice
 	default-branch = patches
 ```
 
-Fetch it with `git splice fetch vendor/a`. From then on,
-`git splice push vendor/a` sends your changes to the fork's `patches`,
-and `git splice pull vendor/a` brings that branch in.
+From then on, `git splice push vendor/a` sends your changes to the
+fork's `patches`, and `git splice pull vendor/a` brings that branch in.
 
 ## Open a pull request per change
 

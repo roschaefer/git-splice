@@ -18,6 +18,21 @@ a later deterministic rebuild recovers it. A proposed state field should
 explain why existing history and configuration cannot supply the value,
 rather than introduce another record that commands must keep in sync.
 
+## Missing local branches do not establish remote absence
+
+A clone can contain upstream commits without any upstream branch refs.
+Conversely, a successful fetch of an empty upstream leaves no branch refs.
+Neither the presence of commits nor the allocation of an upstream key
+establishes which branches currently exist on the remote.
+
+Status reports when no upstream branches are recorded locally. Push can
+still rebuild from available objects and let Git accept or reject the
+remote update. A missing commit required by the rebuild prompts a fetch;
+a previous fetch is not itself a prerequisite. This also lets an initialized
+splice publish its first branch without allocating an empty key at init.
+Keys reserved for a fetch are released if no refs were stored. Existing
+keys are retained because local branch tracking may name them.
+
 ## Sync state belongs in versioned files
 
 Extra commit metadata ties the relationship to tools that understand and

@@ -188,7 +188,7 @@ EOF
   [ "$output" = "$(cat <<'EOF'
 On branch feature
 
-  new, ahead 1  vendor/a  push creates the branch
+  new, ahead 1  vendor/a  push attempts to publish the branch
 EOF
   )" ]
 }
