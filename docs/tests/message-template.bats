@@ -148,8 +148,12 @@ Upstream: $old..$new" ]
   before="$(git rev-parse HEAD)"
   for value in "" -1 ten 2x 2147483647 99999999999; do
     run splice pull --shortlog="$value" --message-template '{shortlog}' vendor/a
-    [ "$status" -eq 1 ]
-    [ "$output" = "!!   --shortlog needs a number of commits or all, e.g. --shortlog=50 or --shortlog=all" ]
+    [ "$status" -ne 0 ]
+    if [[ -z "$value" ]]; then
+      [[ "$output" == *"a value is required for '--shortlog"* ]]
+    else
+      [ "$output" = "!!   --shortlog needs a number of commits or all, e.g. --shortlog=50 or --shortlog=all" ]
+    fi
   done
   [ "$(git rev-parse HEAD)" = "$before" ]
 }
@@ -174,8 +178,8 @@ Upstream: $old..$new" ]
   init_monorepo "$monorepo"
   cd "$monorepo"
   run splice clone --shortlog=5 "$upstream" vendor/a
-  [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   unknown option: --shortlog" ]]
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"unexpected argument '--shortlog'"* ]]
 }
 
 @test "message template: refuses -m with it, as both give the message" {
@@ -217,8 +221,8 @@ Upstream: $old..$new" ]
   scenario_pull_ahead "$monorepo" "$upstream"
   cd "$monorepo"
   run splice pull --message-template '' vendor/a
-  [ "$status" -eq 1 ]
-  [ "$output" = "!!   --message-template needs a template" ]
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"a value is required for '--message-template"* ]]
   run splice pull --message-template '  ' vendor/a
   [ "$status" -eq 1 ]
   [ "$output" = "!!   --message-template: it's empty" ]
