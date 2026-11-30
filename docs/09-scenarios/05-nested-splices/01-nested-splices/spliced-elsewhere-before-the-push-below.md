@@ -3,11 +3,10 @@
 As in [spliced elsewhere](spliced-elsewhere.md), another monorepo
 splices the outer upstream in, but the monorepo pushed only `vendor/a/`,
 not the change in `vendor/a/b/`. The outer upstream then records a
-commit of the inner one that the inner upstream doesn't have. A clone of
-the outer upstream makes such a commit again from its history.
-`git splice clone` squashes that history into one commit, so the other
-monorepo makes it again from the outer upstream's history instead, at
-the commit it cloned, as the rebuild reads the inner splice's history
+commit of the inner one that the inner upstream doesn't have.
+`git splice clone` squashes the history that recorded it into one
+commit, so the other monorepo makes the commit again from the outer
+upstream's history, at the commit it cloned, as the rebuild reads the inner splice's history
 from there too. A push of `vendor/a/b/` from either monorepo then puts
 the commit upstream. With a change, its revert and another change in
 `vendor/a/b/`, it can't yet

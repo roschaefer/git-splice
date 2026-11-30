@@ -135,7 +135,8 @@ cloned_after_push_above_alone() {
 assert_recovers_moved_inner() {
   local path="$1" synced
   synced="$(splice_config "$path" commit)"
-  ! git cat-file -e "$synced^{commit}" 2>/dev/null
+  run git cat-file -e "$synced^{commit}"
+  [ "$status" -ne 0 ]
   run splice status "$path"
   [ "$status" -eq 0 ]
   [[ "$output" == *"made it again here"* ]]
