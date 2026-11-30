@@ -472,9 +472,9 @@ fn replay_own_commits(branch: &str) -> Res<bool> {
             ));
         }
     }
-    let plural = if count == "1" { "" } else { "s" };
     log_ok(format!(
-        "rebased {count} commit{plural} of '{branch}' onto the pull"
+        "rebased {} of '{branch}' onto the pull",
+        commits(&count)
     ));
     Ok(true)
 }

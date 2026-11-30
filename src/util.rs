@@ -296,6 +296,12 @@ pub fn short(id: &str) -> &str {
     id.char_indices().nth(7).map_or(id, |(end, _)| &id[..end])
 }
 
+/// A count of commits as a message says it: "1 commit", "2 commits".
+pub fn commits(n: &str) -> String {
+    let plural = if n == "1" { "" } else { "s" };
+    format!("{n} commit{plural}")
+}
+
 /// One shell word for a ready-to-run command we print: as it is if it only
 /// has characters no shell treats specially, else single-quoted.
 pub fn shell_quote(word: &str) -> String {
@@ -381,6 +387,13 @@ pub fn git_merged_output(args: &[&str]) -> (bool, String) {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn commits_counts_one_commit_and_any_other_number_of_commits() {
+        assert_eq!(super::commits("0"), "0 commits");
+        assert_eq!(super::commits("1"), "1 commit");
+        assert_eq!(super::commits("2"), "2 commits");
+    }
 
     #[test]
     fn quietly_nests_and_stays_quiet_until_the_outer_step_ends() {
