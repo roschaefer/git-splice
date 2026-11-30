@@ -206,7 +206,7 @@ fn default_branch_lacking(repo: &mut Repo, path: &str, c: &Classified) -> Option
     }
     let plural = if n == "1" { "" } else { "s" };
     Some(format!(
-        "'{}' has {n} commit{plural} this splice lacks",
+        "{n} commit{plural} behind upstream's '{}'",
         default.label()
     ))
 }

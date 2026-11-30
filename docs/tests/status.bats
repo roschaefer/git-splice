@@ -238,7 +238,7 @@ EOF
   [ "$output" = "$(cat <<'EOF'
 On branch feature
 
-  up to date  vendor/a  'main' has 2 commits this splice lacks
+  up to date  vendor/a  2 commits behind upstream's 'main'
 EOF
   )" ]
 }

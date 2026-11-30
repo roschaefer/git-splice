@@ -81,10 +81,10 @@ $ git splice status --help | check-help section output
     'git splice pull' would bring in. 'git splice diff --stat' shows the
     files.
 
-    For an upstream branch other than the default branch, a hint counts
-    the commits the default branch, as last fetched, has and the splice
-    lacks, which a PR shows as behind: "'main' has 2 commits this splice
-    lacks".
+    For an upstream branch other than upstream's default branch, a hint
+    counts the commits the default branch, as last fetched, has and the
+    splice lacks, which pull doesn't bring in: "2 commits behind
+    upstream's 'main'". A splice with a default-pin gets no such hint.
 ```
 
 Each state comes with a small, tested scenario, and `merge`, `pull` and

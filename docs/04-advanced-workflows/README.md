@@ -65,12 +65,12 @@ $ git -C "$UPSTREAM" log --graph --format=%s main feature
 
 `git-splice` syncs `feature` with upstream's `feature`, and those
 match. `status` also counts the commits of upstream's `main`, as last
-fetched, that the splice lacks, which the PR shows as behind. Bringing
-them in is a matter between the two branches of each repository:
+fetched, that the splice lacks: the PR is behind `main`. Bringing them
+in is a matter between the two branches of each repository:
 
 ```scrut
 $ git splice status
 On branch feature
 
-  up to date  vendor/a  'main' has 1 commit this splice lacks
+  up to date  vendor/a  1 commit behind upstream's 'main'
 ```
