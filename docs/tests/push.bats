@@ -173,6 +173,15 @@ setup() {
   [[ "$output" == *"not fetched"* ]]
 }
 
+@test "push: an omitted branch value cannot publish a branch named after the next option" {
+  scenario_feature_branch_changed "$monorepo" "$upstream"
+  cd "$monorepo"
+  run splice push --branch --all vendor/a
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"--branch"* ]]
+  ! git -C "$upstream" show-ref --verify --quiet refs/heads/--all
+}
+
 @test "push: creates a missing upstream branch only if it has commits upstream's default branch lacks" {
   scenario_feature_branch_unchanged "$monorepo" "$upstream"
   cd "$monorepo"
@@ -230,8 +239,8 @@ setup() {
   scenario_feature_branch_changed "$monorepo" "$upstream"
   cd "$monorepo"
   run splice push vendor/a --branch
-  [ "$status" -eq 1 ]
-  [ "$output" = "!!   --branch needs an upstream branch's name" ]
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"a value is required for '--branch"* ]]
 }
 
 @test "push: creates a missing upstream branch for commits from the branch it was cut from that upstream lacks" {
@@ -637,10 +646,10 @@ rebuilt_commit_shape() {
   run splice push --rebuilt-commit HEAD --all
   [ "$output" = "!!   --rebuilt-commit takes exactly one splice" ]
   run splice push vendor/a --rebuilt-commit
-  [ "$output" = "!!   --rebuilt-commit needs a commit" ]
+  [[ "$output" == *"a value is required for '--rebuilt-commit"* ]]
   run splice status --rebuilt-commit HEAD
-  [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   unknown option: --rebuilt-commit" ]]
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"unexpected argument '--rebuilt-commit'"* ]]
 }
 
 @test "push: refuses in a shallow clone that cuts off the last sync, instead of squashing the unpushed commits" {

@@ -294,8 +294,8 @@ setup() {
   scenario_patch_branch_rebased "$monorepo" "$upstream"
   cd "$monorepo"
   run splice merge vendor/a --branch
-  [ "$status" -eq 1 ]
-  [ "$output" = "!!   --branch needs an upstream branch's name" ]
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"a value is required for '--branch"* ]]
 }
 
 @test "merge --rebase: takes a rebased upstream branch in under the unpushed local commit, so the rebuild is that commit on top of the branch" {
@@ -837,8 +837,8 @@ a: add vendor/a" ]
   scenario_push_ahead "$monorepo" "$upstream"
   cd "$monorepo"
   run splice push -m "g: publish" vendor/a
-  [ "$status" -eq 1 ]
-  [[ "$output" == *"unknown option: -m"* ]]
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"unexpected argument '-m'"* ]]
 }
 
 @test "pull --bump: fetches, then bumps" {

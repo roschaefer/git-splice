@@ -60,129 +60,101 @@ impl Args {
 /// e.g. "--merge -m". -h and --help print <usage> and end the command.
 /// Everything after `--` is a path.
 pub fn parse_args(usage: &str, allowed: &str, argv: &[String]) -> Res<Args> {
-    let allowed: Vec<&str> = allowed.split_whitespace().collect();
-    let refuse = |option: &str| -> Res<()> {
-        if allowed.contains(&option) {
-            return Ok(());
+    use clap::{builder::NonEmptyStringValueParser, Arg, ArgAction, Command};
+
+    let allowed: Vec<_> = allowed.split_whitespace().collect();
+    let values = [
+        "--upstream",
+        "--rebuilt-commit",
+        "--branch",
+        "--message-template",
+        "--shortlog",
+        "--exec",
+        "-m",
+    ];
+    let name = usage
+        .lines()
+        .nth(1)
+        .and_then(|line| line.split_whitespace().next())
+        .unwrap_or("git-splice");
+    let mut command = Command::new("git-splice")
+        .bin_name(name.replacen("git-splice-", "git splice ", 1))
+        .no_binary_name(true)
+        .override_help(usage.to_string())
+        .arg(
+            Arg::new("--all")
+                .long("all")
+                .action(ArgAction::SetTrue)
+                .overrides_with("--all"),
+        )
+        .arg(Arg::new("paths").num_args(0..));
+    for option in &allowed {
+        let mut arg = Arg::new(option.to_string());
+        if *option == "-m" {
+            arg = arg
+                .short('m')
+                .long("message")
+                .action(ArgAction::Append)
+                .allow_hyphen_values(true);
+        } else {
+            arg = arg.long(option.trim_start_matches("--").to_string());
+            if !["--exec", "--shortlog"].contains(option) {
+                arg = arg.overrides_with(option.to_string());
+            }
         }
-        eprint_text(usage);
-        die(format!("unknown option: {option}"))
-    };
-    let mut args = Args::default();
-    let mut i = 0;
-    while i < argv.len() {
-        let arg = argv[i].as_str();
-        match arg {
-            "-h" | "--help" => {
-                say(usage.trim_end_matches('\n'));
-                std::process::exit(0);
-            }
-            "--all" => args.all = true,
-            "--" => {
-                args.paths.extend_from_slice(&argv[i + 1..]);
-                break;
-            }
-            _ if [
-                "--upstream",
-                "--rebuilt-commit",
-                "--branch",
-                "--message-template",
-                "--shortlog",
-                "--exec",
-            ]
-            .iter()
-            .any(|o| arg == *o || arg.starts_with(&format!("{o}="))) =>
-            {
-                let option = arg.split('=').next().unwrap_or(arg);
-                refuse(option)?;
-                let value = if let Some((_, value)) = arg.split_once('=') {
-                    value.to_string()
-                } else {
-                    i += 1;
-                    argv.get(i).cloned().unwrap_or_default()
-                };
-                match option {
-                    "--exec" => {
-                        if value.is_empty() {
-                            return die("--exec needs a command");
-                        }
-                        if !args.exec.is_empty() {
-                            return die("--exec can be given once; it runs one shell command");
-                        }
-                        args.exec = value;
-                    }
-                    "--upstream" => {
-                        if value.is_empty() {
-                            return die("--upstream needs an upstream's name");
-                        }
-                        args.upstream = value;
-                    }
-                    "--rebuilt-commit" => {
-                        if value.is_empty() {
-                            return die("--rebuilt-commit needs a commit");
-                        }
-                        args.rebuilt_commit = value;
-                    }
-                    "--message-template" => {
-                        if value.is_empty() {
-                            return die("--message-template needs a template");
-                        }
-                        args.message_template = value;
-                    }
-                    "--shortlog" if value == "all" => args.shortlog = Some(Shortlog::All),
-                    "--shortlog" => match value.parse() {
-                        Ok(limit) if value.bytes().all(|b| b.is_ascii_digit()) && limit < i32::MAX as usize => {
-                            args.shortlog = Some(Shortlog::Limit(limit))
-                        }
-                        _ => {
-                            return die("--shortlog needs a number of commits or all, e.g. --shortlog=50 or --shortlog=all")
-                        }
-                    },
-                    _ => {
-                        if value.is_empty() {
-                            return die("--branch needs an upstream branch's name");
-                        }
-                        args.branch = value;
-                    }
-                }
-            }
-            _ if arg == "-m"
-                || arg == "--message"
-                || arg.starts_with("--message=")
-                || (arg.starts_with("-m") && !arg.starts_with("--")) =>
-            {
-                if !allowed.contains(&"-m") {
-                    eprint_text(usage);
-                    return die(format!(
-                        "unknown option: {}",
-                        arg.split('=').next().unwrap_or(arg)
-                    ));
-                }
-                let value = if let Some(value) = arg.strip_prefix("--message=") {
-                    value.to_string()
-                } else if arg.len() > 2 && !arg.starts_with("--") {
-                    arg[2..].to_string()
-                } else {
-                    i += 1;
-                    argv.get(i).cloned().unwrap_or_default()
-                };
-                if value.is_empty() {
-                    return die("-m needs a message");
-                }
-                if args.message.is_empty() {
-                    args.message = value;
-                } else {
-                    args.message = format!("{}\n\n{value}", args.message);
-                }
-            }
-            _ if arg.starts_with('-') => {
-                refuse(arg)?;
-                args.flags.push(arg.to_string());
-            }
-            _ => args.paths.push(arg.to_string()),
-        }
-        i += 1;
+        arg = if values.contains(option) {
+            arg.value_parser(NonEmptyStringValueParser::new())
+                .value_name("VALUE")
+        } else {
+            arg.action(ArgAction::SetTrue)
+        };
+        command = command.arg(arg);
     }
+    let mut matches = command.try_get_matches_from(argv).map_err(|error| {
+        let _ = error.print();
+        Fail::Code(error.exit_code())
+    })?;
+    let mut take = |name: &str| {
+        matches
+            .try_remove_one::<String>(name)
+            .ok()
+            .flatten()
+            .unwrap_or_default()
+    };
+    let mut args = Args {
+        upstream: take("--upstream"),
+        rebuilt_commit: take("--rebuilt-commit"),
+        branch: take("--branch"),
+        message_template: take("--message-template"),
+        exec: take("--exec"),
+        ..Args::default()
+    };
+    let shortlog = take("--shortlog");
+    if !shortlog.is_empty() {
+        args.shortlog = Some(match shortlog.as_str() {
+            "all" => Shortlog::All,
+            value => match value.parse() {
+                Ok(limit) if value.bytes().all(|b| b.is_ascii_digit()) && limit < i32::MAX as usize => Shortlog::Limit(limit),
+                _ => return die("--shortlog needs a number of commits or all, e.g. --shortlog=50 or --shortlog=all"),
+            },
+        });
+    }
+    args.all = matches.get_flag("--all");
+    args.paths = matches
+        .remove_many::<String>("paths")
+        .map(Iterator::collect)
+        .unwrap_or_default();
+    args.message = matches
+        .try_remove_many::<String>("-m")
+        .ok()
+        .flatten()
+        .map(|messages| messages.collect::<Vec<_>>().join("\n\n"))
+        .unwrap_or_default();
+    args.flags = allowed
+        .iter()
+        .filter(|option| !values.contains(option) && matches.get_flag(option))
+        .map(|option| option.to_string())
+        .collect();
     if !args.message.is_empty() && !args.message_template.is_empty() {
         return die("-m and --message-template both give the message -- give one");
     }
@@ -192,4 +164,65 @@ pub fn parse_args(usage: &str, allowed: &str, argv: &[String]) -> Res<Args> {
         );
     }
     Ok(args)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(argv: &[&str]) -> Res<Args> {
+        let argv = argv.iter().map(|arg| arg.to_string()).collect::<Vec<_>>();
+        parse_args(
+            include_str!("usage/pull.txt"),
+            "--upstream --rebuilt-commit --branch --message-template --exec -m",
+            &argv,
+        )
+    }
+
+    #[test]
+    fn option_looking_values_need_equals_except_commit_messages() {
+        for option in [
+            "--upstream",
+            "--rebuilt-commit",
+            "--branch",
+            "--message-template",
+            "--exec",
+        ] {
+            assert!(parse(&[option, "--all", "vendor/a"]).is_err(), "{option}");
+            let explicit = format!("{option}=--all");
+            assert!(parse(&[&explicit, "vendor/a"]).is_ok(), "{explicit}");
+        }
+        assert_eq!(
+            parse(&["-m", "--all", "vendor/a"]).unwrap().message,
+            "--all"
+        );
+        assert_eq!(
+            parse(&["--exec=-x foo", "vendor/a"]).unwrap().exec,
+            "-x foo"
+        );
+    }
+
+    #[test]
+    fn repeated_values_keep_the_last_but_messages_append_and_exec_cannot_repeat() {
+        let args = parse(&[
+            "--branch=first",
+            "--branch",
+            "last",
+            "-mone",
+            "--message",
+            "two",
+        ])
+        .unwrap();
+        assert_eq!(args.branch, "last");
+        assert_eq!(args.message, "one\n\ntwo");
+        assert!(parse(&["--exec", "first", "--exec", "second"]).is_err());
+    }
+
+    #[test]
+    fn help_after_the_option_terminator_is_a_path() {
+        assert_eq!(
+            parse(&["--", "--help", "-h"]).unwrap().paths,
+            ["--help", "-h"]
+        );
+    }
 }

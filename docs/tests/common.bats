@@ -168,8 +168,8 @@ setup() {
   scenario_up_to_date "$monorepo" "$upstream"
   cd "$monorepo"
   run splice status --merge vendor/a
-  [ "$status" -eq 1 ]
-  [[ "$output" == *"unknown option: --merge"* ]]
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"unexpected argument '--merge'"* ]]
   run splice status -- --odd-path
   [ "$status" -eq 1 ]
   [[ "$output" == *"not a splice: --odd-path"* ]]
@@ -192,11 +192,11 @@ four" ]
   scenario_up_to_date "$monorepo" "$upstream"
   cd "$monorepo"
   run splice merge -m "" vendor/a
-  [ "$status" -eq 1 ]
-  [[ "$output" == *"-m needs a message"* ]]
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"a value is required for '--message"* ]]
   run splice push --message=x vendor/a
-  [ "$status" -eq 1 ]
-  [[ "$output" == *"unknown option: --message"* ]]
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"unexpected argument '--message'"* ]]
 }
 
 @test "state file: a command stops when it can't write it, e.g. on a full disk" {
