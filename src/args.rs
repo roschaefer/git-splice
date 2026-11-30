@@ -1,5 +1,6 @@
 //! Parsing the arguments every command shares.
 
+use crate::help;
 use crate::message::Shortlog;
 use crate::util::*;
 
@@ -57,7 +58,8 @@ impl Args {
 }
 
 /// Parses the arguments of a command. <allowed> names the options it takes,
-/// e.g. "--merge -m". -h and --help print <usage> and end the command.
+/// e.g. "--merge -m". --help prints <usage> and ends the command, -h its
+/// summary.
 /// Everything after `--` is a path.
 pub fn parse_args(usage: &str, allowed: &str, argv: &[String]) -> Res<Args> {
     use clap::{builder::NonEmptyStringValueParser, Arg, ArgAction, Command};
@@ -81,6 +83,19 @@ pub fn parse_args(usage: &str, allowed: &str, argv: &[String]) -> Res<Args> {
         .bin_name(name.replacen("git-splice-", "git splice ", 1))
         .no_binary_name(true)
         .override_help(usage.to_string())
+        .disable_help_flag(true)
+        .arg(
+            Arg::new("-h")
+                .short('h')
+                .action(ArgAction::SetTrue)
+                .overrides_with("-h"),
+        )
+        .arg(
+            Arg::new("--help")
+                .long("help")
+                .action(ArgAction::SetTrue)
+                .overrides_with("--help"),
+        )
         .arg(
             Arg::new("--all")
                 .long("all")
@@ -114,6 +129,14 @@ pub fn parse_args(usage: &str, allowed: &str, argv: &[String]) -> Res<Args> {
         let _ = error.print();
         Fail::Code(error.exit_code())
     })?;
+    if matches.get_flag("-h") {
+        say(help::concise(usage).trim_end_matches('\n'));
+        std::process::exit(0);
+    }
+    if matches.get_flag("--help") {
+        say(usage.trim_end_matches('\n'));
+        std::process::exit(0);
+    }
     let mut take = |name: &str| {
         matches
             .try_remove_one::<String>(name)

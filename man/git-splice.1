@@ -76,9 +76,11 @@ Invoking git-splice --help directly prints the brief usage summary.
 Print the installed version.
 .PP
 Command options follow the command name. Use
+.B git splice <command> --help
+for the full options and help for that command, and
 .B git splice <command> -h
-for the full options and help for that command.
-Use this form also when no manual viewer is installed.
+for a short summary of its options.
+Both work also when no manual viewer is installed.
 .PP
 The shared command option
 .B --upstream <name>
@@ -109,7 +111,7 @@ After editing and committing files in vendor/library, inspect and publish them:
 Show detailed help for a command:
 .PP
 .nf
-    git splice push -h
+    git splice push --help
 .fi
 .SH SEE ALSO
 .BR git (1)

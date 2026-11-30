@@ -53,14 +53,16 @@ New to git splice -- one splice each:
 --upstream names one of a splice's upstreams in .splice; without it, the
 splice's default upstream.
 
-Run 'git splice <command> -h' for command-specific help, and
-'git splice --version' for the version.
+Run 'git splice <command> -h' for a command's options, 'git splice
+<command> --help' for its full reference, and 'git splice --version' for
+the version.
 ```
 
 `git splice` and `git splice --help` open an offline general usage manual
 with command descriptions and examples. `git splice -h` prints a brief
 command overview.
-Use `git splice <command> -h` for detailed help for a particular command.
+Use `git splice <command> --help` for a command's full reference, and
+`git splice <command> -h` for a short summary of its options.
 
 ## Manual installation
 
@@ -75,7 +77,7 @@ $ mkdir -p "$man_dir/man1" &&
 
 `cargo install` installs the executable only; install the manual from a
 matching source checkout separately. Viewing the manual requires `man`;
-`git splice -h` and command-specific `-h` work without it.
+`git splice -h` and command-specific `-h` and `--help` work without it.
 
 <!-- Check the installed manual through Git, including the default invocation.
 ```scrut
