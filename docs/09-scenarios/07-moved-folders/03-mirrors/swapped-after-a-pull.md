@@ -59,6 +59,15 @@ vendor/a-copy/.splice: commit = bde416459fbcc09c9b585f3b65a94cab3f68bfcd
 vendor/a/.splice: commit = 20ab5e2c4571a3b368cc223ca123017be0cac120
 ```
 
+![The tree: the monorepo at p; vendor/a/ at u; vendor/a-copy/ at seed](swapped-after-a-pull-initial.drawio.svg)
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/swapped-after-a-pull-initial.drawio.svg" p=HEAD
+ok   swapped-after-a-pull-initial.drawio.svg: a tree of 3 rows
+```
+-->
+
 A commit in each mirror, not pushed yet:
 
 ```scrut
