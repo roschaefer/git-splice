@@ -222,10 +222,7 @@ impl Repo<'_> {
     /// same refs would fail on each other's locks. Prints what there is to say
     /// about each entry, in their order, and returns the paths that failed.
     pub fn fetch_all(&mut self, branch: &str, entries: &[(String, String)]) -> Res<FetchFailures> {
-        let (failures, event) = self
-            .prepare_fetch(branch, entries)?
-            .download()
-            .finish(self)?;
+        let (failures, event) = self.prepare_fetch(branch, entries)?.download().finish()?;
         self.context.emit(event);
         Ok(failures)
     }
@@ -237,15 +234,10 @@ impl Repo<'_> {
     ) -> Res<FetchPlan> {
         // Before the fetches start in parallel, which would race to record keys.
         let mut groups: Vec<(String, String, Vec<usize>)> = Vec::new();
-        let mut new_keys = Vec::new();
         for (i, (path, name)) in entries.iter().enumerate() {
             self.require_upstream_list(path)?;
             let url = self.url_of(path, name);
-            let recorded = !self.upstream_key(&url)?.is_empty();
             let key = self.create_upstream_key(&url)?;
-            if !recorded {
-                new_keys.push(key.clone());
-            }
             match groups.iter_mut().find(|(k, _, _)| *k == key) {
                 Some((_, _, indexes)) => indexes.push(i),
                 None => groups.push((key, url, vec![i])),
@@ -326,7 +318,6 @@ impl Repo<'_> {
         Ok(FetchPlan {
             entries: entries.to_vec(),
             jobs,
-            new_keys,
         })
     }
 
@@ -383,7 +374,6 @@ struct FetchJob {
 pub(crate) struct FetchPlan {
     entries: Vec<(String, String)>,
     jobs: Vec<FetchJob>,
-    new_keys: Vec<String>,
 }
 
 pub(crate) struct FetchResults {
@@ -444,9 +434,8 @@ impl FetchPlan {
 }
 
 impl FetchResults {
-    /// Prints the reports and forgets the keys of new upstreams that all
-    /// failed. The event follows, so it describes a finished fetch.
-    pub(crate) fn finish(self, repo: &mut Repo) -> Res<(FetchFailures, ExecutionEvent)> {
+    /// Prints the reports. The event follows, so it describes a finished fetch.
+    pub(crate) fn finish(self) -> Res<(FetchFailures, ExecutionEvent)> {
         let mut failures = Vec::new();
         for ((path, _), report) in self.plan.entries.iter().zip(&self.reports) {
             if !report.out.is_empty() {
@@ -457,11 +446,6 @@ impl FetchResults {
             }
             if report.failed && !failures.contains(path) {
                 failures.push(path.clone());
-            }
-        }
-        for job in &self.plan.jobs {
-            if self.plan.new_keys.contains(&job.key) {
-                repo.forget_unused_upstream_key(&job.key)?;
             }
         }
         Ok((failures, self.event))
@@ -613,14 +597,53 @@ mod tests {
             }
             assert_eq!(git(&["rev-parse", "HEAD"]), head);
             std::fs::rename("upstream", "upstream.offline").unwrap();
-            assert!(results.finish(&mut repo).unwrap().0.is_empty());
+            assert!(results.finish().unwrap().0.is_empty());
             assert_eq!(git(&["rev-parse", &reference]), new);
             assert_eq!(git(&["rev-parse", "HEAD"]), head);
         });
     }
 
     #[test]
-    fn failed_batch_retains_per_splice_failures_until_new_shared_key_is_cleaned_up() {
+    fn finishing_an_empty_fetch_preserves_a_key_renamed_by_another_command() {
+        with_repository(|| {
+            let url = upstream();
+            git(&["-C", "upstream", "update-ref", "-d", "refs/heads/main"]);
+            std::fs::create_dir_all("vendor/a").unwrap();
+            std::fs::write(
+                "vendor/a/.splice",
+                format!("[splice]\n id = a\n[upstream \"origin\"]\n url = {url}\n"),
+            )
+            .unwrap();
+            git(&["add", "vendor/a"]);
+            git(&["commit", "-qm", "mount splice"]);
+            let mut context = ExecutionContext::new();
+            let mut repo = repo(&mut context);
+            let entries = repo.used_upstream_entry(&repo.selected.clone());
+            let results = repo.prepare_fetch("main", &entries).unwrap().download();
+            assert!(results.reports.iter().all(|report| !report.failed));
+            assert!(git(&["for-each-ref", "refs/splices/"]).is_empty());
+            crate::key::run(
+                &mut ExecutionContext::new(),
+                &["vendor/a".into(), "shared".into()],
+            )
+            .unwrap();
+            let fetched_commit = git(&["rev-parse", "HEAD"]);
+            git(&[
+                "update-ref",
+                "refs/splices/shared/heads/main",
+                &fetched_commit,
+            ]);
+            assert!(results.finish().unwrap().0.is_empty());
+            assert_eq!(git(&["config", "splice.shared.url"]), url);
+            assert_eq!(
+                git(&["rev-parse", "refs/splices/shared/heads/main"]),
+                fetched_commit
+            );
+        });
+    }
+
+    #[test]
+    fn failed_batch_preserves_shared_key_and_per_splice_failures() {
         with_repository(|| {
             let url = upstream();
             for path in ["vendor/a", "vendor/b"] {
@@ -640,16 +663,15 @@ mod tests {
             assert!(repo.upstream_key(&url).unwrap().is_empty());
             let plan = repo.prepare_fetch("main", &entries).unwrap();
             assert_eq!(plan.jobs.len(), 1);
-            assert_eq!(plan.new_keys.len(), 1);
             let key = repo.upstream_key(&url).unwrap();
             assert!(!key.is_empty());
             std::fs::rename("upstream", "upstream.offline").unwrap();
             let results = plan.download();
             assert!(results.reports.iter().all(|report| report.failed));
             assert_eq!(repo.upstream_key(&url).unwrap(), key);
-            let (failures, event) = results.finish(&mut repo).unwrap();
+            let (failures, event) = results.finish().unwrap();
             assert_eq!(failures, ["vendor/a", "vendor/b"]);
-            assert!(repo.upstream_key(&url).unwrap().is_empty());
+            assert_eq!(repo.upstream_key(&url).unwrap(), key);
             assert_eq!(
                 event,
                 ExecutionEvent::AfterFetch {

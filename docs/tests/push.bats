@@ -216,7 +216,7 @@ setup() {
   [[ "$output" == *"push failed"* ]]
   [[ "$output" != *"creates it"* ]]
   [ "$(git -C "$upstream" rev-parse main)" = "$before" ]
-  ! git config --local --get-regexp '^splice\..*\.url$'
+  git config --local --get-regexp '^splice\..*\.url$'
 }
 
 @test "push: --force can replace an unseen upstream tip without fetching first" {

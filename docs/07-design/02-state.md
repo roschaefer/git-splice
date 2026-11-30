@@ -30,8 +30,12 @@ still rebuild from available objects and let Git accept or reject the
 remote update. A missing commit required by the rebuild prompts a fetch;
 a previous fetch is not itself a prerequisite. This also lets an initialized
 splice publish its first branch without allocating an empty key at init.
-Keys reserved for a fetch are released if no refs were stored. Existing
-keys are retained because local branch tracking may name them.
+Once allocated, keys remain even if a fetch returns no branches or fails.
+A concurrent command may already be using the same namespace; deleting its
+mapping could orphan refs that command writes. A key identifies a namespace,
+not whether fetching succeeded. Pull can treat an empty upstream as a no-op
+because its own fetch just succeeded; a standalone merge still requires a
+locally recorded branch.
 
 ## Sync state belongs in versioned files
 

@@ -16,7 +16,6 @@ struct PreparedPush {
     label: String,
     rebuilt_commit: String,
     fetched_ref: String,
-    new_key: bool,
 }
 
 impl Repo<'_> {
@@ -53,7 +52,10 @@ impl Repo<'_> {
                     && !c.synced.is_empty()
                     && !commit_here(&c.synced)
                 {
-                    log_warn(format!("{path}: {}", self.missing_synced_message(path)));
+                    log_warn(format!(
+                        "{path}: {}",
+                        self.missing_synced_message(path, &c.synced)
+                    ));
                     return Err(Fail::Soft);
                 }
                 rebuilt = contained(self.splice_rebuild(path))?.unwrap_or_default();
@@ -141,7 +143,6 @@ impl Repo<'_> {
         let url = self.url_in_use(path);
         // Before the push, so a failure to record the key can't follow a push
         // that already happened.
-        let new_key = self.key_of(path).is_empty();
         self.ensure_splice_key(path)?;
         Ok(Some(PreparedPush {
             path: path.to_string(),
@@ -150,7 +151,6 @@ impl Repo<'_> {
             label,
             rebuilt_commit: rebuilt,
             fetched_ref: self.splice_ref(path, &c.upstream_branch),
-            new_key,
         }))
     }
 
@@ -168,10 +168,6 @@ impl Repo<'_> {
         }
         args.extend_from_slice(&["--quiet", "--", url, &refspec]);
         if git(&args).run() != 0 {
-            if prepared.new_key {
-                let key = self.key_of(path);
-                self.forget_unused_upstream_key(&key)?;
-            }
             return fail(format!("{path}: push failed"));
         }
         // Pushing to a URL updates no ref here, so record what upstream has now.

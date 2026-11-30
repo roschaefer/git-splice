@@ -93,7 +93,6 @@ impl Repo<'_> {
     /// Fetches <url>, a new upstream of a splice to be created at <path>, and
     /// registers it as that splice's default upstream.
     fn register_new_upstream(&mut self, path: &str, url: &str) -> Res<()> {
-        let had_key = !self.upstream_key(url)?.is_empty();
         self.create_upstream_key(url)?;
         self.upstream_lists
             .insert(path.to_string(), vec![DEFAULT_UPSTREAM.to_string()]);
@@ -105,12 +104,7 @@ impl Repo<'_> {
             .insert(path.to_string(), DEFAULT_UPSTREAM.to_string());
         self.use_upstream(path, DEFAULT_UPSTREAM)?;
         log_step(format!("{path}: fetching {url}"));
-        let result = fetch_new(url, &self.refs_prefix(path), path);
-        let key = self.key_of(path);
-        if !had_key {
-            self.forget_unused_upstream_key(&key)?;
-        }
-        result
+        fetch_new(url, &self.refs_prefix(path), path)
     }
 
     /// As register_new_upstream, and returns the upstream's default branch, if

@@ -71,6 +71,62 @@ setup() {
   ! git -C "$upstream" rev-parse --verify --quiet feature
 }
 
+@test "pull: initialized empty upstream is a successful no-op after its fetch" {
+  scenario_init_new_upstream "$monorepo" "$upstream"
+  cd "$monorepo"
+  splice init lib/a "$upstream" >/dev/null
+  local before
+  before="$(git rev-parse HEAD)"
+  run splice pull lib/a
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"lib/a fetched"* ]]
+  [[ "$output" == *"nothing to pull"* ]]
+  [[ "$output" != *"run 'git splice fetch"* ]]
+  [ "$(git rev-parse HEAD)" = "$before" ]
+  [ -z "$(git -C "$upstream" for-each-ref)" ]
+}
+
+@test "pull --all: empty upstream does not block another splice's update" {
+  scenario_up_to_date "$monorepo" "$upstream"
+  make_bare_repo "$upstream-empty"
+  commit_local "$monorepo" lib/empty "local content"
+  cd "$monorepo"
+  splice init lib/empty "$upstream-empty" >/dev/null
+  seed_bare_repo "$upstream" "new upstream content"
+  run splice pull --all
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"lib/empty: upstream has no 'main' branch -- nothing to pull"* ]]
+  [[ "$(cat vendor/a/file.txt)" == *"new upstream content"* ]]
+}
+
+@test "pull: empty upstream still refuses an explicitly requested missing branch" {
+  scenario_init_new_upstream "$monorepo" "$upstream"
+  cd "$monorepo"
+  splice init lib/a "$upstream" >/dev/null
+  run splice pull --branch feature lib/a
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"upstream has no 'feature' branch, which --branch names"* ]]
+}
+
+@test "pull: failed fetch of an empty upstream remains an error" {
+  scenario_init_new_upstream "$monorepo" "$upstream"
+  cd "$monorepo"
+  splice init lib/a "$upstream" >/dev/null
+  run env GIT_ALLOW_PROTOCOL=none "$ENTRYPOINT" pull lib/a
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"fetch failed"* ]]
+  [[ "$output" != *"nothing to pull"* ]]
+}
+
+@test "pull: deleting the last upstream branch leaves a successful no-op" {
+  scenario_up_to_date "$monorepo" "$upstream"
+  cd "$monorepo"
+  git -C "$upstream" update-ref -d refs/heads/main
+  run splice pull vendor/a
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"nothing to pull"* ]]
+}
+
 @test "init: leaves key allocation until the first publication" {
   scenario_init_new_upstream "$monorepo" "$upstream"
   cd "$monorepo"
