@@ -192,11 +192,10 @@ impl Repo<'_> {
                 }
                 let behind = match quietly(|| self.compare_with_default_branch(path)) {
                     Ok(d) if d.behind_commits != "0" => {
-                        let n = &d.behind_commits;
-                        let plural = if n == "1" { "" } else { "s" };
                         format!(
-                            " ('{}' has {n} commit{plural} this splice lacks)",
-                            d.default_branch
+                            " ('{}' has {} this splice lacks)",
+                            d.default_branch,
+                            commits(&d.behind_commits)
                         )
                     }
                     _ => String::new(),
@@ -492,11 +491,11 @@ impl Repo<'_> {
                 ));
             }
         }
-        let plural = if count == "1" { "" } else { "s" };
         log_ok(format!(
-            "{path}: {} {}, and rebased {count} commit{plural} onto it",
+            "{path}: {} {}, and rebased {} onto it",
             past_tense(verb),
-            short(&target)
+            short(&target),
+            commits(&count)
         ));
         Ok(())
     }
