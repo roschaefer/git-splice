@@ -75,13 +75,12 @@ fatal: Not a valid object name 1ee7bf7
 [128]
 ```
 
-The gap in the upstream history is *f*: the monorepo's *s* and *c*
-still contain its files, and `.splice` still records its hash, but the
-commit object is gone. The unreferenced rebuilt copy *c'* is gone too.
+Both *f* and the unreferenced rebuilt copy *c'* are gone; `.splice`
+still records *f*.
 
 <div align="center">
 
-![The monorepo's a, s and c remain, with H at c; only k remains on the upstream's main, while f and the rebuilt c prime are marked as deleted by git gc; .splice still records f](synced-commit-pruned.drawio.svg)
+![The monorepo's a, s and c remain, with H at c; in vendor/a/, only k remains, with T and main pointing at it](synced-commit-pruned.drawio.svg)
 
 </div>
 
