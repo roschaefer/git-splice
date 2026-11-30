@@ -22,6 +22,11 @@ function restore() {
       if (text && node.type === 'mdxJsxTextElement' && node.name === 'img') {
         for (const attribute of node.attributes) {
           if (attribute.name in text && typeof attribute.value === 'string') {
+            if (/[&<>"']/.test(text[attribute.name]) && attribute.value === text[attribute.name]) {
+              throw new Error(
+                'Docusaurus no longer escapes image alt and title text twice (meta/docusaurus#12508). ' +
+                'Delete website/src/remark/image-text.js and the two imageText lines in website/docusaurus.config.js.');
+            }
             attribute.value = text[attribute.name];
           }
         }
