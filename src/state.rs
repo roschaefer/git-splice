@@ -85,8 +85,8 @@ impl Repo<'_> {
             && (!here || (!is_ancestor(&c.synced, &c.target_ref) && !had()))
             && remade_early.unwrap_or_else(|| self.remake_synced(path, &c.synced.clone()))
         {
-            // Only a copy of this branch's own history comes out the same: the
-            // commits above the newest one the upstream has are its own.
+            // The commits above the newest one the upstream has may come from
+            // another monorepo, so the warning doesn't call them this branch's.
             let fetched = git(&["merge-base", &c.synced, &c.target_ref])
                 .out()
                 .unwrap_or_default();
@@ -95,7 +95,7 @@ impl Repo<'_> {
                 .unwrap_or_default();
             let plural = if own == "1" { "" } else { "s" };
             log_warn(format!(
-                "{path}: synced commit {} isn't on {} -- made it again here: {} and {own} commit{plural} of this branch's own",
+                "{path}: synced commit {} isn't on {} -- made it again here: {} and {own} commit{plural} on top",
                 short(&c.synced),
                 c.upstream_label,
                 short(&fetched)

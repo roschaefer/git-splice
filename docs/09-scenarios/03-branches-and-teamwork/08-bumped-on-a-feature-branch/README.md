@@ -272,7 +272,7 @@ ok   vendor/a fetched
 
 ```scrut
 $ git splice status vendor/a
-??   vendor/a: synced commit 52ca126 isn't on main -- made it again here: 2380a33 and 1 commit of this branch's own
+??   vendor/a: synced commit 52ca126 isn't on main -- made it again here: 2380a33 and 1 commit on top
 On branch main
 
   ahead 1, behind 2  vendor/a
@@ -286,7 +286,7 @@ next to the library's two commits:
 
 ```scrut
 $ git splice log vendor/a
-??   vendor/a: synced commit 52ca126 isn't on main -- made it again here: 2380a33 and 1 commit of this branch's own
+??   vendor/a: synced commit 52ca126 isn't on main -- made it again here: 2380a33 and 1 commit on top
 ===  vendor/a (main)
 = 52ca126 vendor/a: a second option  (Test <test@example.com>)
 > 460ece3 a third option  (Maintainer <maintainer@example.com>)
@@ -302,7 +302,7 @@ conflict, needs a pull that carries its state from one run to the next
 ```scrut
 $ git splice pull --rebase vendor/a
 ok   vendor/a fetched
-??   vendor/a: synced commit 52ca126 isn't on main -- made it again here: 2380a33 and 1 commit of this branch's own
+??   vendor/a: synced commit 52ca126 isn't on main -- made it again here: 2380a33 and 1 commit on top
 !!   vendor/a: synced commit 52ca126 was made again here -- --rebase doesn't replay what's above 2380a33; pull without --rebase
 !!   Failed: vendor/a
 [1]
@@ -314,7 +314,7 @@ A plain pull merges them instead. Both sides added the same line after
 ```scrut
 $ git splice pull vendor/a
 ok   vendor/a fetched
-??   vendor/a: synced commit 52ca126 isn't on main -- made it again here: 2380a33 and 1 commit of this branch's own
+??   vendor/a: synced commit 52ca126 isn't on main -- made it again here: 2380a33 and 1 commit on top
 Auto-merging vendor/a/file.txt
 CONFLICT (content): Merge conflict in vendor/a/file.txt
 !!   vendor/a: conflict -- resolve it, then 'git commit' (or 'git cherry-pick --abort' to give up)
