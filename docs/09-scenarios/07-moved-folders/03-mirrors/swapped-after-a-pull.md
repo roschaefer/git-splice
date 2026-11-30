@@ -141,6 +141,19 @@ $ git splice log vendor/a
 < 3fc1971 s: a secret  (Alice <alice@example.com>)
 ```
 
+After the swap, the recorded sync points have traded places: `vendor/a/`
+records *seed*, and `vendor/a-copy/` records *u*. Each path still rebuilds
+its own earlier commit followed by the swap; both rebuilt tips are dashed.
+
+![After the swap: vendor/a/ records seed and vendor/a-copy/ records u; both rebuilt w' tips are dashed](swapped-after-a-pull-swapped.drawio.svg)
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/swapped-after-a-pull-swapped.drawio.svg"
+ok   swapped-after-a-pull-swapped.drawio.svg: a tree of 3 rows
+```
+-->
+
 ### The push of `vendor/a/`
 
 ```scrut
@@ -166,6 +179,19 @@ $ git -C "$UPSTREAM" show main:file.txt
 seed
 ```
 
+The first push makes `vendor/a/`'s rebuilt tip solid: it is now upstream.
+`vendor/a-copy/` still has its own unpushed rebuild and the files with
+*u*'s line.
+
+![After pushing vendor/a/: its w' is solid; vendor/a-copy/ still has a dashed w'](swapped-after-a-pull-pushed-a.drawio.svg)
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/swapped-after-a-pull-pushed-a.drawio.svg"
+ok   swapped-after-a-pull-pushed-a.drawio.svg: a tree of 3 rows
+```
+-->
+
 ### The other mirror
 
 `vendor/a-copy/` has *u*'s line, and is refused, then pulled and pushed
@@ -183,6 +209,19 @@ $ git splice pull -m "p: pull the swapped mirror" vendor/a-copy
 ok   vendor/a-copy fetched
 ok   vendor/a-copy: pulled bb65449
 ```
+
+The pull brings the first mirror's pushed swap into `vendor/a-copy/`.
+Its files now lack *u*'s line too. The new pull commit is still dashed
+until the next push.
+
+![After pulling vendor/a-copy/: it records the pushed w' and has a dashed p'; vendor/a/ stays at its solid w'](swapped-after-a-pull-pulled-copy.drawio.svg)
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/swapped-after-a-pull-pulled-copy.drawio.svg"
+ok   swapped-after-a-pull-pulled-copy.drawio.svg: a tree of 3 rows
+```
+-->
 
 ```scrut
 $ git splice push vendor/a-copy
