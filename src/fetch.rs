@@ -15,10 +15,10 @@ pub const USAGE: &str = include_str!("usage/fetch.txt");
 /// a rewritten branch's fork point in it. The rebuild starts at a splice's
 /// synced commit; any commit given that no branch upstream has any more is
 /// fetched by id. Returns whether the branch fetch worked, and what git
-/// printed, with a warning for each commit that couldn't be fetched.
+/// printed.
 pub fn fetch_upstream(url: &str, prefix: &str, commits: &[String]) -> (bool, String) {
     let refspec = format!("+refs/heads/*:{prefix}*");
-    let (ok, mut output) = git_merged_output(&[
+    let (ok, output) = git_merged_output(&[
         "-c",
         "core.logAllRefUpdates=always",
         "fetch",
@@ -36,14 +36,8 @@ pub fn fetch_upstream(url: &str, prefix: &str, commits: &[String]) -> (bool, Str
     }
     for commit in commits.iter().collect::<std::collections::BTreeSet<_>>() {
         // A splice made by init has no synced commit until its first pull.
-        if !commit.is_empty() && !commit_here(commit) && !fetch_by_id(url, commit) {
-            if !output.is_empty() {
-                output.push('\n');
-            }
-            output.push_str(&format!(
-                "??   could not fetch commit {} from upstream",
-                short(commit)
-            ));
+        if !commit.is_empty() && !commit_here(commit) {
+            fetch_by_id(url, commit);
         }
     }
     (true, output)
@@ -113,6 +107,7 @@ struct Member {
     target_ref: String,
     old_sha: Option<String>,
     tag: String,
+    commits: Vec<String>,
 }
 
 /// What to print for an entry of a fetch.
@@ -176,6 +171,19 @@ fn fetch_shared_upstream(
         // What git printed on success, e.g. an SSH warning, shown once.
         if i == 0 && !output.is_empty() {
             err_lines.push(output.clone());
+        }
+        for commit in member
+            .commits
+            .iter()
+            .collect::<std::collections::BTreeSet<_>>()
+        {
+            if !commit.is_empty() && !commit_here(commit) {
+                err_lines.push(format!(
+                    "??   {}: could not fetch commit {} from upstream",
+                    member.path,
+                    short(commit)
+                ));
+            }
         }
         let moved = moved_tags
             .iter()
@@ -258,6 +266,7 @@ impl Repo<'_> {
             let mut members = Vec::new();
             for index in indexes {
                 let (path, name) = &entries[index];
+                let mut requested_commits = vec![splice_config(path, "commit", &self.state_rev)];
                 let from = if self.several_upstreams(path) {
                     format!(" from {name}")
                 } else {
@@ -274,7 +283,7 @@ impl Repo<'_> {
                 // has no branch like it.
                 let pin = self.upstream_setting(path, name, "default-pin");
                 let tag = if is_commit_id(&pin) {
-                    commits.push(pin.clone());
+                    requested_commits.push(pin.clone());
                     String::new()
                 } else {
                     pin.clone()
@@ -293,7 +302,7 @@ impl Repo<'_> {
                     String::new()
                 };
                 let old_sha = git(&["rev-parse", "--verify", "--quiet", &target_ref]).out();
-                commits.push(splice_config(path, "commit", &self.state_rev));
+                commits.extend(requested_commits.iter().cloned());
                 members.push(Member {
                     index,
                     path: path.clone(),
@@ -303,6 +312,7 @@ impl Repo<'_> {
                     target_ref,
                     old_sha,
                     tag,
+                    commits: requested_commits,
                 });
             }
             jobs.push(FetchJob {
@@ -555,6 +565,7 @@ mod tests {
             target_ref: String::new(),
             old_sha: None,
             tag: String::new(),
+            commits: Vec::new(),
         };
         let reports = crashed(&[member(0, "vendor/a"), member(2, "vendor/b")]);
         let summary: Vec<_> = reports

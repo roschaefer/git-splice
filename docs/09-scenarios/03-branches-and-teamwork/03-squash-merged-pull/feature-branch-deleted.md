@@ -152,7 +152,7 @@ retrieve *f*:
 ```scrut
 $ git splice fetch vendor/a
 ok   vendor/a fetched
-??   could not fetch commit 1ee7bf7 from upstream
+??   vendor/a: could not fetch commit 1ee7bf7 from upstream
 ```
 
 ```scrut

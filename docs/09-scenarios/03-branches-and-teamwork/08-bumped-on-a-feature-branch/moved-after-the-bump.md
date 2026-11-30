@@ -62,7 +62,7 @@ $ cd "$(dirname "$MONOREPO")" &&
 >   cd colleague &&
 >   git splice fetch libs/a
 ok   libs/a fetched
-??   could not fetch commit c625212 from upstream
+??   libs/a: could not fetch commit c625212 from upstream
 ```
 
 ```scrut
