@@ -14,10 +14,11 @@ pub const USAGE: &str = include_str!("usage/fetch.txt");
 /// are gone, with a reflog for each, as Git keeps for refs/remotes/: merge finds
 /// a rewritten branch's fork point in it. The rebuild starts at a splice's
 /// synced commit; any commit given that no branch upstream has any more is
-/// fetched by id. Returns whether it worked, and what git printed.
+/// fetched by id. Returns whether the branch fetch worked, and what git
+/// printed, with a warning for each commit that couldn't be fetched.
 pub fn fetch_upstream(url: &str, prefix: &str, commits: &[String]) -> (bool, String) {
     let refspec = format!("+refs/heads/*:{prefix}*");
-    let (ok, output) = git_merged_output(&[
+    let (ok, mut output) = git_merged_output(&[
         "-c",
         "core.logAllRefUpdates=always",
         "fetch",
@@ -33,10 +34,16 @@ pub fn fetch_upstream(url: &str, prefix: &str, commits: &[String]) -> (bool, Str
     if !ok {
         return (false, output);
     }
-    for commit in commits {
+    for commit in commits.iter().collect::<std::collections::BTreeSet<_>>() {
         // A splice made by init has no synced commit until its first pull.
-        if !commit.is_empty() && !commit_here(commit) {
-            fetch_by_id(url, commit);
+        if !commit.is_empty() && !commit_here(commit) && !fetch_by_id(url, commit) {
+            if !output.is_empty() {
+                output.push('\n');
+            }
+            output.push_str(&format!(
+                "??   could not fetch commit {} from upstream",
+                short(commit)
+            ));
         }
     }
     (true, output)

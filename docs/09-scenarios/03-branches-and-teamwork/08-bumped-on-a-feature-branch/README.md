@@ -268,6 +268,7 @@ $ cd "$(dirname "$MONOREPO")" &&
 ```scrut
 $ git splice fetch vendor/a
 ok   vendor/a fetched
+??   could not fetch commit 52ca126 from upstream
 ```
 
 ```scrut
