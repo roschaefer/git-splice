@@ -39,7 +39,7 @@ ok   elsewhere-before.drawio.svg: a tree of 3 rows
 -->
 
 The monorepo changes `vendor/a/b/`, reverts the change, and changes it again,
-in *c* (`b again`):
+in `b again`:
 
 ```scrut
 $ echo "b first" >>vendor/a/b/file.txt &&
