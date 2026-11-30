@@ -185,6 +185,36 @@ setup() {
   [ "$(git -C "$upstream" rev-parse main^)" = "$pushed" ]
 }
 
+@test "push --force: quotes shell metacharacters in the recovery hint" {
+  scenario_push_ahead "$monorepo" "$upstream"
+  rm -rf "$upstream"
+  make_bare_repo "$upstream"
+  seed_bare_repo "$upstream" "brand new unrelated history"
+  cd "$monorepo"
+  git mv vendor/a "vendor/a;b"
+  git commit -qm "move splice"
+  git for-each-ref --format='delete %(refname)' refs/splices/ | git update-ref --stdin
+  git reflog expire --expire=now --all && git gc -q --prune=now
+  fetch_splice "$monorepo" "$upstream" "vendor/a;b"
+  local synced head pushed
+  synced="$(splice_config "vendor/a;b" commit)"
+  head="$(git rev-parse HEAD)"
+  [ "$(splice_state "vendor/a;b")" = missing-synced ]
+  run splice push --force "vendor/a;b"
+  [ "$status" -eq 0 ]
+  pushed="$(git -C "$upstream" rev-parse main)"
+  [ "$output" = "$(printf '%s\n' "ok   vendor/a;b: pushed ${pushed:0:7} to main" "??   vendor/a;b: run 'git splice pull --bump 'vendor/a;b'' before the next change to it -- that records ${pushed:0:7} as the synced commit")" ]
+  [ "$(git rev-parse HEAD)" = "$head" ]
+  [ "$(splice_config "vendor/a;b" commit)" = "$synced" ]
+  run splice pull --bump "vendor/a;b"
+  [ "$status" -eq 0 ]
+  [ "$(splice_config "vendor/a;b" commit)" = "$pushed" ]
+  commit_local "$monorepo" "vendor/a;b" "next change"
+  run splice push "vendor/a;b"
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$upstream" rev-parse main^)" = "$pushed" ]
+}
+
 @test "push --force: says nothing about pull --bump when the rebuild builds on the synced commit, which the monorepo's record still names" {
   scenario_diverged_unrelated_history "$monorepo" "$upstream"
   cd "$monorepo"
