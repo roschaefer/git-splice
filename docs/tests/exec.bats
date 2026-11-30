@@ -18,7 +18,7 @@ setup() {
   [ "${lines[1]}" = "hook: after-fetch" ]
 }
 
-@test "exec: a hook stopping at after-fetch still shows the failed fetch and forgets its new upstream" {
+@test "exec: a hook stopping at after-fetch still shows the failed fetch and preserves its upstream key" {
   scenario_never_fetched "$monorepo" "$upstream"
   cd "$monorepo"
   git config --file vendor/a/.splice upstream.origin.url "$BATS_TEST_TMPDIR/nowhere.git"
@@ -26,7 +26,7 @@ setup() {
   run splice pull --exec 'exit 3' vendor/a
   [ "$status" -eq 3 ]
   [[ "$output" == *"nowhere.git"* ]]
-  [ -z "$(git config --get-regexp '^splice\..*\.url$')" ]
+  [ "$(git config --get splice.nowhere.url)" = "$BATS_TEST_TMPDIR/nowhere.git" ]
 }
 
 # Both upstreams move on: a's and, below it, b's.

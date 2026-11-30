@@ -163,7 +163,7 @@ assert_state() {
   [ "$(splice_state vendor/b)" = up-to-date ]
 }
 
-@test "state: empty fetch leaves no local branches or allocated key" {
+@test "state: empty fetch keeps its key without claiming any local branches" {
   scenario_push_ahead "$monorepo" "$upstream"
   git -C "$upstream" symbolic-ref HEAD refs/heads/gone
   git -C "$upstream" branch -D main >/dev/null
@@ -174,7 +174,7 @@ assert_state() {
   splice fetch vendor/a >/dev/null
   [ -z "$(git for-each-ref --format='%(refname)' refs/splices/ | grep /heads/)" ]
   [ "$(splice_state vendor/a)" = no-local-branches ]
-  ! git config --local --get-regexp '^splice\..*\.url$'
+  git config --local --get-regexp '^splice\..*\.url$'
 }
 
 @test "status: counts what push would publish and pull would bring in" {

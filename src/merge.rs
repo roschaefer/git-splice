@@ -111,7 +111,7 @@ impl Repo<'_> {
         let Some(plan) = plan else {
             return Ok((None, Vec::new()));
         };
-        let (failures, event) = plan.download().finish(self)?;
+        let (failures, event) = plan.download().finish()?;
         Ok((Some(event), failures))
     }
 
@@ -157,7 +157,7 @@ impl Repo<'_> {
         let option = self.upstream_option(path);
         let label = c.upstream_label.clone();
         match c.state {
-            State::NoLocalBranches => {
+            State::NoLocalBranches if verb != "pull" => {
                 log_warn(format!(
                     "{path}: no upstream branches recorded -- run 'git splice fetch {option}{path}' first"
                 ));
@@ -169,7 +169,7 @@ impl Repo<'_> {
                     c.target.description()
                 ));
             }
-            State::MissingBranch => {
+            State::NoLocalBranches | State::MissingBranch => {
                 if self.branch_arg_applies(path) {
                     return fail(format!(
                         "{path}: upstream has no '{label}' branch, which --branch names"
@@ -1070,7 +1070,7 @@ impl MergeProgress {
                 next,
                 results,
             } => {
-                let reported = results.finish(repo);
+                let reported = results.finish();
                 let event = reported.as_ref().ok().map(|(_, event)| event.clone());
                 let completed = reported
                     .and_then(|(failures, _)| repo.complete_splice_reload(&paths[next], failures));

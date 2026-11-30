@@ -1732,36 +1732,6 @@ impl<'context> Repo<'context> {
         Ok(key)
     }
 
-    pub fn forget_unused_upstream_key(&mut self, key: &str) -> Res<()> {
-        if git(&["for-each-ref", "--count=1", &format!("refs/splices/{key}/")])
-            .out()
-            .is_some_and(|refs| refs.is_empty())
-        {
-            self.forget_upstream_key(key)?;
-        }
-        Ok(())
-    }
-
-    /// Removes an unused upstream key.
-    pub fn forget_upstream_key(&mut self, key: &str) -> Res<()> {
-        let _lock = self.lock_upstream_keys()?;
-        if !git(&[
-            "config",
-            "--local",
-            "--unset-all",
-            &format!("splice.{key}.url"),
-        ])
-        .ok()
-        {
-            return die(format!("couldn't remove unused upstream key {key}"));
-        }
-        if let Some(url) = self.url_of_key.remove(key) {
-            self.key_of_url.remove(&url);
-        }
-        self.keys.retain(|_, k| k != key);
-        Ok(())
-    }
-
     /// Rereads the keys under a lock taken for a rename.
     pub fn reread_upstream_keys(&mut self) -> Res<()> {
         self.reload_upstream_keys()
