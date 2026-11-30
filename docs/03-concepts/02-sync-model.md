@@ -56,8 +56,8 @@ R: d
 
 R is *d'*, the rebuilt copy of *d*: it keeps the original commit subject.
 
-A monorepo commit *X* has a sync point U(X): the upstream commit recorded
-in *X*'s `.splice`.
+U(X) in `lib/` is the upstream commit recorded in `lib/.splice` at
+monorepo commit *X*.
 
 The sync point changes only when `.splice` changes, for example in a pull.
 The monorepo commits between two such changes share the same sync point. A
