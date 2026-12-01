@@ -20,6 +20,11 @@ it moves with the `.splice`. So the rebuild follows each splice back to
 the path where its id was before the swap, and continues there. See
 [the design notes](../../../07-design/README.md#principles).
 
+Where only the `.splice` files trade places, and the other files stay,
+the splices trade places all the same, and a push sends each upstream
+the files now in its splice's folder
+([swapped `.splice` files](swapped-splice-files.md)).
+
 ## Output
 
 <!--
@@ -49,6 +54,15 @@ $ git splice log
 < 0b18046 splice: init vendor/b  (Test <test@example.com>)
 ```
 
+![Before the swap: each splice has an unpushed commit](swapped-splice-files-before.drawio.svg)
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/swapped-splice-files-before.drawio.svg" i=HEAD w="HEAD^{/a's unpushed work}" k="$(git config --file vendor/a/.splice splice.commit)"
+ok   swapped-splice-files-before.drawio.svg: a tree of 3 rows
+```
+-->
+
 The swap: three `git mv`, with a temporary name, in one commit.
 
 ```scrut
@@ -57,6 +71,15 @@ $ git mv vendor/a tmp &&
 >   git mv tmp vendor/b &&
 >   git commit -q -m "swap a and b"
 ```
+
+![After the swap: the folders and their histories have traded places](swapped-folders-swapped.drawio.svg)
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/swapped-folders-swapped.drawio.svg" s=HEAD i=HEAD^ w="HEAD^{/a's unpushed work}" k="$(git config --file vendor/b/.splice splice.commit)"
+ok   swapped-folders-swapped.drawio.svg: a tree of 3 rows
+```
+-->
 
 `vendor/a/` is now the splice of `$UPSTREAM-b`, with its file and its
 upstream:
@@ -101,6 +124,15 @@ $ git splice push vendor/a
 ok   vendor/a: pushed 0b18046 to main
 ```
 
+![After pushing vendor/a: its init is published; vendor/b still has unpushed work](swapped-folders-first-pushed.drawio.svg)
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/swapped-folders-first-pushed.drawio.svg" s=HEAD i=HEAD^ w="HEAD^{/a's unpushed work}" k="$(git config --file vendor/b/.splice splice.commit)"
+ok   swapped-folders-first-pushed.drawio.svg: a tree of 3 rows
+```
+-->
+
 ```scrut
 $ git -C "$UPSTREAM-b" log --format=%s main
 splice: init vendor/b
@@ -133,3 +165,12 @@ $ git -C "$UPSTREAM" log --format=%s main
 a's unpushed work
 seed
 ```
+
+![After both pushes: both rebuilt heads are published](swapped-folders-pushed.drawio.svg)
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/swapped-folders-pushed.drawio.svg" s=HEAD i=HEAD^ w="HEAD^{/a's unpushed work}" k="$(git config --file vendor/b/.splice splice.commit)"
+ok   swapped-folders-pushed.drawio.svg: a tree of 3 rows
+```
+-->
