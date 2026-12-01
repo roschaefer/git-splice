@@ -182,8 +182,9 @@ $ git splice clone --help | check-help section upstream-branch
     from it would show changes. If the upstream's default branch is named
     differently from the monorepo's, .splice records it as the upstream's
     default-branch. Inside another splice, it's compared with that splice's
-    default branch instead, and on the monorepo's default branch, that's
-    the upstream branch: the monorepo's branch name isn't tried.
+    default branch instead. The parent's effective feature branch is tried
+    first; when the parent follows its default, the child's default is
+    selected. The root monorepo's branch name isn't tried instead.
 ```
 
 On a branch the upstream doesn't have, `clone` takes the upstream's

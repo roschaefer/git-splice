@@ -319,6 +319,12 @@ $ git splice merge --help | check-help section upstream-branch
     it, and says how many of its commits the splice lacks. If the splice
     tracks a branch the upstream doesn't have, merge fails instead. --branch
     names another.
+
+    A nested splice follows its parent's effective branch: the child's
+    default target when the parent follows its default, otherwise the
+    parent's feature branch name. Child tracking takes precedence and is
+    stored on the current monorepo branch. A pinned parent requires the
+    child's own default target or an explicit tracking choice.
 ```
 
 On a feature branch the upstream doesn't have, there's nothing to merge:

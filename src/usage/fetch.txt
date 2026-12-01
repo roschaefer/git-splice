@@ -31,8 +31,8 @@ OPTIONS
         See also: https://git-splice.roschaefer.de/docs/command-reference/fetch/#branch-tracking
 
     --no-track
-        Stops tracking one, so the splice syncs with the branch named like
-        the current one again.
+        Stops tracking one, restoring branch selection from the enclosing
+        repository: the monorepo branch, or a parent splice's selection.
 
         See also: https://git-splice.roschaefer.de/docs/command-reference/fetch/#branch-tracking
 

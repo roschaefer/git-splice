@@ -90,6 +90,27 @@ monorepo
 If a splice above is pinned with `default-pin` instead, the splice below
 refuses until it records a `default-branch` of its own.
 
+## Branch selection follows the splice above
+
+A nested splice selects its branch as if the repository above were a
+standalone checkout. If the splice above syncs with its default branch,
+the child uses its own default target. Otherwise the child uses the
+parent's effective feature branch name. The rule repeats at each level.
+For example, on root branch `studio`, a parent tracking `main` selects
+its child's default branch; a parent tracking `development` selects
+`development` in the child too.
+
+An explicit child tracking choice takes precedence. Tracking settings
+still belong to the current root monorepo branch, so a child's override
+on `studio` applies even when its parent tracks `main`. Removing that
+override restores inheritance. Status marks selections affected by an
+ancestor's tracking choice with `branch inherited from <parent>`.
+A missing feature branch stays missing; its default branch is only a
+comparison target, not a replacement sync target.
+
+A pinned parent has no branch name to pass down. Its child needs a
+recorded default target of its own or an explicit tracking choice.
+
 ## Read more
 
 - [Nested splices](../09-scenarios/05-nested-splices/01-nested-splices/README.md)
