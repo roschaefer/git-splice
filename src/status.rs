@@ -7,8 +7,8 @@ use crate::util::*;
 
 pub const USAGE: &str = include_str!("usage/status.txt");
 
-/// Ranks, most urgent first. Splices ranked QUIET_RANK or higher need nothing
-/// from the user; they come last, after a blank line. Rank 6 is a quiet splice
+/// Ranks, most urgent first. A subtree's most urgent row sets its position.
+/// Quiet subtrees come last, after a blank line. Rank 6 is a quiet splice
 /// with uncommitted changes.
 const QUIET_RANK: u8 = 7;
 const PROBLEM: u8 = 0;
@@ -21,6 +21,7 @@ const UP_TO_DATE: u8 = 7;
 const UNCHANGED: u8 = 8;
 
 struct Row {
+    splice: String,
     rank: u8,
     label: String,
     path: String,
@@ -184,6 +185,7 @@ fn classify_row(repo: &mut Repo, path: &str, branch: &str) -> Res<Row> {
         rank = rank.min(QUIET_RANK - 1);
     }
     Ok(Row {
+        splice: path.to_string(),
         rank,
         label,
         path: column,
@@ -228,6 +230,56 @@ fn default_branch_lacking(repo: &mut Repo, path: &str, c: &Classified) -> Option
     ))
 }
 
+fn row_groups(rows: &[Row]) -> Vec<Vec<&Row>> {
+    let mut children = vec![Vec::new(); rows.len()];
+    let mut roots = Vec::new();
+    let by_path: std::collections::HashMap<_, _> = rows
+        .iter()
+        .enumerate()
+        .map(|(index, row)| (row.splice.as_str(), index))
+        .collect();
+    for (index, row) in rows.iter().enumerate() {
+        let mut ancestor = row.splice.as_str();
+        let mut parent = None;
+        while let Some((above, _)) = ancestor.rsplit_once('/') {
+            if let Some(&index) = by_path.get(above) {
+                parent = Some(index);
+                break;
+            }
+            ancestor = above;
+        }
+        if let Some(parent) = parent {
+            children[parent].push(index);
+        } else {
+            roots.push(index);
+        }
+    }
+    fn collect<'a>(index: usize, rows: &'a [Row], children: &[Vec<usize>]) -> (u8, Vec<&'a Row>) {
+        let mut branches: Vec<_> = children[index]
+            .iter()
+            .map(|&child| collect(child, rows, children))
+            .collect();
+        branches.sort_by_key(|(rank, _)| *rank);
+        let rank = branches
+            .iter()
+            .map(|(rank, _)| *rank)
+            .min()
+            .unwrap_or(rows[index].rank)
+            .min(rows[index].rank);
+        let mut group = vec![&rows[index]];
+        for (_, branch) in branches {
+            group.extend(branch);
+        }
+        (rank, group)
+    }
+    let mut groups: Vec<_> = roots
+        .into_iter()
+        .map(|root| collect(root, rows, &children))
+        .collect();
+    groups.sort_by_key(|(rank, _)| *rank);
+    groups.into_iter().map(|(_, rows)| rows).collect()
+}
+
 fn print_rows(rows: &[Row]) {
     let tty = crate::pager::stdout_is_terminal();
     let colorbool = git(&[
@@ -251,12 +303,13 @@ fn print_rows(rows: &[Row]) {
         .max()
         .unwrap_or(0);
     let mut shown_rank = None;
-    for rank in 0..=8 {
-        for row in rows.iter().filter(|row| row.rank == rank) {
-            if shown_rank.is_some_and(|shown| shown < QUIET_RANK) && rank >= QUIET_RANK {
-                say("");
-            }
-            shown_rank = Some(rank);
+    for group in row_groups(rows) {
+        let rank = group.iter().map(|row| row.rank).min().unwrap();
+        if shown_rank.is_some_and(|shown| shown < QUIET_RANK) && rank >= QUIET_RANK {
+            say("");
+        }
+        shown_rank = Some(rank);
+        for row in group {
             let line = if row.hint.is_empty() {
                 format!("  {:label_width$}  {}", row.label, row.path)
             } else {
@@ -265,7 +318,7 @@ fn print_rows(rows: &[Row]) {
                     row.label, row.path, row.hint
                 )
             };
-            if rank >= QUIET_RANK {
+            if row.rank >= QUIET_RANK {
                 say(format!("{dim}{line}{reset}"));
             } else {
                 say(line);
@@ -294,6 +347,7 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
             continue;
         };
         rows.push(Row {
+            splice: path.clone(),
             rank: PROBLEM,
             label: format!("!! can't use {STATE_FILE}"),
             path: path.clone(),
@@ -313,6 +367,40 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
 mod tests {
     use super::*;
     use crate::util::test_repo::{git, with_repository};
+
+    #[test]
+    fn subtree_order_uses_real_paths_and_keeps_urgent_descendants_with_their_parents() {
+        let rows: Vec<_> = [
+            ("lib/ab", UP_TO_DATE),
+            ("lib/a/b", PULL),
+            ("lib/a", PUSH),
+            ("quiet", UP_TO_DATE),
+            ("lib/z", PROBLEM),
+            ("lib/a/c", WARNING),
+        ]
+        .into_iter()
+        .map(|(splice, rank)| Row {
+            splice: splice.to_string(),
+            rank,
+            label: String::new(),
+            path: format!("{splice} -> development"),
+            hint: String::new(),
+        })
+        .collect();
+        let groups: Vec<Vec<_>> = row_groups(&rows)
+            .into_iter()
+            .map(|group| group.into_iter().map(|row| row.splice.as_str()).collect())
+            .collect();
+        assert_eq!(
+            groups,
+            vec![
+                vec!["lib/z"],
+                vec!["lib/a", "lib/a/c", "lib/a/b"],
+                vec!["lib/ab"],
+                vec!["quiet"],
+            ]
+        );
+    }
 
     #[test]
     fn status_on_a_reused_context_skips_a_splice_an_earlier_operation_left_out_for_another_reason()

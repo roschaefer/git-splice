@@ -627,3 +627,37 @@ EOF2
   [ "$status" -eq 1 ]
   [ "$output" = "!!   '$BATS_TEST_TMPDIR/repo-"$'\xef\xbf\xbd'"/monorepo' isn't supported as the repository's path -- rename the folder: its name isn't valid UTF-8" ]
 }
+
+@test "status: keeps nested parents before a more urgent descendant and prioritizes the whole subtree" {
+  load '../09-scenarios/05-nested-splices/01-nested-splices/02-three-levels/setup'
+  scenario_three_levels "$monorepo" "$upstream"
+  local upstream_c="$BATS_TEST_TMPDIR/upstream-c.git" other="$BATS_TEST_TMPDIR/other.git"
+  make_bare_repo "$other"
+  seed_bare_repo "$other" 'other seed'
+  add_splice "$monorepo" "$other" vendor/z
+  commit_local "$monorepo" vendor/z 'other local'
+  commit_local "$monorepo" vendor/a 'parent local'
+  seed_bare_repo "$upstream_c" 'deep upstream'
+  fetch_splice "$monorepo" "$upstream_c" vendor/a/b/c
+  cd "$monorepo"
+  run splice status vendor/z vendor/a/b/c vendor/a/b vendor/a
+  [ "$status" -eq 0 ]
+  [[ "${lines[1]}" == *"ahead 1"*"vendor/a" ]]
+  [[ "${lines[2]}" == *"up to date"*"vendor/a/b" ]]
+  [[ "${lines[3]}" == *"behind 1"*"vendor/a/b/c" ]]
+  [[ "${lines[4]}" == *"ahead 1"*"vendor/z" ]]
+}
+
+@test "status: dims a quiet parent beside an urgent child without splitting their subtree" {
+  scenario_nested_splices "$monorepo" "$upstream"
+  local upstream_b="$BATS_TEST_TMPDIR/upstream-b.git"
+  seed_bare_repo "$upstream_b" 'child upstream'
+  fetch_splice "$monorepo" "$upstream_b" vendor/a/b
+  cd "$monorepo"
+  git config color.status always
+  run splice status
+  [ "$status" -eq 0 ]
+  [ "${lines[1]}" = $'\e[2m  up to date  vendor/a\e[m' ]
+  [ "${lines[2]}" = '  behind 1    vendor/a/b' ]
+  [[ "$output" != *$'vendor/a\e[m\n\n'* ]]
+}

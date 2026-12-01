@@ -3,6 +3,7 @@
 A monorepo with five splices, each in a different state, on the
 monorepo's default branch.
 
+These splices are independent; [nested splices stay together](../../05-nested-splices/01-nested-splices/02-three-levels/status-order.md).
 `status` gives every splice a line. Those that need something come first,
 most urgent first: diverged, then behind, then ahead. Those with nothing
 to do come last, after a blank line. A splice names its upstream branch

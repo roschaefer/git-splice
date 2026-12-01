@@ -31,9 +31,10 @@ OPTIONS
     See also: https://git-splice.roschaefer.de/docs/command-reference/#options
 
 OUTPUT
-    Every splice gets a line: the splices that need something come first,
-    most urgent first -- "!!" and "??" mark problems -- and those that are
-    up to date or unchanged come last.
+    Every splice gets a line. Nested splices stay together, parents before
+    children. Subtrees are ordered by their most urgent status -- "!!" and
+    "??" mark problems -- with entirely quiet subtrees last. Equal urgency
+    preserves the given order.
 
     Like 'git status' against its upstream branch, it counts commits:
     "ahead" is how many 'git splice push' would publish, "behind" how many

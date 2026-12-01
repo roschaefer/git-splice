@@ -54,7 +54,6 @@ On branch main
   ahead 1     vendor/a
   ahead 1     vendor/a/b
   ahead 1     vendor/a/b/c
-
   up to date  vendor/a/d
 ```
 
@@ -94,7 +93,6 @@ On branch main
 
   ahead 1     vendor/a
   ahead 1     vendor/a/b
-
   up to date  vendor/a/b/c
   up to date  vendor/a/d
 ```

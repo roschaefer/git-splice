@@ -105,6 +105,17 @@ different tradeoff revisits the principle it departs from.
   [edge case](https://github.com/roschaefer/git-splice/issues?q=label%3A%22edge+case%22)
   instead of complicating the ordinary workflow.
 
+## Status keeps related splices together
+
+A child's status depends on its enclosing splices: their contents and
+tracking choices explain what it will pull or push. Sorting each row by
+urgency alone separates that context. Keep each subtree together with
+parents first, and use its most urgent member to order independent
+subtrees. Problems still bring their whole subtree forward; a quiet
+ancestor remains visible beside the descendant that needs attention.
+Flat lists retain urgency ordering, and quiet rows remain dimmed
+([scenario](../09-scenarios/05-nested-splices/01-nested-splices/02-three-levels/status-order.md)).
+
 ## Architecture
 
 <div align="center">

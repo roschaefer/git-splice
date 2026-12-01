@@ -75,7 +75,6 @@ $ git splice status
 On branch main
 
   ?? never fetched  vendor -> master  run 'git splice fetch vendor'
-
   up to date        vendor/a
   up to date        vendor/a/b
 ```
