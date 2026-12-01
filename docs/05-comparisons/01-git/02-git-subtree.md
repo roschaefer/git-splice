@@ -36,8 +36,10 @@ $ git rev-list --count HEAD
 Without `--squash`, `add` merges all of the library's commits into the
 monorepo:
 
+<!-- example: subtree-add -->
 ```scrut
-$ git subtree add -q --prefix=vendor/lib https://git.example.com/lib.git main
+$ git subtree add -q --prefix=vendor/lib \
+>   https://git.example.com/lib.git main
 git fetch https://git.example.com/lib.git main
 From $COMPARISON/upstream/lib
  * branch            main       -> FETCH_HEAD
@@ -56,6 +58,7 @@ $ git log --graph --format=%s -4
 | * lib commit 29
 | * lib commit 28
 ```
+<!-- /example -->
 
 The monorepo doesn't need those 30 commits: it uses the library, it
 doesn't develop it.

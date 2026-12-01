@@ -20,10 +20,31 @@ $ source "$TESTDIR/../scrut-setup.sh"
 ```
 -->
 
+The following example adds and commits the submodule, then inspects the
+committed gitlink and URL mapping. Both are part of the monorepo's commit:
+
+<!-- example: submodule-add -->
 ```scrut
-$ git submodule add -q https://git.example.com/lib.git vendor/lib &&
->   git commit -q -m "add lib as a submodule"
+$ git submodule add -q \
+>   https://git.example.com/lib.git vendor/lib
 ```
+
+```scrut
+$ git commit -q -m "add lib as a submodule"
+```
+
+```scrut
+$ git ls-tree --abbrev=7 HEAD vendor/lib
+160000 commit bafd496	vendor/lib
+```
+
+```scrut
+$ cat .gitmodules
+[submodule "vendor/lib"]
+	path = vendor/lib
+	url = https://git.example.com/lib.git
+```
+<!-- /example -->
 
 ## Where a submodule keeps its state
 
@@ -47,23 +68,9 @@ vendor/lib/.git
 ```
 -->
 
-The commit records the library's commit as a gitlink, an entry of mode
-`160000` in the tree:
-
-```scrut
-$ git ls-tree HEAD vendor/lib
-160000 commit bafd496b1f4512a95b69464604f3da428aa9e33b	vendor/lib
-```
-
-`.gitmodules`, committed too, maps the submodule's name to its path and
-URL:
-
-```scrut
-$ cat .gitmodules
-[submodule "vendor/lib"]
-	path = vendor/lib
-	url = https://git.example.com/lib.git
-```
+As the example above shows, the commit records the library's commit as
+a gitlink, an entry of mode `160000` in the tree. `.gitmodules`, committed
+too, maps the submodule's name to its path and URL.
 
 The index has the same entry as the commit. Git ignores its file stats: to see whether
 the submodule changed, it compares the submodule's `HEAD` with this
@@ -108,20 +115,24 @@ Each worktree adds its own index, pointer file and repository, see
 
 ## Problem 1: the monorepo doesn't see the library's files
 
-You fix the library and use the fix in the app, in one go:
+You fix the library and use the fix in the app, in one go. `status` names
+the changed app file, but only the submodule, not the file in it:
 
+<!-- example: submodule-status -->
 ```scrut
-$ echo "fix" >>vendor/lib/src/parse.txt && echo "call parse()" >>app/main.txt
+$ echo "fix" >>vendor/lib/src/parse.txt
 ```
 
-`status` names the changed app file, but only the submodule, not the file
-in it:
+```scrut
+$ echo "call parse()" >>app/main.txt
+```
 
 ```scrut
 $ git status --short
  M app/main.txt
  m vendor/lib
 ```
+<!-- /example -->
 
 Committing takes two commits, in two repositories. The monorepo's commit
 records only that the gitlink moved:
