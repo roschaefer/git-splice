@@ -681,9 +681,82 @@ impl Repo<'_> {
         // The rebuild of the splice around it records it in the commit that
         // changed its files: that commit, on the synced commit recorded before,
         // or as a root, after init.
-        let start = (!previous.is_empty()).then_some(previous);
+        let start = (!previous.is_empty()).then_some(previous.clone());
         let range = format!("{before}..{}", record.commit);
-        matches!(self.rebuild_walk(&record.path, start, &range, false), Ok(Some(made)) if made == synced)
+        if matches!(self.rebuild_walk(&record.path, start, &range, false), Ok(Some(made)) if made == synced)
+        {
+            return true;
+        }
+        if previous.is_empty() {
+            return false;
+        }
+        let lineage = splice_lineage_to_mount(&record.before_path, &before);
+        if lineage.mount.is_empty() {
+            return false;
+        }
+        let range = if has_parent(&lineage.mount) {
+            format!("{}^1..{}", lineage.mount, lineage.upper)
+        } else {
+            lineage.upper
+        };
+        let mut segments = lineage.moves;
+        segments.push(Segment {
+            path: lineage.path,
+            range,
+        });
+        let Some(tree) = tree_of(&previous) else {
+            return false;
+        };
+        for (index, segment) in segments.iter().enumerate() {
+            let spec = format!(":(top,literal){}/{STATE_FILE}", segment.path);
+            let candidates = git(&[
+                "log",
+                "--first-parent",
+                "--format=%H",
+                &format!("-S{previous}"),
+                &segment.range,
+                "--",
+                &spec,
+            ])
+            .out()
+            .unwrap_or_default();
+            for candidate in candidates.lines() {
+                if !same_splice(&segment.path, candidate, &before, &record.before_path)
+                    || splice_config(&segment.path, "commit", candidate) != previous
+                    || !matches!(
+                        self.folder_is(candidate, &segment.path, Some(&tree)),
+                        Ok(true)
+                    )
+                {
+                    continue;
+                }
+                let mut made = Some(previous.clone());
+                let mut valid = true;
+                for part in (0..=index).rev() {
+                    let segment = &segments[part];
+                    let range = if part == index {
+                        format!("{candidate}..{}", upper_of(&segment.range))
+                    } else {
+                        segment.range.clone()
+                    };
+                    match self.rebuild_walk(&segment.path, made.clone(), &range, false) {
+                        Ok(next) => made = next,
+                        Err(_) => {
+                            valid = false;
+                            break;
+                        }
+                    }
+                }
+                if valid {
+                    let range = format!("{before}..{}", record.commit);
+                    if matches!(self.rebuild_walk(&record.path, made, &range, false), Ok(Some(made)) if made == synced)
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+        false
     }
 
     /// The upstream commit that represents the splice as of monorepo commit

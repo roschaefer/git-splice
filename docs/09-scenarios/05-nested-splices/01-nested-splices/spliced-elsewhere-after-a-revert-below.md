@@ -1,16 +1,15 @@
 # Scenario: nested-splices, spliced elsewhere after a revert below
 
-> **Known bug, [#467](https://github.com/roschaefer/git-splice/issues/467).** This page shows what `git-splice` does today, bug included. See [known bugs and limitations](../../99-known-bugs.md#known-bugs).
-
 As in [spliced elsewhere before the push below](spliced-elsewhere-before-the-push-below.md),
 the monorepo pushes only `vendor/a/`, and another monorepo clones the
 outer upstream before `vendor/a/b/` is pushed. Here `vendor/a/b/` has a
 change, its revert and another change. The outer upstream records the
-inner synced commit after the revert as the one before the change, so
-the other monorepo makes the last change again on that one, without the
-change and the revert before it: it gets another hash, and reports the
-commit missing. The inner rebuild in the first monorepo, which a push of
-`vendor/a/b/` sends, has all three commits on *m*.
+inner synced commit after the revert as the one before the change.
+Recovery tries earlier records of that sync point, keeping the change
+and its revert when rebuilding the last change. It accepts a recovered
+commit only when its hash matches the recorded commit. The resulting
+history is the same one a push of `vendor/a/b/` from the first monorepo
+would send.
 
 ## Output
 
@@ -89,7 +88,7 @@ ok   vendor/a/b fetched
 
 *o* clones the outer upstream at *p*, so `vendor/a/b/` is at *c'*, which the inner upstream doesn't have:
 
-![The tree: the other monorepo at o; vendor/a/ at p; b/ at c', which this clone can't make again](elsewhere-cloned-after-a-revert-below.drawio.svg)
+![The tree: the other monorepo at o; vendor/a/ at p; b/ at c', which this clone makes again](elsewhere-cloned-after-a-revert-below.drawio.svg)
 
 <!--
 ```scrut
@@ -100,11 +99,33 @@ ok   elsewhere-cloned-after-a-revert-below.drawio.svg: a tree of 3 rows
 
 ```scrut
 $ git splice status
+??   vendor/a/b: synced commit 1a0d40f isn't on main -- made it again here: 1879be4 and 3 commits on top
 On branch main
 
-  ?? synced commit 1a0d40f isn't here  vendor/a/b  run 'git splice fetch vendor/a/b', or check that upstream has it
+  ahead 3     vendor/a/b
 
-  up to date                           vendor/a
+  up to date  vendor/a
 ```
 
-The first monorepo still makes *c'*: a push of `vendor/a/b/` from there puts it upstream.
+The clone can now push the same *c'* to the inner upstream:
+
+```scrut
+$ git splice push vendor/a/b
+??   vendor/a/b: synced commit 1a0d40f isn't on main -- made it again here: 1879be4 and 3 commits on top
+ok   vendor/a/b: pushed 1a0d40f to main
+```
+
+The recorded tree stays the same; the inner upstream now has *c'* too:
+
+![The tree: the other monorepo at o; vendor/a/ at p; b/ at c', now also in the inner upstream](elsewhere-cloned-after-a-revert-below.drawio.svg)
+
+<!--
+```scrut
+$ test "$(git -C "$UPSTREAM-b.git" rev-parse main)" = "$(git config --file vendor/a/b/.splice splice.commit)"
+```
+
+```scrut
+$ check_drawing "$TESTDIR/elsewhere-cloned-after-a-revert-below.drawio.svg" o=HEAD p=$(git config --file vendor/a/.splice splice.commit) c\'=$(git config --file vendor/a/b/.splice splice.commit)
+ok   elsewhere-cloned-after-a-revert-below.drawio.svg: a tree of 3 rows
+```
+-->

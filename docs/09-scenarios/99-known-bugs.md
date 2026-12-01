@@ -25,7 +25,6 @@ A problem without a scenario is only in the
 | [upstream-macro](02-starting-a-splice/08-clone-from-submodule/06-upstream-macro/README.md) | [#311](https://github.com/roschaefer/git-splice/issues/311) | `clone` refuses an upstream whose `.gitattributes` defines a macro; a copy of the definition in the monorepo's root `.gitattributes` gets past it. |
 | [lfs-upstream](04-upstreams/08-lfs-upstream/README.md) | [#407](https://github.com/roschaefer/git-splice/issues/407) | `clone` of an upstream that stores files in Git LFS fails; Git LFS isn't supported yet. |
 | [lfs-upstream: retrained-upstream](04-upstreams/08-lfs-upstream/01-cloned-by-hand/01-retrained-upstream/README.md) | [#407](https://github.com/roschaefer/git-splice/issues/407) | `pull` of a changed Git LFS file fails, as `clone` does. |
-| [nested-splices: spliced elsewhere after a revert below](05-nested-splices/01-nested-splices/spliced-elsewhere-after-a-revert-below.md) | [#467](https://github.com/roschaefer/git-splice/issues/467) | After a change, its revert and another change below, pushed with the splice above alone, `git splice clone` of its upstream makes the inner synced commit again with another hash and reports it missing. |
 | [nested-splices: a and b swap their `.splice`](05-nested-splices/01-nested-splices/swapped-ids.md) | [#174](https://github.com/roschaefer/git-splice/issues/174) | A push sends one splice's files to the other's upstream. |
 | [cycle](05-nested-splices/04-cycle/README.md) | [#86](https://github.com/roschaefer/git-splice/issues/86) | A splice whose upstream splices the monorepo back in nests the monorepo one level deeper on every pull; nothing refuses it. |
 | [edited-before-push: a change before the pull](06-rewritten-history/01-edited-before-push/change-before-the-pull.md) | [#82](https://github.com/roschaefer/git-splice/issues/82) | The next push publishes the original commit next to its edited version; `pull -s ours` isn't implemented. |
@@ -74,7 +73,6 @@ ok 04-upstreams/05-splice-refs/two-fetches-at-once.md limitation
 ok 04-upstreams/08-lfs-upstream/01-cloned-by-hand/01-retrained-upstream/README.md bug #407
 ok 04-upstreams/08-lfs-upstream/README.md bug #407
 ok 04-upstreams/09-encrypted-upstream/splice-in-plaintext.md limitation
-ok 05-nested-splices/01-nested-splices/spliced-elsewhere-after-a-revert-below.md bug #467
 ok 05-nested-splices/01-nested-splices/swapped-ids.md bug #174
 ok 05-nested-splices/04-cycle/README.md bug #86
 ok 06-rewritten-history/01-edited-before-push/change-before-the-pull.md bug #82

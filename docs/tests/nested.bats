@@ -2241,3 +2241,89 @@ pull_of_b_after_its_upstream_pulled_c() {
   [ "$(git rev-parse HEAD)" = "$before" ]
   [ -z "$(git status --porcelain)" ]
 }
+
+recover_inner_history_after_revert() {
+  local variant="$1" inner=vendor/a/b
+  scenario_nested_splices "$monorepo" "$upstream"
+  cd "$monorepo"
+  if [[ "$variant" == replaced ]]; then
+    local old_id
+    old_id="$(git config --file "$inner/.splice" splice.id)"
+    echo "former splice" >>"$inner/file.txt"
+    git commit -q -am "former splice change"
+    git rm -qr "$inner"
+    git commit -q -m "remove former splice"
+    splice clone "$upstream_b" "$inner" >/dev/null
+    [ "$(git config --file "$inner/.splice" splice.id)" != "$old_id" ]
+  fi
+  local original expected initial_upstream other="$BATS_TEST_TMPDIR/other"
+  original="$(git rev-parse HEAD)"
+  initial_upstream="$(git -C "$upstream_b" rev-parse main)"
+  echo "b first" >>vendor/a/b/file.txt
+  git commit -q -am "b first"
+  git checkout "$original" -- vendor/a/b/file.txt
+  git commit -q -m "b revert"
+  if [[ "$variant" == repeated ]]; then
+    echo "b second" >>vendor/a/b/file.txt
+    git commit -q -am "b second"
+    git checkout "$original" -- vendor/a/b/file.txt
+    git commit -q -m "b second revert"
+  fi
+  if [[ "$variant" == moved ]]; then
+    git mv vendor/a/b vendor/a/moved
+    git commit -q -m "move b"
+    inner=vendor/a/moved
+  fi
+  echo "b again" >>"$inner/file.txt"
+  git commit -q -am "b again"
+  expected="$(splice rebuild "$inner")"
+  splice push vendor/a >/dev/null
+  if [[ "$variant" == wrong-record ]]; then
+    work_in_upstream_a
+    expected=1111111111111111111111111111111111111111
+    git config --file b/.splice splice.commit "$expected"
+    git commit -q -am "record unavailable inner commit"
+    git push -q origin main
+  fi
+  init_monorepo "$other"
+  cd "$other"
+  splice clone "$upstream" vendor/a >/dev/null
+  splice fetch >/dev/null
+  [ "$(splice_config "$inner" commit)" = "$expected" ]
+  ! git cat-file -e "$expected^{commit}"
+  run splice status "$inner"
+  [ "$status" -eq 0 ]
+  if [[ "$variant" == wrong-record ]]; then
+    [[ "$output" == *"synced commit 1111111 isn't here"* ]]
+    ! git cat-file -e "$expected^{commit}"
+    run splice push "$inner"
+    [ "$status" -ne 0 ]
+    [ "$(git -C "$upstream_b" rev-parse main)" = "$initial_upstream" ]
+    return
+  fi
+  [[ "$output" != *"isn't here"* ]]
+  git cat-file -e "$expected^{commit}"
+  run splice push "$inner"
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$upstream_b" rev-parse main)" = "$expected" ]
+}
+
+@test "nested: a clone recovers the exact inner history across a change and its revert" {
+  recover_inner_history_after_revert once
+}
+
+@test "nested: a clone recovers the exact inner history across repeated reverts" {
+  recover_inner_history_after_revert repeated
+}
+
+@test "nested: a clone recovers the exact inner history across a revert and move" {
+  recover_inner_history_after_revert moved
+}
+
+@test "nested: recovery refuses earlier history whose hash differs from the recorded commit" {
+  recover_inner_history_after_revert wrong-record
+}
+
+@test "nested: recovery follows a replacement splice without using its former occupant" {
+  recover_inner_history_after_revert replaced
+}
