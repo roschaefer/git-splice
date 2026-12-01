@@ -226,7 +226,11 @@ pub fn state_blob_in(path: &str, rev: &str, settings: &[(&str, &str)]) -> Res<St
         .q()
         .bytes()
         .unwrap_or_default();
-    std::fs::write(&file.path, current).map_err(|_| Fail::Soft)?;
+    if let Err(error) = std::fs::write(&file.path, current) {
+        return fail(format!(
+            "can't write temporary state file for {path}: {error}"
+        ));
+    }
     let file_name = file.str();
     let mut failed = false;
     for (key, value) in settings {
