@@ -240,7 +240,7 @@ splice_state() {
   case "$label" in
     "up to date") echo up-to-date ;;
     "unchanged, no upstream branch" | "new, ahead "* | "?? no upstream branch") echo missing-branch ;;
-    "?? no upstream branches recorded") echo no-local-branches ;;
+    "?? never fetched" | "?? no upstream branches recorded") echo no-local-branches ;;
     "?? synced commit "*) echo missing-synced ;;
     "!! "*" isn't here") echo missing-pin ;;
     "!! unrelated history") echo unrelated-history ;;

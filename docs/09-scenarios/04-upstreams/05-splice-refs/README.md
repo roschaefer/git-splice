@@ -281,7 +281,7 @@ $ cd ../clone && git splice status
 > cd - >/dev/null
 On branch main
 
-  ?? no upstream branches recorded  vendor/a  run 'git splice fetch vendor/a'
+  ?? never fetched  vendor/a  run 'git splice fetch vendor/a'
 ```
 
 ### `git mv` keeps the refs
