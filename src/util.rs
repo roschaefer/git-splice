@@ -1,5 +1,6 @@
 //! Logging, failures and running git.
 
+use std::cell::RefCell;
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::process::{Command, ExitStatus, Stdio};
@@ -50,6 +51,17 @@ pub fn quietly<T>(step: impl FnOnce() -> T) -> T {
     result
 }
 
+thread_local! {
+    /// The last error a quiet step had, which stderr didn't get: its caller
+    /// may give it instead.
+    static QUIET_ERROR: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// Takes the last error a quiet step had since the last take.
+pub fn take_quiet_error() -> Option<String> {
+    QUIET_ERROR.take()
+}
+
 fn eprint_line(line: &str) {
     if !QUIET.load(Ordering::Relaxed) {
         let _ = writeln!(std::io::stderr(), "{line}");
@@ -77,7 +89,11 @@ pub fn log_warn(message: impl AsRef<str>) {
 }
 
 pub fn log_err(message: impl AsRef<str>) {
-    eprint_line(&format!("!!   {}", message.as_ref()));
+    let message = message.as_ref();
+    if QUIET.load(Ordering::Relaxed) {
+        QUIET_ERROR.set(Some(message.to_string()));
+    }
+    eprint_line(&format!("!!   {message}"));
 }
 
 /// Prints text to stderr as it is.
@@ -406,6 +422,16 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn an_error_in_a_quiet_step_is_kept_for_its_caller_and_taken_once() {
+        quietly(|| {
+            log_err("first");
+            log_err("last");
+        });
+        assert_eq!(take_quiet_error().as_deref(), Some("last"));
+        assert_eq!(take_quiet_error(), None);
+    }
 
     #[cfg(unix)]
     #[test]
