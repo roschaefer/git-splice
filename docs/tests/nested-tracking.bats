@@ -9,7 +9,7 @@ setup() {
 }
 
 track_parent() {
-  git switch -q -c studio
+  git switch -q -c feature
   splice fetch --branch "${1:-main}" --track vendor/a
 }
 
@@ -45,7 +45,7 @@ track_parent() {
   run splice push vendor/a/b
   [ "$status" -eq 0 ]
   [ "$(git -C "$upstream_b" log -1 --format=%s development)" = 'publish child' ]
-  ! git -C "$upstream_b" rev-parse --verify --quiet studio
+  ! git -C "$upstream_b" rev-parse --verify --quiet feature
 }
 
 @test "nested tracking: child tracking on the root branch overrides inheritance and no-track restores it" {
@@ -56,7 +56,7 @@ track_parent() {
   splice fetch --branch review --track vendor/a/b
   run splice status vendor/a/b
   [ "$status" -eq 0 ]
-  [[ "$output" == *"vendor/a/b -> review"*"tracked on studio, local"* ]]
+  [[ "$output" == *"vendor/a/b -> review"*"tracked on feature, local"* ]]
   splice fetch --no-track vendor/a/b
   run splice status vendor/a/b
   [ "$status" -eq 0 ]
@@ -100,7 +100,7 @@ track_parent() {
   local other="$BATS_TEST_TMPDIR/other.git"
   make_bare_repo "$other" trunk
   seed_bare_repo "$other" 'other default' trunk
-  seed_bare_repo "$other" 'root feature' studio
+  seed_bare_repo "$other" 'root feature' feature
   cd "$monorepo"
   track_parent
   run splice clone "$other" vendor/a/other
@@ -160,7 +160,7 @@ track_parent() {
   run splice status vendor/a/b
   [ "$status" -eq 0 ]
   [[ "$output" == *"vendor/a/b -> main"*"branch inherited from vendor/a"* ]]
-  [[ "$output" != *"tracked on studio, local"* ]]
+  [[ "$output" != *"tracked on feature, local"* ]]
 }
 
 @test "nested tracking: a parent's inherited default selects a middle pin on a root feature" {

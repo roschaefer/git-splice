@@ -1,6 +1,6 @@
 # Scenario: tracked-parent
 
-The monorepo is on `studio`, but `vendor/a/` tracks `main`. Its nested
+The monorepo is on `feature`, but `vendor/a/` tracks `main`. Its nested
 splice `vendor/a/b/` should select the same branch as in a standalone
 checkout of the upstream of `vendor/a/` on `main`
 ([#613](https://github.com/roschaefer/git-splice/issues/613)).
@@ -18,34 +18,34 @@ $ build_scenario scenario_nested_splices
 ```
 
 Give `vendor/a/b/` a different default branch, `child-main`, and commit
-the setting before switching to `studio`:
+the setting before switching to `feature`:
 
 ```scrut
 $ git -C "$UPSTREAM-b.git" branch child-main main &&
 >   git config --file vendor/a/b/.splice upstream.origin.default-branch child-main &&
 >   git add vendor/a/b/.splice &&
 >   git commit -q -m "record child's default" &&
->   git switch -q -c studio
+>   git switch -q -c feature
 ```
 
 ## A parent's default selects the child's default
 
 Tracking `main` for `vendor/a/` selects `child-main` in `vendor/a/b/`,
-rather than carrying `studio` down from the root:
+rather than carrying `feature` down from the root:
 
 ```scrut
 $ git splice fetch --branch main --track vendor/a &&
 >   git splice fetch vendor/a/b
 ok   vendor/a fetched
-ok   vendor/a: 'studio' tracks 'main' from now on
+ok   vendor/a: 'feature' tracks 'main' from now on
 ok   vendor/a/b fetched
 ```
 
 ```scrut
 $ git splice status
-On branch studio
+On branch feature
 
-  ahead 1     vendor/a -> main          tracked on studio, local
+  ahead 1     vendor/a -> main          tracked on feature, local
 
   up to date  vendor/a/b -> child-main  branch inherited from vendor/a
 ```
@@ -65,15 +65,15 @@ $ git -C "$UPSTREAM" branch development main &&
 >   git splice fetch --branch development --track vendor/a &&
 >   git splice fetch vendor/a/b
 ok   vendor/a fetched
-ok   vendor/a: 'studio' tracks 'development' from now on
+ok   vendor/a: 'feature' tracks 'development' from now on
 ok   vendor/a/b fetched
 ```
 
 ```scrut
 $ git splice status
-On branch studio
+On branch feature
 
-  ahead 1     vendor/a -> development    tracked on studio, local
+  ahead 1     vendor/a -> development    tracked on feature, local
 
   up to date  vendor/a/b -> development  branch inherited from vendor/a
 ```
@@ -84,35 +84,35 @@ inherit ([three levels below a pin](02-three-levels/tracked-feature-below-pin.md
 
 ## A child's override wins on the root branch
 
-Track `review` for `vendor/a/b/` while the monorepo is still on `studio`:
+Track `review` for `vendor/a/b/` while the monorepo is still on `feature`:
 
 ```scrut
 $ git -C "$UPSTREAM-b.git" branch review child-main &&
 >   git splice fetch --branch review --track vendor/a/b
 ok   vendor/a/b fetched
-ok   vendor/a/b: 'studio' tracks 'review' from now on
+ok   vendor/a/b: 'feature' tracks 'review' from now on
 ```
 
 ```scrut
 $ git splice status vendor/a/b
-On branch studio
+On branch feature
 
-  up to date  vendor/a/b -> review  tracked on studio, local
+  up to date  vendor/a/b -> review  tracked on feature, local
 ```
 
-The override belongs to root branch `studio`, even though the parent
+The override belongs to root branch `feature`, even though the parent
 selects `development`. A one-off `--branch` also takes precedence.
 Removing the override restores inheritance:
 
 ```scrut
 $ git splice fetch --no-track vendor/a/b
 ok   vendor/a/b fetched
-ok   vendor/a/b: 'studio' no longer tracks 'review'
+ok   vendor/a/b: 'feature' no longer tracks 'review'
 ```
 
 ```scrut
 $ git splice status vendor/a/b
-On branch studio
+On branch feature
 
   up to date  vendor/a/b -> development  branch inherited from vendor/a
 ```
@@ -130,7 +130,7 @@ ok   vendor/a/b fetched
 
 ```scrut
 $ git splice status vendor/a/b
-On branch studio
+On branch feature
 
   unchanged, no upstream branch  vendor/a/b -> development  branch inherited from vendor/a
 ```
