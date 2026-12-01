@@ -25,7 +25,7 @@ $ source "$TESTDIR/../scrut-setup.sh"
 
 ```scrut
 $ josh-filter --version
-Version: e296c12b
+Version: r26.05.08
 ```
 
 ## Import the library
