@@ -44,11 +44,25 @@ fn values(tree: &str, prefix: &str, names: &[String]) -> Option<Vec<(String, Str
 }
 
 pub fn differences(path: &str) -> Option<Vec<Difference>> {
+    differences_in(path, None)
+}
+
+fn differences_in(path: &str, scope: Option<&str>) -> Option<Vec<Difference>> {
+    let prefix = match scope {
+        Some(scope) => Some(format!("{}/", scope.strip_prefix(&format!("{path}/"))?)),
+        None => None,
+    };
+    let state_file = format!("{}{STATE_FILE}", prefix.as_deref().unwrap_or(""));
     let folder = folder_tree("HEAD", path)?;
     let output = git(&["ls-tree", "-r", "-z", "--name-only", &folder]).bytes()?;
     let names: Vec<String> = nul_fields(&output)
         .into_iter()
-        .filter(|name| !name.is_empty() && name != STATE_FILE)
+        .filter(|name| !name.is_empty() && name != &state_file)
+        .filter(|name| {
+            prefix
+                .as_ref()
+                .is_none_or(|prefix| name.starts_with(prefix))
+        })
         .collect();
     if names.is_empty() {
         return Some(Vec::new());
@@ -80,7 +94,11 @@ pub fn differences(path: &str) -> Option<Vec<Difference>> {
 
 /// The differences for splice <path> as one hint, empty if there are none.
 pub fn describe(path: &str) -> String {
-    let Some(found) = differences(path) else {
+    describe_in(path, None)
+}
+
+fn describe_in(path: &str, scope: Option<&str>) -> String {
+    let Some(found) = differences_in(path, scope) else {
         return "could not compare its attributes with upstream's (git check-attr failed)"
             .to_string();
     };
@@ -118,6 +136,18 @@ pub fn describe(path: &str) -> String {
 }
 
 pub fn warn_recursive(path: &str) {
+    let mut ancestors = Vec::new();
+    let mut above = splice_above_in("HEAD", path);
+    while let Some(parent) = above {
+        above = splice_above_in("HEAD", &parent);
+        ancestors.push(parent);
+    }
+    for ancestor in ancestors.iter().rev() {
+        let attributes = describe_in(ancestor, Some(path));
+        if !attributes.is_empty() {
+            log_warn(format!("{ancestor}: {attributes}"));
+        }
+    }
     let Some(folder) = folder_tree("HEAD", path) else {
         log_warn(format!(
             "{path}: could not read its tree to compare attributes"

@@ -73,3 +73,42 @@ set_nested_macros() {
   [[ "$output" == *"vendor/a/b/c: attributes differ from upstream's: file.txt: eol crlf in parent vendor/a/b/, lf in upstream"* ]]
   [[ "$output" == *"vendor/a: pushed"* ]]
 }
+
+@test "attributes: a direct child push checks ancestor boundaries even when parent and child agree" {
+  set_nested_macros crlf lf lf
+  run splice push vendor/a/b
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"vendor/a: attributes differ from upstream's: b/file.txt: eol crlf here, lf in upstream"* ]]
+  [[ "$output" == *"vendor/a/b: pushed"* ]]
+  [[ "$output" != *"vendor/a/b: attributes differ"* ]]
+}
+
+@test "attributes: ancestor checks for a direct child push exclude unrelated files and its unpublished state" {
+  set_nested_macros lf lf lf
+  printf 'file.txt text eol=crlf\nvendor/a/b/.splice text eol=crlf\n' >>.gitattributes
+  git add .gitattributes
+  git commit -q -m 'change attributes of parent files only'
+  run splice status vendor/a
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"attributes differ from upstream's:"* ]]
+  run splice push vendor/a/b
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"attributes differ"* ]]
+  [[ "$output" == *"vendor/a/b: pushed"* ]]
+}
+
+@test "attributes: a deepest-child push checks every ancestor boundary" {
+  make_bare_repo "$BATS_TEST_TMPDIR/upstream-c.git"
+  seed_bare_repo "$BATS_TEST_TMPDIR/upstream-c.git" 'c seed'
+  add_splice "$monorepo" "$BATS_TEST_TMPDIR/upstream-c.git" vendor/a/b/c
+  set_nested_macros crlf lf lf
+  printf '[attr]line text eol=lf\nfile.txt line\n' >vendor/a/b/c/.gitattributes
+  git add vendor/a/b/c/.gitattributes
+  git commit -q -m 'use the matching macro in the deepest child'
+  run splice push vendor/a/b/c
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"vendor/a: attributes differ from upstream's: b/c/file.txt: eol crlf here, lf in upstream"* ]]
+  [[ "$output" == *"vendor/a/b/c: pushed"* ]]
+  [[ "$output" != *"vendor/a/b: attributes differ"* ]]
+  [[ "$output" != *"vendor/a/b/c: attributes differ"* ]]
+}
