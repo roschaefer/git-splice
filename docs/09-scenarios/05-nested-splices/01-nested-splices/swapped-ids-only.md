@@ -105,6 +105,15 @@ $ git splice log
 < 11f4ee8 b seed  (Test <test@example.com>)
 ```
 
+![After swapping only ids: vendor/a builds on the other splice's history](swapped-ids-only-swapped.drawio.svg)
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/swapped-ids-only-swapped.drawio.svg" s=HEAD l=refs/splices/a/heads/main m=refs/splices/b/heads/main
+ok   swapped-ids-only-swapped.drawio.svg: a tree of 3 rows
+```
+-->
+
 ## A push publishes the inner upstream's history
 
 ```scrut

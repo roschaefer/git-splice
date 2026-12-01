@@ -7,9 +7,8 @@ folder. Here both splices are pushed:
 
 - **Each upstream gets the files of its splice's new folder**, the
   other upstream's. Both pushes are fast-forwards.
-- **The splice of the inner upstream moves with `b/`**: the outer
-  upstream's `b/.splice` and `b/file.txt` go to the inner upstream,
-  whose splice sits at `vendor/a/` now.
+- **The inner upstream gets a splice of the outer upstream at `b/`.**
+  After the swap, `vendor/a/b/.splice` names the outer upstream.
 - **Afterwards, both are up to date.**
 
 ## Output
@@ -71,12 +70,20 @@ vendor/a/b/.splice: id = b5df2a6e9b4ef0fb
 vendor/a/b/.splice: url = https://git.example.com/a.git
 ```
 
+![After the swap: both splices have s' to push](swapped-ids-swapped.drawio.svg)
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/swapped-ids-swapped.drawio.svg" s=HEAD l=refs/splices/a/heads/main m=refs/splices/b/heads/main
+ok   swapped-ids-swapped.drawio.svg: a tree of 3 rows
+```
+-->
+
 ## Both pushed
 
 ```scrut
-$ git splice push --all
+$ git splice push vendor/a/b
 ok   vendor/a/b: pushed 69e827c to main
-ok   vendor/a: pushed 36c9c93 to main
 ```
 
 The outer upstream has the files of `vendor/a/b/`, the inner
@@ -99,8 +106,30 @@ add b
 a seed
 ```
 
+The push of `vendor/a/b/` has reached the outer upstream;
+`vendor/a/` still has its swap to push:
+
+![After pushing vendor/a/b: its s' is solid; vendor/a still has dashed s'](swapped-ids-inner-pushed.drawio.svg)
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/swapped-ids-inner-pushed.drawio.svg" s=HEAD l=refs/splices/a/heads/main~1 m=refs/splices/b/heads/main
+ok   swapped-ids-inner-pushed.drawio.svg: a tree of 3 rows
+```
+-->
+
+```scrut
+$ git splice push vendor/a
+ok   vendor/a: pushed 36c9c93 to main
+```
+
 The inner upstream has the files of `vendor/a/`, the outer upstream's,
-with the splice of the inner upstream at `b/`:
+with a splice of the outer upstream at `b/`:
+
+```scrut
+$ git -C "$UPSTREAM-b.git" config --blob main:b/.splice upstream.origin.url
+https://git.example.com/a.git
+```
 
 ```scrut
 $ git -C "$UPSTREAM-b.git" ls-tree -r --name-only main

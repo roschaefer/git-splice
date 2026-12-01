@@ -82,6 +82,15 @@ On branch main
   new, ahead 2  vendor/a  push creates the branch
 ```
 
+![After swapping the .splice files: both splices have changes to push](swapped-splice-files-swapped.drawio.svg)
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/swapped-splice-files-swapped.drawio.svg" s=HEAD k="$(git config --file vendor/b/.splice splice.commit)"
+ok   swapped-splice-files-swapped.drawio.svg: a tree of 3 rows
+```
+-->
+
 ## A push sends each upstream the other's files
 
 ```scrut
@@ -103,6 +112,15 @@ $ git -C "$UPSTREAM-b" log --format=%s main
 s: swap the .splice files
 splice: init vendor/b
 ```
+
+![After pushing vendor/a: its rebuilt head is solid; vendor/b is still ahead](swapped-splice-files-first-pushed.drawio.svg)
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/swapped-splice-files-first-pushed.drawio.svg" s=HEAD k="$(git config --file vendor/b/.splice splice.commit)"
+ok   swapped-splice-files-first-pushed.drawio.svg: a tree of 3 rows
+```
+-->
 
 ```scrut
 $ git splice push vendor/b

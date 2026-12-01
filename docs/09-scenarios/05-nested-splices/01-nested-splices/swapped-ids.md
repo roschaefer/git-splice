@@ -139,7 +139,12 @@ ok   swapped-ids-pushed.drawio.svg: a tree of 3 rows
 -->
 
 With it, the inner upstream got the files of `vendor/a/`, the outer
-upstream's, with the splice of the inner upstream at `b/`:
+upstream's, with a splice of the outer upstream at `b/`:
+
+```scrut
+$ git -C "$UPSTREAM-b.git" config --blob main:b/.splice upstream.origin.url
+https://git.example.com/a.git
+```
 
 ```scrut
 $ git -C "$UPSTREAM-b.git" ls-tree -r --name-only main
@@ -170,6 +175,18 @@ b/.splice
 b/file.txt
 file.txt
 ```
+
+The upstream commit has not reached the monorepo yet. Its tree still
+has the swap waiting to be pushed from `vendor/a/b/`:
+
+![Before the pull: the swap in vendor/a/b is still unpushed](swapped-ids-pushed.drawio.svg)
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/swapped-ids-pushed.drawio.svg" s=HEAD l=refs/splices/a/heads/main m=refs/splices/b/heads/main~1
+ok   swapped-ids-pushed.drawio.svg: a tree of 3 rows
+```
+-->
 
 The pull of `vendor/a/b`, the outer upstream's splice now, merges *n*
 (`a moves on`) into *s'*, and conflicts on `file.txt`, which has the
