@@ -1,16 +1,20 @@
 //! Logging, failures and running git.
 
-use std::cell::RefCell;
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::process::{Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// How a step failed, after it printed why.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Fail {
     /// Fails this splice's step: the command goes on with the next splice.
     Soft,
+    /// Soft, with the message it printed, for a caller that ran the step
+    /// quietly and gives the message itself.
+    Said(String),
+    /// Soft, as a synced commit isn't available locally: a fetch gets it.
+    Unfetched,
     /// Ends the command.
     Hard,
     /// A git command the step ran exited with this status.
@@ -27,8 +31,8 @@ pub fn die<T>(message: impl AsRef<str>) -> Res<T> {
 
 /// Fails this splice's step with a message.
 pub fn fail<T>(message: impl AsRef<str>) -> Res<T> {
-    log_err(message);
-    Err(Fail::Soft)
+    log_err(&message);
+    Err(Fail::Said(message.as_ref().to_string()))
 }
 
 /// Keeps a failure from ending the command: the caller decides what it means.
@@ -49,17 +53,6 @@ pub fn quietly<T>(step: impl FnOnce() -> T) -> T {
     let result = step();
     QUIET.store(before, Ordering::Relaxed);
     result
-}
-
-thread_local! {
-    /// The last error a quiet step had, which stderr didn't get: its caller
-    /// may give it instead.
-    static QUIET_ERROR: RefCell<Option<String>> = const { RefCell::new(None) };
-}
-
-/// Takes the last error a quiet step had since the last take.
-pub fn take_quiet_error() -> Option<String> {
-    QUIET_ERROR.take()
 }
 
 fn eprint_line(line: &str) {
@@ -89,11 +82,7 @@ pub fn log_warn(message: impl AsRef<str>) {
 }
 
 pub fn log_err(message: impl AsRef<str>) {
-    let message = message.as_ref();
-    if QUIET.load(Ordering::Relaxed) {
-        QUIET_ERROR.set(Some(message.to_string()));
-    }
-    eprint_line(&format!("!!   {message}"));
+    eprint_line(&format!("!!   {}", message.as_ref()));
 }
 
 /// Prints text to stderr as it is.
@@ -422,16 +411,6 @@ mod tests {
     }
 
     use super::*;
-
-    #[test]
-    fn an_error_in_a_quiet_step_is_kept_for_its_caller_and_taken_once() {
-        quietly(|| {
-            log_err("first");
-            log_err("last");
-        });
-        assert_eq!(take_quiet_error().as_deref(), Some("last"));
-        assert_eq!(take_quiet_error(), None);
-    }
 
     #[cfg(unix)]
     #[test]

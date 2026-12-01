@@ -129,11 +129,6 @@ pub struct Repo<'context> {
     /// the splice around it: its last sync then, the monorepo commit, and
     /// the rebuild.
     pub child_rebuilds: HashMap<String, (String, String, Option<String>)>,
-    /// The innermost splice whose rebuild failed for the record of the one
-    /// around it, and why, so the rebuilds around it give that message.
-    pub unrebuilt_child: Option<(String, String)>,
-    /// A rebuild failed for want of a synced commit, which a fetch gets.
-    pub missing_synced: bool,
     pub rebuild_without_synced: bool,
     pub joins_rewritten: bool,
     pub merge_bump: bool,
@@ -902,8 +897,6 @@ impl<'context> Repo<'context> {
             uncommitted: Default::default(),
             remade: Default::default(),
             child_rebuilds: Default::default(),
-            unrebuilt_child: Default::default(),
-            missing_synced: Default::default(),
             rebuild_without_synced: Default::default(),
             joins_rewritten: Default::default(),
             merge_bump: Default::default(),
