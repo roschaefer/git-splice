@@ -204,7 +204,7 @@ $ printf 'echo start\r\necho test\r\n' >vendor/a/start.cmd && git commit -q -a -
 [attr]crlf-cmd text eol=crlf not allowed: vendor/a/.gitattributes:3
 ```
 
-`status` shows nothing but the commit to push:
+`status` shows the commit to push and the attribute mismatch:
 
 ```scrut
 $ git splice status
