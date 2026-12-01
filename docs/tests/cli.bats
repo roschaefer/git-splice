@@ -68,16 +68,16 @@ SH
     [[ "$output" != *"DESCRIPTION"* ]]
     [[ "$output" != *"See also:"* ]]
     while IFS= read -r option; do
-      [[ "$output" == *$'\n'"$option"$'\n'* ]]
-    done < <(sed -n '/^OPTIONS$/,/^[A-Z]/{/^    [^ ]/p}' <<<"$full" | grep -v '^    See also: ')
+      [[ "$output" == *$'\n'"$option"[$' \n']* ]]
+    done < <(sed -n '/^OPTIONS$/,/^[A-Z]/{/^    -/p}' <<<"$full")
     [ "${#output}" -lt "${#full}" ]
   done
 }
 
-@test "cli: -h cuts each option's description after its first sentence" {
+@test "cli: -h gives each option a one-line phrase in a column, as Git's -h does" {
   run "$entrypoint" push -h
   [ "$status" -eq 0 ]
-  [[ "$output" == *$'\n    --force\n        Overwrites the upstream branch with the monorepo\'s side: when the\n        two share no history, or to discard commits only upstream has.\n    --rebuilt-commit <commit>\n'* ]]
+  [[ "$output" == *$'\n    --force               overwrite the upstream branch\n    --rebuilt-commit <commit>\n                          push <commit> instead of the rebuild\n'* ]]
 }
 
 @test "cli: a second synopsis line continues the usage as an 'or:' line" {
