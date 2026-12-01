@@ -91,7 +91,6 @@ $ git splice status
 On branch main
 
   ahead 2     vendor/a
-
   up to date  vendor/a/b
 ```
 
