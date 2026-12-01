@@ -30,7 +30,7 @@ $ git -C "$UPSTREAM" tag v1 main &&
 Without a choice of its own, the middle splice refuses:
 
 ```scrut
-$ git splice status vendor/a/b
+$ git splice status
 !!   vendor/a/b follows the default branch of vendor/a, which pins the tag 'v1' -- record one for vendor/a/b: git config --file vendor/a/b/.splice upstream.<name>.default-branch <branch>
 [1]
 ```
@@ -46,11 +46,22 @@ ok   vendor/a/b fetched
 ok   vendor/a/b: 'main' tracks 'development' from now on
 ```
 
+Fetch all three upstreams before inspecting their targets together:
+
 ```scrut
-$ git splice status vendor/a/b
+$ git splice fetch
+ok   vendor/a fetched
+ok   vendor/a/b fetched
+ok   vendor/a/b/c fetched
+```
+
+```scrut
+$ git splice status
 On branch main
 
-  ahead 1  vendor/a/b -> development  tracked on main, local
+  behind 1  vendor/a/b/c -> development  branch inherited from vendor/a/b
+  ahead 1   vendor/a -> tags/v1
+  ahead 1   vendor/a/b -> development    tracked on main, local
 ```
 
 The effective branch is `development`, regardless of the unavailable
@@ -68,11 +79,17 @@ deep feature
 ```
 
 ```scrut
-$ git splice status vendor/a/b/c
+$ git splice status
 On branch main
+
+  ahead 2     vendor/a -> tags/v1
+  ahead 2     vendor/a/b -> development    tracked on main, local
 
   up to date  vendor/a/b/c -> development  branch inherited from vendor/a/b
 ```
+
+The enclosing splices are ahead because the nested configuration and
+content changed; their selected targets remain visible alongside the child.
 
 Before the fix, selecting the deepest splice tried to resolve the middle
 splice's default branch through the pin and refused. An explicit feature

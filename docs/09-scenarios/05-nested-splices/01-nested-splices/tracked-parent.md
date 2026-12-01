@@ -50,6 +50,7 @@ On branch feature
   up to date  vendor/a/b -> child-main  branch inherited from vendor/a
 ```
 
+The parent is ahead because we changed its child's `.splice`.
 The `branch inherited from vendor/a` hint explains where the selection
 comes from. Tracking is local to this clone; another clone needs its own
 tracking choices.
@@ -94,10 +95,12 @@ ok   vendor/a/b: 'feature' tracks 'review' from now on
 ```
 
 ```scrut
-$ git splice status vendor/a/b
+$ git splice status
 On branch feature
 
-  up to date  vendor/a/b -> review  tracked on feature, local
+  ahead 1     vendor/a -> development  tracked on feature, local
+
+  up to date  vendor/a/b -> review     tracked on feature, local
 ```
 
 The override belongs to root branch `feature`, even though the parent
@@ -111,8 +114,10 @@ ok   vendor/a/b: 'feature' no longer tracks 'review'
 ```
 
 ```scrut
-$ git splice status vendor/a/b
+$ git splice status
 On branch feature
+
+  ahead 1     vendor/a -> development    tracked on feature, local
 
   up to date  vendor/a/b -> development  branch inherited from vendor/a
 ```
@@ -129,8 +134,10 @@ ok   vendor/a/b fetched
 ```
 
 ```scrut
-$ git splice status vendor/a/b
+$ git splice status
 On branch feature
+
+  ahead 1                        vendor/a -> development    tracked on feature, local
 
   unchanged, no upstream branch  vendor/a/b -> development  branch inherited from vendor/a
 ```
