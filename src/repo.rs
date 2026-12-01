@@ -1964,9 +1964,13 @@ impl<'context> Repo<'context> {
             self.require_default_upstream(&above)?;
         }
         let target = self.resolve_upstream_target(&above, branch)?;
-        if target.kind != TargetKind::Branch
-            || target.name == self.splice_default_branch(&above, None)?
-        {
+        if target.kind != TargetKind::Branch {
+            return Ok(None);
+        }
+        let default = quietly(|| self.resolve_default_target(&above, None)).ok();
+        if default.is_some_and(|default| {
+            default.kind == TargetKind::Branch && default.name == target.name
+        }) {
             Ok(None)
         } else {
             Ok(Some(target.name))

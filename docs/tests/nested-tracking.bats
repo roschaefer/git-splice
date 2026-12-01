@@ -180,3 +180,26 @@ track_parent() {
   [ "$status" -eq 0 ]
   [[ "$output" == *"up to date"*"vendor/a/b/c -> main"* ]]
 }
+
+@test "nested tracking: a middle feature propagates below a pinned ancestor without an inherited default" {
+  scenario_three_levels "$monorepo" "$upstream"
+  local upstream_c="$BATS_TEST_TMPDIR/upstream-c.git"
+  seed_bare_repo "$upstream_b" 'middle feature' development
+  seed_bare_repo "$upstream_c" 'deep feature' development
+  cd "$monorepo"
+  git config --file vendor/a/.splice upstream.origin.default-pin "$(git -C "$upstream" rev-parse main)"
+  git config --file vendor/a/b/c/.splice upstream.origin.default-branch main
+  git add vendor/a/.splice vendor/a/b/c/.splice
+  git commit -qm 'pin ancestor and record deepest default'
+  splice fetch --branch development --track vendor/a/b
+  run splice status vendor/a/b
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"vendor/a/b -> development"* ]]
+  run splice pull vendor/a/b/c
+  [ "$status" -eq 0 ]
+  [ "$(tail -1 vendor/a/b/c/file.txt)" = 'deep feature' ]
+  [ "$(splice_config vendor/a/b/c commit)" = "$(git -C "$upstream_c" rev-parse development)" ]
+  run splice status vendor/a/b/c
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"up to date"*"vendor/a/b/c -> development"*"branch inherited from vendor/a/b"* ]]
+}
