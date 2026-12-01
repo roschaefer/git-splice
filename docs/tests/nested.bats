@@ -751,7 +751,21 @@ b_rewritten_in_upstream_a() {
   splice push vendor/a/b
   [ "$(git -C "$upstream_b" rev-parse main^)" = "$rewritten" ]
   [ "$(git -C "$upstream_b" log -1 --format=%s main)" = "b local" ]
-  ! git -C "$upstream_b" merge-base --is-ancestor "$rewritten_away" main
+  run git -C "$upstream_b" merge-base --is-ancestor "$rewritten_away" main
+  [ "$status" -eq 1 ]
+}
+
+@test "nested: a pull of b after a pull of a took b across a rewrite of b's upstream takes b's upstream as it is, without the rewritten-away commit" {
+  b_rewritten_in_upstream_a
+  seed_bare_repo "$upstream_b" "b later" main other.txt
+  run splice pull vendor/a/b
+  [ "$status" -eq 0 ]
+  local main
+  main="$(git -C "$upstream_b" rev-parse main)"
+  [ "$(splice_config vendor/a/b commit)" = "$main" ]
+  [ "$(splice rebuild vendor/a/b)" = "$main" ]
+  run git merge-base --is-ancestor "$rewritten_away" "$main"
+  [ "$status" -eq 1 ]
 }
 
 @test "nested: both sides pulling b make the next pull of a conflict" {

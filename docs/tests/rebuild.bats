@@ -927,6 +927,20 @@ squash_merge_rebased_pull() {
   [ "$(splice rebuild vendor/a)" = "$(git rev-parse "$(upstream_refs "$upstream")patches")" ]
 }
 
+@test "rebuild: a squash merge of only the pull of a rewritten upstream branch that also moves the folder starts at that branch" {
+  scenario_patch_branch_rebased "$monorepo" "$upstream"
+  cd "$monorepo"
+  git switch -q -c take-the-release
+  (splice merge --branch patches vendor/a) >/dev/null
+  mkdir libs
+  git mv vendor/a libs/a
+  git commit -q -m "reorganize folders"
+  git switch -q main
+  git merge -q --squash take-the-release >/dev/null
+  git commit -q -m "take the release (#1)"
+  [ "$(splice rebuild libs/a)" = "$(git rev-parse "$(upstream_refs "$upstream")patches")" ]
+}
+
 @test "rebuild: after the refused squash merge, pushing its change upstream by hand and pulling makes the rebuild that branch" {
   scenario_patch_branch_rebased "$monorepo" "$upstream"
   squash_merge_rebased_pull "local change"
