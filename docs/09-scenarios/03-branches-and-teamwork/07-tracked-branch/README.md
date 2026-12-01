@@ -58,7 +58,6 @@ $ git splice status
 On branch feature
 
   behind 1                       vendor/a -> development  tracked on feature, local
-
   unchanged, no upstream branch  vendor/b
 ```
 
@@ -117,7 +116,6 @@ $ git splice status
 On branch feature
 
   behind 1                       vendor/a -> development  tracked on feature, local
-
   unchanged, no upstream branch  vendor/b
 ```
 

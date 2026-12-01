@@ -66,11 +66,10 @@ ok   unreadable-splice.drawio.svg: 15 commits, 17 arrows, 7 boxes, 5 lanes
 $ git splice status
 On branch main
 
-  !! can't use .splice  libs/http  libs/http/.splice can't be read (bad config line 6 in blob HEAD:libs/http/.splice); fix it and commit it
-  ahead 1, behind 1     libs/store
-  ahead 1               libs/parser
-
   up to date            libs/cli
+  !! can't use .splice  libs/http  libs/http/.splice can't be read (bad config line 6 in blob HEAD:libs/http/.splice); fix it and commit it
+  ahead 1               libs/parser
+  ahead 1, behind 1     libs/store
   up to date            libs/theme -> master
 [1]
 ```

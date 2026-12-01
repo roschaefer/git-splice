@@ -1,8 +1,8 @@
 # Scenario: status-order
 
 A child needing a pull should stay beside the parent splices that explain
-its context. Urgency orders independent subtrees; it does not detach a
-nested splice from its parents.
+its context. Stable tree order keeps each splice in the same place across
+successive status calls, even when its urgency changes.
 
 <!--
 ```scrut {fail_fast: true, output_stream: combined}
@@ -54,25 +54,20 @@ ok   vendor/z: cloned 392cf1d from main
 ok   vendor/z fetched (main moved 392cf1d..5a7e39c)
 ```
 
-Both subtrees have a splice that is `behind 1`. Naming `vendor/z/` first
-keeps it first when their urgency is equal:
+Run the default status before changing that splice:
 
 ```scrut
-$ git splice status vendor/z vendor/a/b/c vendor/a/b vendor/a
+$ git splice status
 On branch main
 
-  behind 1    vendor/z
   ahead 1     vendor/a
   up to date  vendor/a/b
   behind 1    vendor/a/b/c
+  behind 1    vendor/z
 ```
 
-Both subtrees have a splice that is `behind 1`, so their urgency is equal.
-With ties, the input order is preserved; within each subtree, parents
-still precede their children.
-
-A local change makes `vendor/z/` diverged, which is more urgent than the
-pull below `vendor/a/`. Its whole subtree now comes first:
+A local change makes `vendor/z/` diverged. Run the default status again:
+the labels change, but the tree keeps its original path order:
 
 ```scrut
 $ echo "other local" >vendor/z/local.txt &&
@@ -82,6 +77,22 @@ $ echo "other local" >vendor/z/local.txt &&
 
 ```scrut
 $ git splice status
+On branch main
+
+  ahead 1            vendor/a
+  up to date         vendor/a/b
+  behind 1           vendor/a/b/c
+  ahead 1, behind 1  vendor/z
+```
+
+The diverged splice stays at `vendor/z/` below the same parents and child.
+Its status label signals the problem without moving the row.
+
+Explicit paths keep their given order within each level. Parents still
+precede children, even when the arguments name children first:
+
+```scrut
+$ git splice status vendor/z vendor/a/b/c vendor/a/b vendor/a
 On branch main
 
   ahead 1, behind 1  vendor/z

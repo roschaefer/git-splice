@@ -180,7 +180,6 @@ On branch main
   behind 1    a/c
   up to date  b
   behind 1    b/c
-
   up to date  c
 ```
 
@@ -252,7 +251,6 @@ On branch main
   up to date  a/c
   ahead 1     b
   up to date  b/c
-
   up to date  c
 ```
 

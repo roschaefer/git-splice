@@ -31,10 +31,10 @@ OPTIONS
     See also: https://git-splice.roschaefer.de/docs/command-reference/#options
 
 OUTPUT
-    Every splice gets a line. Nested splices stay together, parents before
-    children. Subtrees are ordered by their most urgent status -- "!!" and
-    "??" mark problems -- with entirely quiet subtrees last. Equal urgency
-    preserves the given order.
+    Every splice gets a line in stable tree order, parents before children.
+    By default, paths are alphabetical; explicit paths keep their given
+    order within each level. Status changes do not reorder the tree.
+    "!!" and "??" mark problems, and quiet rows are dimmed in a terminal.
 
     Like 'git status' against its upstream branch, it counts commits:
     "ahead" is how many 'git splice push' would publish, "behind" how many

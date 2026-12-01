@@ -539,7 +539,7 @@ EOF
   [ "${lines[1]}" = "  behind 1  vendor/a" ]
 }
 
-@test "status: lists the splices that need something first, most urgent first, then the quiet ones" {
+@test "status: lists independent splices in stable path order across different states" {
   load '../09-scenarios/01-everyday-sync/03-many-splices/setup'
   scenario_many_splices "$monorepo" "$upstream"
   cd "$monorepo"
@@ -547,23 +547,22 @@ EOF
   [ "$output" = "$(cat <<'EOF2'
 On branch main
 
-  ahead 1, behind 1  libs/store
+  up to date         libs/cli
   behind 2           libs/http
   ahead 1            libs/parser
-
-  up to date         libs/cli
+  ahead 1, behind 1  libs/store
   up to date         libs/theme -> master
 EOF2
   )" ]
 }
 
-@test "status: a quiet splice with uncommitted changes moves up" {
+@test "status: uncommitted changes keep a splice in its existing tree position" {
   load '../09-scenarios/01-everyday-sync/03-many-splices/setup'
   scenario_many_splices "$monorepo" "$upstream"
   cd "$monorepo"
   echo "work in progress" >>libs/cli/file.txt
   run splice status
-  [ "${lines[4]}" = "  up to date         libs/cli  uncommitted changes" ]
+  [ "${lines[1]}" = "  up to date         libs/cli  uncommitted changes" ]
   [ "${lines[5]}" = "  up to date         libs/theme -> master" ]
 }
 
@@ -628,7 +627,7 @@ EOF2
   [ "$output" = "!!   '$BATS_TEST_TMPDIR/repo-"$'\xef\xbf\xbd'"/monorepo' isn't supported as the repository's path -- rename the folder: its name isn't valid UTF-8" ]
 }
 
-@test "status: keeps nested parents before a more urgent descendant and prioritizes the whole subtree" {
+@test "status: keeps the same tree order when an independent splice becomes more urgent" {
   load '../09-scenarios/05-nested-splices/01-nested-splices/02-three-levels/setup'
   scenario_three_levels "$monorepo" "$upstream"
   local upstream_c="$BATS_TEST_TMPDIR/upstream-c.git" other="$BATS_TEST_TMPDIR/other.git"
@@ -640,12 +639,26 @@ EOF2
   seed_bare_repo "$upstream_c" 'deep upstream'
   fetch_splice "$monorepo" "$upstream_c" vendor/a/b/c
   cd "$monorepo"
-  run splice status vendor/z vendor/a/b/c vendor/a/b vendor/a
+  run splice status
   [ "$status" -eq 0 ]
   [[ "${lines[1]}" == *"ahead 1"*"vendor/a" ]]
   [[ "${lines[2]}" == *"up to date"*"vendor/a/b" ]]
   [[ "${lines[3]}" == *"behind 1"*"vendor/a/b/c" ]]
   [[ "${lines[4]}" == *"ahead 1"*"vendor/z" ]]
+  seed_bare_repo "$other" 'other upstream' main other.txt
+  fetch_splice "$monorepo" "$other" vendor/z
+  run splice status
+  [ "$status" -eq 0 ]
+  [[ "${lines[1]}" == *"vendor/a" ]]
+  [[ "${lines[2]}" == *"vendor/a/b" ]]
+  [[ "${lines[3]}" == *"vendor/a/b/c" ]]
+  [[ "${lines[4]}" == *"ahead 1, behind 1"*"vendor/z" ]]
+  run splice status vendor/z vendor/a/b/c vendor/a/b vendor/a
+  [ "$status" -eq 0 ]
+  [[ "${lines[1]}" == *"vendor/z" ]]
+  [[ "${lines[2]}" == *"vendor/a" ]]
+  [[ "${lines[3]}" == *"vendor/a/b" ]]
+  [[ "${lines[4]}" == *"vendor/a/b/c" ]]
 }
 
 @test "status: dims a quiet parent beside an urgent child without splitting their subtree" {

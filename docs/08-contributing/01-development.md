@@ -198,8 +198,8 @@ setup() {
 ```
 
 - **Name the behaviour, not the steps:** `<command or function>: <what it
-  does>`, e.g. `"status: a quiet splice with uncommitted
-  changes moves up"`. The list of test names should read as a specification.
+  does>`, e.g. `"status: uncommitted changes keep a splice in its
+  existing tree position"`. The list of test names should read as a specification.
 - **Start from a scenario** if one fits, so the test and the README show
   the same state. Otherwise build the state inline from the helpers in
   `docs/tests/helpers/fixtures.bash`: `make_bare_repo`, `seed_bare_repo`,

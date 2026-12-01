@@ -7,9 +7,7 @@ use crate::util::*;
 
 pub const USAGE: &str = include_str!("usage/status.txt");
 
-/// Ranks, most urgent first. A subtree's most urgent row sets its position.
-/// Quiet subtrees come last, after a blank line. Rank 6 is a quiet splice
-/// with uncommitted changes.
+/// Quiet rows are dimmed. Rank 6 is a quiet splice with uncommitted changes.
 const QUIET_RANK: u8 = 7;
 const PROBLEM: u8 = 0;
 const WARNING: u8 = 1;
@@ -230,7 +228,7 @@ fn default_branch_lacking(repo: &mut Repo, path: &str, c: &Classified) -> Option
     ))
 }
 
-fn row_groups(rows: &[Row]) -> Vec<Vec<&Row>> {
+fn tree_rows(rows: &[Row]) -> Vec<&Row> {
     let mut children = vec![Vec::new(); rows.len()];
     let mut roots = Vec::new();
     let by_path: std::collections::HashMap<_, _> = rows
@@ -254,30 +252,22 @@ fn row_groups(rows: &[Row]) -> Vec<Vec<&Row>> {
             roots.push(index);
         }
     }
-    fn collect<'a>(index: usize, rows: &'a [Row], children: &[Vec<usize>]) -> (u8, Vec<&'a Row>) {
-        let mut branches: Vec<_> = children[index]
-            .iter()
-            .map(|&child| collect(child, rows, children))
-            .collect();
-        branches.sort_by_key(|(rank, _)| *rank);
-        let rank = branches
-            .iter()
-            .map(|(rank, _)| *rank)
-            .min()
-            .unwrap_or(rows[index].rank)
-            .min(rows[index].rank);
-        let mut group = vec![&rows[index]];
-        for (_, branch) in branches {
-            group.extend(branch);
+    fn collect<'a>(
+        index: usize,
+        rows: &'a [Row],
+        children: &[Vec<usize>],
+        ordered: &mut Vec<&'a Row>,
+    ) {
+        ordered.push(&rows[index]);
+        for &child in &children[index] {
+            collect(child, rows, children, ordered);
         }
-        (rank, group)
     }
-    let mut groups: Vec<_> = roots
-        .into_iter()
-        .map(|root| collect(root, rows, &children))
-        .collect();
-    groups.sort_by_key(|(rank, _)| *rank);
-    groups.into_iter().map(|(_, rows)| rows).collect()
+    let mut ordered = Vec::with_capacity(rows.len());
+    for root in roots {
+        collect(root, rows, &children, &mut ordered);
+    }
+    ordered
 }
 
 fn print_rows(rows: &[Row]) {
@@ -302,27 +292,19 @@ fn print_rows(rows: &[Row]) {
         .map(|r| width(&r.path))
         .max()
         .unwrap_or(0);
-    let mut shown_rank = None;
-    for group in row_groups(rows) {
-        let rank = group.iter().map(|row| row.rank).min().unwrap();
-        if shown_rank.is_some_and(|shown| shown < QUIET_RANK) && rank >= QUIET_RANK {
-            say("");
-        }
-        shown_rank = Some(rank);
-        for row in group {
-            let line = if row.hint.is_empty() {
-                format!("  {:label_width$}  {}", row.label, row.path)
-            } else {
-                format!(
-                    "  {:label_width$}  {:path_width$}  {}",
-                    row.label, row.path, row.hint
-                )
-            };
-            if row.rank >= QUIET_RANK {
-                say(format!("{dim}{line}{reset}"));
-            } else {
-                say(line);
-            }
+    for row in tree_rows(rows) {
+        let line = if row.hint.is_empty() {
+            format!("  {:label_width$}  {}", row.label, row.path)
+        } else {
+            format!(
+                "  {:label_width$}  {:path_width$}  {}",
+                row.label, row.path, row.hint
+            )
+        };
+        if row.rank >= QUIET_RANK {
+            say(format!("{dim}{line}{reset}"));
+        } else {
+            say(line);
         }
     }
 }
@@ -358,6 +340,9 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
             },
         });
     }
+    if repo.args.paths.is_empty() {
+        rows.sort_by(|left, right| left.splice.cmp(&right.splice));
+    }
     say(format!("On branch {branch}\n"));
     print_rows(&rows);
     Ok(0)
@@ -369,37 +354,29 @@ mod tests {
     use crate::util::test_repo::{git, with_repository};
 
     #[test]
-    fn subtree_order_uses_real_paths_and_keeps_urgent_descendants_with_their_parents() {
-        let rows: Vec<_> = [
-            ("lib/ab", UP_TO_DATE),
-            ("lib/a/b", PULL),
-            ("lib/a", PUSH),
-            ("quiet", UP_TO_DATE),
-            ("lib/z", PROBLEM),
-            ("lib/a/c", WARNING),
-        ]
-        .into_iter()
-        .map(|(splice, rank)| Row {
-            splice: splice.to_string(),
-            rank,
-            label: String::new(),
-            path: format!("{splice} -> development"),
-            hint: String::new(),
-        })
-        .collect();
-        let groups: Vec<Vec<_>> = row_groups(&rows)
+    fn tree_order_uses_real_paths_and_stays_fixed_when_statuses_change() {
+        let mut rows: Vec<_> = ["lib/ab", "lib/a/b", "lib/a", "quiet", "lib/z", "lib/a/c"]
             .into_iter()
-            .map(|group| group.into_iter().map(|row| row.splice.as_str()).collect())
+            .map(|splice| Row {
+                splice: splice.to_string(),
+                rank: UP_TO_DATE,
+                label: String::new(),
+                path: format!("{splice} -> development"),
+                hint: String::new(),
+            })
             .collect();
-        assert_eq!(
-            groups,
-            vec![
-                vec!["lib/z"],
-                vec!["lib/a", "lib/a/c", "lib/a/b"],
-                vec!["lib/ab"],
-                vec!["quiet"],
-            ]
-        );
+        for changed in 0..rows.len() {
+            rows[changed].rank = PROBLEM;
+            let ordered: Vec<_> = tree_rows(&rows)
+                .into_iter()
+                .map(|row| row.splice.as_str())
+                .collect();
+            assert_eq!(
+                ordered,
+                ["lib/ab", "lib/a", "lib/a/b", "lib/a/c", "quiet", "lib/z"]
+            );
+            rows[changed].rank = UP_TO_DATE;
+        }
     }
 
     #[test]

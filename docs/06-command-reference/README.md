@@ -72,14 +72,14 @@ line compares with
 ## Output
 
 [Parents stay before their nested splices](../09-scenarios/05-nested-splices/01-nested-splices/02-three-levels/status-order.md),
-while the most urgent subtree comes first.
+and status changes leave the tree in the same order.
 
 ```scrut
 $ git splice status --help | check-help section output
-    Every splice gets a line. Nested splices stay together, parents before
-    children. Subtrees are ordered by their most urgent status -- "!!" and
-    "??" mark problems -- with entirely quiet subtrees last. Equal urgency
-    preserves the given order.
+    Every splice gets a line in stable tree order, parents before children.
+    By default, paths are alphabetical; explicit paths keep their given
+    order within each level. Status changes do not reorder the tree.
+    "!!" and "??" mark problems, and quiet rows are dimmed in a terminal.
 
     Like 'git status' against its upstream branch, it counts commits:
     "ahead" is how many 'git splice push' would publish, "behind" how many
