@@ -663,8 +663,8 @@ splices_next_to_unreadable() {
   splice fetch vendor/a >/dev/null
   run splice status
   [ "$status" -eq 1 ]
-  [ "${lines[1]}" = "  !! can't use .splice  vendor/b  vendor/b/.splice can't be read (bad config line 6 in blob HEAD:vendor/b/.splice); fix it and commit it" ]
-  [ "${lines[2]}" = "  ahead 1               vendor/a" ]
+  [ "${lines[1]}" = "  ahead 1               vendor/a" ]
+  [ "${lines[2]}" = "  !! can't use .splice  vendor/b  vendor/b/.splice can't be read (bad config line 6 in blob HEAD:vendor/b/.splice); fix it and commit it" ]
 }
 
 @test "push --all: pushes the other splices, names the one whose .splice can't be read, and fails" {
