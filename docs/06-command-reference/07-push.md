@@ -24,7 +24,7 @@ $ git splice push --help | check-help section description
     it since its boundary, without its .splice file, and pushes them to its
     upstream URL. Nothing is written to the monorepo. Only committed changes
     are pushed; push warns about uncommitted ones in a splice's folder, and
-    about mirrors, splices with the same id, whose files or .splice differ
+    about mirrors, splices with the same id, whose files differ
     from the one it pushes.
 ```
 

@@ -9,8 +9,8 @@ and `third_party/a/`, cloned from the same upstream, stays independent.
 ## Keeping mirrors alike
 
 Edit one copy, push it, and pull every mirror before merging.
-`git splice status` and `git splice push` say when mirrors' files or
-`.splice` differ. Compare mirrors in CI without their `.splice` files, using
+`git splice status` and `git splice push` say when mirrors' files differ.
+Compare mirrors in CI without their own `.splice` files, using
 `git diff --quiet HEAD:vendor/a HEAD:vendor/a-copy -- ':!.splice'`.
 It exits nonzero when the copies differ. The
 [drift example](#a-mirror-drifts) below shows the difference and checks
@@ -107,8 +107,8 @@ $ git splice status
 On branch main
 
   behind 1    third_party/a
-  behind 1    vendor/a-copy  files and .splice differ from mirror vendor/a
-  up to date  vendor/a       files and .splice differ from mirror vendor/a-copy
+  behind 1    vendor/a-copy  files differ from mirror vendor/a
+  up to date  vendor/a       files differ from mirror vendor/a-copy
 ```
 
 `status` says `vendor/a-copy/` is behind, the same as for `third_party/a/`,
@@ -146,9 +146,10 @@ On branch main
 
 A push doesn't move U(H), so a mirror that pushed a change has an older
 U(H) than one that pulled it, with the same files
-([diamond](../../05-nested-splices/03-diamond/README.md)). `status`
-reports their `.splice` as different until `git splice pull --bump`
-records the push in the mirror that made it.
+([diamond](../../05-nested-splices/03-diamond/README.md)). The mirror
+comparison excludes their own `.splice`, so recording the push with
+`git splice pull --bump` is not needed to clear a mirror warning.
+A nested splice's `.splice` remains part of its enclosing mirror's files.
 
 ### Mirrors that swap paths
 

@@ -406,18 +406,6 @@ pub fn folder_tree(rev: &str, path: &str) -> Option<String> {
     (git(&["cat-file", "-t", &object]).out().as_deref() == Some("tree")).then_some(object)
 }
 
-/// The blob of splice <path>'s state file in HEAD, if it has one.
-fn state_file_blob(path: &str) -> Option<String> {
-    git(&[
-        "rev-parse",
-        "--verify",
-        "--quiet",
-        &format!("HEAD:{path}/{STATE_FILE}"),
-    ])
-    .q()
-    .out()
-}
-
 /// Value <key> of splice <path>'s state file as committed in <rev>, or nothing.
 pub fn splice_config(path: &str, key: &str, rev: &str) -> String {
     git(&[
@@ -2089,9 +2077,8 @@ impl<'context> Repo<'context> {
     }
 
     /// How splice <path> differs from its mirrors in HEAD, the other
-    /// splices with its id: in the files of their folders, without the
-    /// state files, or in their state files. Empty if they're alike or it
-    /// has none.
+    /// splices with its id, excluding each folder's own state file.
+    /// Empty if their files are alike or it has no mirrors.
     pub fn mirror_difference(&mut self, path: &str) -> Res<String> {
         let Some(id) = self.splice_ids.get(path).cloned() else {
             return Ok(String::new());
@@ -2106,29 +2093,21 @@ impl<'context> Repo<'context> {
             return Ok(String::new());
         }
         let files = self.content_tree("HEAD", path)?;
-        let record = state_file_blob(path);
-        let mut differing: Vec<(String, Vec<String>)> = Vec::new();
+        let mut differing = Vec::new();
         for mirror in mirrors {
-            let other_files = self.content_tree("HEAD", &mirror)?;
-            let what = match (other_files != files, state_file_blob(&mirror) != record) {
-                (true, true) => format!("files and {STATE_FILE} differ"),
-                (true, false) => "files differ".to_string(),
-                (false, true) => format!("{STATE_FILE} differs"),
-                (false, false) => continue,
-            };
-            match differing.iter_mut().find(|(known, _)| *known == what) {
-                Some((_, list)) => list.push(mirror),
-                None => differing.push((what, vec![mirror])),
+            if self.content_tree("HEAD", &mirror)? != files {
+                differing.push(mirror);
             }
         }
-        let clauses: Vec<String> = differing
-            .into_iter()
-            .map(|(what, list)| {
-                let noun = if list.len() == 1 { "mirror" } else { "mirrors" };
-                format!("{what} from {noun} {}", list.join(", "))
-            })
-            .collect();
-        Ok(clauses.join("; "))
+        if differing.is_empty() {
+            return Ok(String::new());
+        }
+        let noun = if differing.len() == 1 {
+            "mirror"
+        } else {
+            "mirrors"
+        };
+        Ok(format!("files differ from {noun} {}", differing.join(", ")))
     }
 
     /// Whether the splice's folder has uncommitted changes.

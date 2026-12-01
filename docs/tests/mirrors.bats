@@ -16,7 +16,7 @@ status_line() {
   splice status | grep -E "  $1( |$)"
 }
 
-@test "status: says nothing of mirrors with the same files and .splice" {
+@test "status: says nothing of mirrors with the same files" {
   run splice status
   [ "$status" -eq 0 ]
   [[ "$output" != *mirror* ]]
@@ -38,13 +38,14 @@ status_line() {
   [[ "$output" == *"up to date"*"vendor/a "*"files differ from mirror vendor/a-copy"* ]]
 }
 
-@test "status: names the mirror whose .splice differs, with the same files" {
+@test "status: pulling the other mirror clears drift without recording the push" {
   commit_local "$monorepo" vendor/a "local change"
   splice push vendor/a
   splice pull vendor/a-copy
   git diff --quiet HEAD:vendor/a HEAD:vendor/a-copy -- ':!.splice'
+  [ "$(git rev-parse HEAD:vendor/a/.splice)" != "$(git rev-parse HEAD:vendor/a-copy/.splice)" ]
   run status_line vendor/a
-  [[ "$output" =~ "vendor/a "+".splice differs from mirror vendor/a-copy"$ ]]
+  [[ "$output" != *mirror* ]]
 }
 
 @test "status: says nothing of mirrors once the push is recorded with pull --bump" {
@@ -86,7 +87,7 @@ status_line() {
   [ "$(git -C "$upstream" rev-parse main)" = "$rebuilt" ]
 }
 
-@test "push: says nothing of mirrors with the same files and .splice" {
+@test "push: says nothing of mirrors with the same files" {
   run splice push vendor/a
   [ "$status" -eq 0 ]
   [[ "$output" != *mirror* ]]
@@ -98,4 +99,28 @@ status_line() {
   run splice pull vendor/a-copy
   [ "$status" -eq 0 ]
   [[ "$output" != *mirror* ]]
+}
+
+@test "push: says nothing of root state differences after the other mirror pulled" {
+  commit_local "$monorepo" vendor/a "local change"
+  splice push vendor/a
+  splice pull vendor/a-copy
+  git diff --quiet HEAD:vendor/a HEAD:vendor/a-copy -- ':!.splice'
+  [ "$(git rev-parse HEAD:vendor/a/.splice)" != "$(git rev-parse HEAD:vendor/a-copy/.splice)" ]
+  run splice push vendor/a
+  [ "$status" -eq 0 ]
+  [[ "$output" != *mirror* ]]
+}
+
+@test "status: a nested splice's state remains part of its mirror's files" {
+  mkdir -p vendor/a/nested
+  cp vendor/a/.splice vendor/a/nested/.splice
+  git config --file vendor/a/nested/.splice splice.id nested
+  cp -r vendor/a/nested vendor/a-copy/nested
+  git add vendor/a/nested vendor/a-copy/nested
+  git commit -q -m "add nested mirrors"
+  git config --file vendor/a/nested/.splice upstream.origin.default-branch topic
+  git commit -q -am "follow another nested branch"
+  run status_line vendor/a
+  [[ "$output" =~ "vendor/a "+"files differ from mirror vendor/a-copy"$ ]]
 }

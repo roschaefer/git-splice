@@ -180,7 +180,7 @@ secret.txt
 
 ```scrut
 $ git splice push vendor/a-copy
-??   vendor/a-copy: files and .splice differ from mirror vendor/a
+??   vendor/a-copy: files differ from mirror vendor/a
 ok   vendor/a-copy: pushed 173fba7 to main
 ```
 
@@ -210,8 +210,8 @@ it back:
 $ git splice status
 On branch main
 
-  behind 3    vendor/a       files and .splice differ from mirror vendor/a-copy
-  up to date  vendor/a-copy  files and .splice differ from mirror vendor/a
+  behind 3    vendor/a       files differ from mirror vendor/a-copy
+  up to date  vendor/a-copy  files differ from mirror vendor/a
 ```
 
 ![The tree: the monorepo at p; vendor/a/ at seed, then w', solid; vendor/a-copy/ at w', then p', solid](swapped-paths-end.drawio.svg)
