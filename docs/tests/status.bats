@@ -463,12 +463,50 @@ EOF
   [ "${lines[1]}" = "  ahead  vendor/a  uncommitted changes" ]
 }
 
-@test "status: initialized empty upstream has no recorded branches" {
+@test "status: initialized upstream with no key has never been fetched" {
   scenario_init_new_upstream "$monorepo" "$upstream"
   cd "$monorepo"
   splice init lib/a "$upstream" >/dev/null
   run splice status
-  [ "$output" = "$(printf "On branch main\n\n  ?? no upstream branches recorded  lib/a  run 'git splice fetch lib/a'")" ]
+  [ "$output" = "$(printf "On branch main\n\n  ?? never fetched  lib/a  run 'git splice fetch lib/a'")" ]
+}
+
+@test "status: successful empty fetch no longer asks for another fetch" {
+  scenario_init_new_upstream "$monorepo" "$upstream"
+  cd "$monorepo"
+  splice init lib/a "$upstream" >/dev/null
+  splice fetch lib/a >/dev/null
+  run splice status
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(printf "On branch main\n\n  ?? no upstream branches recorded  lib/a  push can attempt publication from available commits")" ]
+  splice fetch lib/a >/dev/null
+  run splice status
+  [[ "$output" != *"never fetched"* ]]
+  [[ "$output" != *"run 'git splice fetch"* ]]
+}
+
+@test "status: failed first fetch does not claim its allocated key means success" {
+  scenario_never_fetched "$monorepo" "$upstream"
+  cd "$monorepo"
+  run env GIT_ALLOW_PROTOCOL=none "$ENTRYPOINT" fetch vendor/a
+  [ "$status" -eq 1 ]
+  git config --local --get-regexp '^splice\..*\.url$'
+  run splice status
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"?? no upstream branches recorded"* ]]
+  [[ "$output" != *"never fetched"* ]]
+  [[ "$output" != *"run 'git splice fetch"* ]]
+}
+
+@test "status: a local clone has never fetched despite having upstream commits" {
+  scenario_up_to_date "$monorepo" "$upstream"
+  local clone="$BATS_TEST_TMPDIR/clone"
+  git clone -q "$monorepo" "$clone"
+  cd "$clone"
+  git cat-file -e "$(splice_config vendor/a commit)^{commit}"
+  run splice status
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"?? never fetched"* ]]
 }
 
 @test "status: a splice moved with git mv still finds its fetched refs" {

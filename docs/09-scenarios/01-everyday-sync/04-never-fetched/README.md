@@ -25,7 +25,7 @@ $ build_scenario scenario_never_fetched
 $ git splice status
 On branch main
 
-  ?? no upstream branches recorded  vendor/a  run 'git splice fetch vendor/a'
+  ?? never fetched  vendor/a  run 'git splice fetch vendor/a'
 ```
 
 ```scrut

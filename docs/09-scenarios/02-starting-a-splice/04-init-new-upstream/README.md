@@ -34,7 +34,7 @@ ok   lib/a: initialized -- 'git splice push lib/a' publishes it
 $ git splice status
 On branch main
 
-  ?? no upstream branches recorded  lib/a  run 'git splice fetch lib/a'
+  ?? never fetched  lib/a  run 'git splice fetch lib/a'
 ```
 
 ```scrut

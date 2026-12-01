@@ -25,7 +25,11 @@ Conversely, a successful fetch of an empty upstream leaves no branch refs.
 Neither the presence of commits nor the allocation of an upstream key
 establishes which branches currently exist on the remote.
 
-Status reports when no upstream branches are recorded locally. Push can
+With no allocated key, status reports that the upstream was never fetched
+here. An allocated key without branch refs only establishes that no
+upstream branches are recorded locally: a fetch may have failed or
+returned no branches, or a push may have allocated the key. Status does
+not treat the key as proof of a successful fetch. Push can
 still rebuild from available objects and let Git accept or reject the
 remote update. A missing commit required by the rebuild prompts a fetch;
 a previous fetch is not itself a prerequisite. This also lets an initialized
