@@ -85,6 +85,7 @@ $ git init -q -b main ../other &&
 $ git splice clone "$UPSTREAM" vendor/a >/dev/null && git splice fetch
 ok   vendor/a fetched
 ok   vendor/a/b fetched
+??   vendor/a/b: could not fetch commit 1a0d40f from upstream
 ```
 
 *o* clones the outer upstream at *p*, so `vendor/a/b/` is at *c'*, which the inner upstream doesn't have:

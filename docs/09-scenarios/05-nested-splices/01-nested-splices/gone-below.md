@@ -67,6 +67,7 @@ ok   vendor/a fetched (main moved *..*) (glob)
 ok   vendor/a/b fetched
 ok   vendor/a: pulled * (glob)
 ok   vendor/a/b fetched
+??   vendor/a/b: could not fetch commit 95165ad from upstream
 !!   vendor/a/b: its synced commit 95165ad, from a pull above, isn't on its upstream any more
 !!   Failed: vendor/a/b
 [1]
@@ -89,8 +90,10 @@ fetches it again and reports it again:
 $ git splice pull vendor/a
 ok   vendor/a fetched
 ok   vendor/a/b fetched
+??   vendor/a/b: could not fetch commit 95165ad from upstream
 ok   vendor/a: nothing to pull
 ok   vendor/a/b fetched
+??   vendor/a/b: could not fetch commit 95165ad from upstream
 !!   vendor/a/b: its synced commit 95165ad, from a pull above, isn't on its upstream any more
 !!   Failed: vendor/a/b
 [1]

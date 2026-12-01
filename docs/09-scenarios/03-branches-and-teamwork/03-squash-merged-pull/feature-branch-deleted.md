@@ -146,11 +146,13 @@ $ git -C "$UPSTREAM" gc -q --prune=now
 $ git clone -q --no-local . ../colleague && cd ../colleague
 ```
 
-A fetch can't bring *f* back from anywhere now:
+A fetch still updates the upstream branches, but warns that it couldn't
+retrieve *f*:
 
 ```scrut
 $ git splice fetch vendor/a
 ok   vendor/a fetched
+??   vendor/a: could not fetch commit 1ee7bf7 from upstream
 ```
 
 ```scrut

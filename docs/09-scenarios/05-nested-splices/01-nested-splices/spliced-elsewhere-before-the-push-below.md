@@ -99,12 +99,14 @@ $ git splice clone "$UPSTREAM" vendor/a
 ===  vendor/a: fetching $UPSTREAM
 ok   vendor/a: cloned 9946cf2 from main
 ok   vendor/a/b fetched
+??   vendor/a/b: could not fetch commit f47c373 from upstream
 ```
 
 ```scrut
 $ git splice fetch
 ok   vendor/a fetched
 ok   vendor/a/b fetched
+??   vendor/a/b: could not fetch commit f47c373 from upstream
 ```
 
 *o* clones the outer upstream at *p*, so `vendor/a/b/` is at *c'*, which the inner upstream doesn't have:

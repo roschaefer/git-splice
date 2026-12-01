@@ -94,6 +94,41 @@ setup() {
   [ "$(wc -l <"$BATS_TEST_TMPDIR/fetches")" -eq 1 ]
 }
 
+@test "fetch: a missing commit is reported against its splice, not the first splice sharing its upstream" {
+  scenario_shared_remote_url "$monorepo" "$upstream"
+  cd "$monorepo"
+  git config -f vendor/b/.splice splice.commit 1111111111111111111111111111111111111111
+  git commit -qam "record a missing synced commit for b"
+
+  run splice fetch
+
+  [ "$status" -eq 0 ]
+  [ "${lines[0]}" = "ok   vendor/a fetched" ]
+  [ "${lines[1]}" = "ok   vendor/b fetched" ]
+  [ "${lines[2]}" = "??   vendor/b: could not fetch commit 1111111 from upstream" ]
+  [ "${#lines[@]}" -eq 3 ]
+}
+
+@test "fetch: a shared missing commit is requested once and reported for every affected splice" {
+  scenario_shared_remote_url "$monorepo" "$upstream"
+  cd "$monorepo"
+  git config -f vendor/a/.splice splice.commit 1111111111111111111111111111111111111111
+  git config -f vendor/a/.splice upstream.origin.default-pin 1111111111111111111111111111111111111111
+  git config -f vendor/b/.splice splice.commit 1111111111111111111111111111111111111111
+  git commit -qam "record a shared missing commit"
+  stub_git 'if [[ " $* " == *" fetch "* && "${!#}" == 1111111111111111111111111111111111111111 ]]; then echo fetch >>"$BATS_TEST_TMPDIR/commit-fetches"; fi'
+
+  run splice fetch
+
+  [ "$status" -eq 0 ]
+  [ "${lines[0]}" = "ok   vendor/a fetched" ]
+  [ "${lines[1]}" = "??   vendor/a: could not fetch commit 1111111 from upstream" ]
+  [ "${lines[2]}" = "ok   vendor/b fetched" ]
+  [ "${lines[3]}" = "??   vendor/b: could not fetch commit 1111111 from upstream" ]
+  [ "${#lines[@]}" -eq 4 ]
+  [ "$(wc -l <"$BATS_TEST_TMPDIR/commit-fetches")" -eq 1 ]
+}
+
 @test "fetch: shows what git printed on a successful fetch, once per upstream" {
   scenario_shared_remote_url "$monorepo" "$upstream"
   cd "$monorepo"
