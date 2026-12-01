@@ -70,8 +70,8 @@ $ git splice fetch --help | check-help option branch-tracking
         merge --help'.
 
     --no-track
-        Stops tracking one, so the splice syncs with the branch named like
-        the current one again.
+        Stops tracking one, restoring branch selection from the enclosing
+        repository: the monorepo branch, or a parent splice's selection.
 ```
 
 Tracking a branch only changes this clone's config, so it needs no pull

@@ -143,7 +143,9 @@ $ git splice status --help | check-help section tracked-branches
     A splice that tracks an upstream branch on the current branch, by
     'git splice fetch --track' (or push, pull, merge), says so: "tracked on
     <branch>, local". It's in this repository's config only, so another
-    clone of the monorepo shows the usual branch there.
+    clone of the monorepo shows the usual branch there. A nested splice
+    whose selection follows an ancestor's tracking choice says "branch
+    inherited from <parent>". Its own tracking choice takes precedence.
 ```
 
 A splice that syncs with another branch than the one named like yours

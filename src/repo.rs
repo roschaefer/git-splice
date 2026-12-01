@@ -1950,6 +1950,44 @@ impl<'context> Repo<'context> {
         Ok(branch)
     }
 
+    /// The enclosing repository's feature branch, or None when its default
+    /// target is selected. Tracking remains keyed by the root branch.
+    pub fn container_feature_branch(&mut self, path: &str, branch: &str) -> Res<Option<String>> {
+        let Some(above) = splice_above_in(&self.state_rev, path) else {
+            return Ok((branch != self.monorepo_default_branch()).then(|| branch.to_string()));
+        };
+        self.require_upstream_list(&above)?;
+        if self.name_of(&above).is_empty() {
+            if self.container_feature_branch(&above, branch)?.is_none() {
+                return Ok(None);
+            }
+            self.require_default_upstream(&above)?;
+        }
+        let target = self.resolve_upstream_target(&above, branch)?;
+        if target.kind != TargetKind::Branch {
+            return Ok(None);
+        }
+        let default = quietly(|| self.resolve_default_target(&above, None)).ok();
+        if default.is_some_and(|default| {
+            default.kind == TargetKind::Branch && default.name == target.name
+        }) {
+            Ok(None)
+        } else {
+            Ok(Some(target.name))
+        }
+    }
+
+    pub fn branch_inherited_from(&mut self, path: &str, branch: &str) -> Option<String> {
+        let above = splice_above_in(&self.state_rev, path)?;
+        if self.named_branch(&above, branch).is_some()
+            || self.branch_inherited_from(&above, branch).is_some()
+        {
+            Some(above)
+        } else {
+            None
+        }
+    }
+
     /// The upstream branch the splice syncs with, from its upstream <upstream>
     /// or the one it uses, while the monorepo is on <branch>.
     pub fn upstream_branch_for(
@@ -1965,10 +2003,10 @@ impl<'context> Repo<'context> {
         }
         if self.branch_arg_applies(path) {
             Ok(self.args.branch.clone())
-        } else if branch == self.monorepo_default_branch() {
-            self.splice_default_branch(path, upstream)
+        } else if let Some(feature) = self.container_feature_branch(path, branch)? {
+            Ok(feature)
         } else {
-            Ok(branch.to_string())
+            self.splice_default_branch(path, upstream)
         }
     }
 
@@ -2020,11 +2058,13 @@ impl<'context> Repo<'context> {
 
     /// What the splice syncs with while the monorepo is on <branch>.
     pub fn resolve_upstream_target(&mut self, path: &str, branch: &str) -> Res<Target> {
-        if self.named_branch(path, branch).is_none() && branch == self.monorepo_default_branch() {
-            self.resolve_default_target(path, None)
+        if let Some(name) = self.named_branch(path, branch) {
+            return Ok(self.resolve_branch(path, &name));
+        }
+        if let Some(feature) = self.container_feature_branch(path, branch)? {
+            Ok(self.resolve_branch(path, &feature))
         } else {
-            let name = self.upstream_branch_for(path, branch, None)?;
-            Ok(self.resolve_branch(path, &name))
+            self.resolve_default_target(path, None)
         }
     }
 

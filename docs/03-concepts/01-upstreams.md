@@ -106,7 +106,10 @@ ok   app-a/s: 'main' tracks 'development' from now on
 
 The override is local to this clone and the current monorepo branch. It is
 stored by upstream key, so it applies to every splice using that upstream.
-Plain sync and status commands use it from then on. Stop using it with
+Plain sync and status commands use it from then on. Nested splices without
+an override derive their selection from this effective branch
+([nested branch selection](../09-scenarios/05-nested-splices/01-nested-splices/tracked-parent.md)).
+Stop using it with
 `--no-track`:
 
 ```scrut

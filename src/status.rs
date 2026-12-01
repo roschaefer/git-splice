@@ -155,6 +155,8 @@ fn classify_row(repo: &mut Repo, path: &str, branch: &str) -> Res<Row> {
     }
     if !repo.tracked_branch(path, branch).is_empty() {
         add_hint(&mut hint, &format!("tracked on {branch}, local"));
+    } else if let Some(above) = repo.branch_inherited_from(path, branch) {
+        add_hint(&mut hint, &format!("branch inherited from {above}"));
     }
     let uncommitted = match repo.has_uncommitted_changes(path) {
         Uncommitted::Changes => "uncommitted changes",

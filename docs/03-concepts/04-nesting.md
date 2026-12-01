@@ -87,8 +87,15 @@ nested `.splice` without `default-branch` follows the default branch of
 the splice above, which follows its own splice above, up to the
 monorepo
 ([scenario](../09-scenarios/05-nested-splices/02-nested-default-branch/README.md)).
-If a splice above is pinned with `default-pin` instead, the splice below
-refuses until it records a `default-branch` of its own.
+Below a `default-pin`, a splice needs its own default target or an
+[explicit tracking choice](../09-scenarios/05-nested-splices/01-nested-splices/02-three-levels/tracked-feature-below-pin.md).
+
+## Branch selection follows the splice above
+
+A nested splice uses its parent's effective feature branch, or its own
+[default target when the parent follows its default](../09-scenarios/05-nested-splices/01-nested-splices/tracked-parent.md).
+The rule repeats at each level. Its own tracking choice wins; overrides
+still belong to the root branch.
 
 ## Read more
 

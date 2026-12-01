@@ -276,7 +276,10 @@ impl Repo<'_> {
                 let follows_branch = pin.is_empty()
                     || self.branch_arg_applies(path)
                     || (*name == self.name_of(path) && self.named_branch(path, branch).is_some())
-                    || branch != self.monorepo_default_branch();
+                    || quietly(|| self.container_feature_branch(path, branch))
+                        .ok()
+                        .flatten()
+                        .is_some();
                 let target_ref = if follows_branch {
                     format!("refs/splices/{key}/heads/{upstream_branch}")
                 } else {

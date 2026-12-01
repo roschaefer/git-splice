@@ -155,3 +155,20 @@ independently. When an enclosing pin or differing defaults leave no
 unambiguous branch to inherit, requiring an explicit choice is safer than
 silently selecting a different target
 ([nesting](../03-concepts/04-nesting.md#settings-come-from-the-splice-above)).
+
+### Effective branch selection follows the enclosing repository
+
+Tracking a parent on its default branch should give its nested splices
+those same default selections they would have in a standalone checkout.
+Otherwise inserting a repository into a larger monorepo silently changes
+its children's targets to the outermost feature branch. Resolve branch
+selection through each enclosing splice instead: a parent's default
+selects the child's default target, while its feature branch name passes
+down to the child. Explicit child tracking takes precedence and remains
+keyed by the root monorepo branch.
+
+Changing parent tracking can therefore redirect descendants without
+changing their own configuration. Status identifies inherited selections
+when ancestor tracking affects them. A missing inherited feature remains
+missing, preserving the distinction between the sync target and the
+default used to compare prospective PR work.
