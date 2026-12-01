@@ -20,7 +20,8 @@ Pin `vendor/a/` and give `vendor/a/b/c/` its own default branch.
 its pinned parent.
 
 ```scrut
-$ git config --file vendor/a/.splice upstream.origin.default-pin "$(git -C "$UPSTREAM" rev-parse main)" &&
+$ git -C "$UPSTREAM" tag v1 main &&
+>   git config --file vendor/a/.splice upstream.origin.default-pin v1 &&
 >   git config --file vendor/a/b/c/.splice upstream.origin.default-branch main &&
 >   git add vendor/a/.splice vendor/a/b/c/.splice &&
 >   git commit -q -m "pin ancestor and record deepest default"
@@ -30,7 +31,7 @@ Without a choice of its own, the middle splice refuses:
 
 ```scrut
 $ git splice status vendor/a/b
-!!   vendor/a/b follows the default branch of vendor/a, which pins the commit aa3ad2c -- record one for vendor/a/b: git config --file vendor/a/b/.splice upstream.<name>.default-branch <branch>
+!!   vendor/a/b follows the default branch of vendor/a, which pins the tag 'v1' -- record one for vendor/a/b: git config --file vendor/a/b/.splice upstream.<name>.default-branch <branch>
 [1]
 ```
 
