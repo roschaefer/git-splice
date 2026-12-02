@@ -34,12 +34,12 @@ ok   lib/a: initialized -- 'git splice push lib/a' publishes it
 $ git splice status
 On branch main
 
-  new, ahead 1  lib/a  push creates the branch
+  ?? never fetched  lib/a  run 'git splice fetch lib/a'
 ```
 
 ```scrut
 $ git splice push lib/a
-??   lib/a: upstream has no 'main' branch yet -- this push creates it
+===  lib/a: no upstream branches recorded -- attempting push to 'main'
 ok   lib/a: pushed 905f2b9 to main
 ```
 

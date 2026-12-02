@@ -171,7 +171,7 @@ ok   libs/c: initialized -- 'git splice push libs/c' publishes it
 
 ```scrut
 $ git splice push libs/c
-??   libs/c: upstream has no 'main' branch yet -- this push creates it
+===  libs/c: no upstream branches recorded -- attempting push to 'main'
 ok   libs/c: pushed 9dc1e6a to main
 ```
 

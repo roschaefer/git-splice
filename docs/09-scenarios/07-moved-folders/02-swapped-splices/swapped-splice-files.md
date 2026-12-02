@@ -72,14 +72,15 @@ $ git config --file vendor/a/.splice upstream.origin.url
 $UPSTREAM-b
 ```
 
-Both read as an ordinary push:
+`vendor/b/` reads as an ordinary push. `vendor/a/` now names an
+upstream that nothing here fetched yet:
 
 ```scrut
 $ git splice status
 On branch main
 
-  ahead 2       vendor/b
-  new, ahead 2  vendor/a  push creates the branch
+  ?? never fetched  vendor/a  run 'git splice fetch vendor/a'
+  ahead 2           vendor/b
 ```
 
 ![After swapping the .splice files: both splices have changes to push](swapped-splice-files-swapped.drawio.svg)
@@ -95,7 +96,7 @@ ok   swapped-splice-files-swapped.drawio.svg: a tree of 3 rows
 
 ```scrut
 $ git splice push vendor/a
-??   vendor/a: upstream has no 'main' branch yet -- this push creates it
+===  vendor/a: no upstream branches recorded -- attempting push to 'main'
 ok   vendor/a: pushed 707c682 to main
 ```
 

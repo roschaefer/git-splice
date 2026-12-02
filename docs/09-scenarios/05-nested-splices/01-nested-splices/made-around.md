@@ -74,8 +74,8 @@ So `vendor/` follows `master`, which its first push creates, and
 $ git splice status
 On branch main
 
-  new, ahead 1  vendor -> master  push creates the branch
+  ?? never fetched  vendor -> master  run 'git splice fetch vendor'
 
-  up to date    vendor/a
-  up to date    vendor/a/b
+  up to date        vendor/a
+  up to date        vendor/a/b
 ```

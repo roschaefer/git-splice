@@ -78,7 +78,7 @@ ok   changed-on-feature.drawio.svg: 5 commits, 8 arrows, 5 boxes, 1 lanes
 $ git splice status
 On branch feature
 
-  new, ahead 1, behind 1 on main  vendor/a  push creates the branch
+  new, ahead 1, behind 1 on main  vendor/a  push attempts to publish the branch
 ```
 
 ```scrut

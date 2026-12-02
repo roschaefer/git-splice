@@ -17,7 +17,7 @@ any `refs/` path, and `git-splice` keeps each upstream's branches under
 `refs/splices/<key>/heads/`, laid out like a repository's own. The key
 is the upstream's short name in this repository, from its URL, so
 `https://git.example.com/a.git` gets `a`.
-The first fetch, or `git splice init`, records it in the repository's
+The first fetch or push allocates it in the repository's
 config, and `git splice key` prints and renames it. A rename while
 another worktree fetches [leaves stale refs](renamed-while-fetching.md)
 until the next fetch.
@@ -194,7 +194,7 @@ $ echo "rename helper" >>vendor/a/file.txt && git commit -q -a -m "rename helper
 
 ```scrut
 $ git splice push vendor/a
-??   vendor/a: upstream has no 'rename-helper' branch yet -- this push creates it
+??   vendor/a: no local record of upstream's 'rename-helper' branch -- attempting push
 ok   vendor/a: pushed af0b42b to rename-helper
 ```
 

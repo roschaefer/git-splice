@@ -50,7 +50,7 @@ ok   lib/a: initialized -- 'git splice push lib/a' publishes it
 
 ```scrut
 $ git splice push lib/a
-??   lib/a: upstream has no 'main' branch yet -- this push creates it
+===  lib/a: no upstream branches recorded -- attempting push to 'main'
 ok   lib/a: pushed 905f2b9 to main
 ```
 

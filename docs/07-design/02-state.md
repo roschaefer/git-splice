@@ -18,6 +18,16 @@ a later deterministic rebuild recovers it. A proposed state field should
 explain why existing history and configuration cannot supply the value,
 rather than introduce another record that commands must keep in sync.
 
+## Local refs don't say what the upstream has
+
+A clone can have an upstream's commits without its branch refs, and a
+fetch of an empty upstream leaves none. So status says "never fetched"
+only when the upstream has no key yet, and otherwise only that no
+branches are recorded. Push doesn't need an earlier fetch: it rebuilds
+from the commits here, asks for a fetch only when one is missing, and
+lets Git accept or reject the update. Keys stay once allocated, because
+another command may be writing refs under them.
+
 ## Sync state belongs in versioned files
 
 Extra commit metadata ties the relationship to tools that understand and

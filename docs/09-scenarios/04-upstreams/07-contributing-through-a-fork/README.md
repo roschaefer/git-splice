@@ -63,7 +63,7 @@ The fork has no `patches` yet, so the first push creates it:
 
 ```scrut
 $ git splice push vendor/a
-??   vendor/a: upstream has no 'fork/patches' branch yet -- this push creates it
+===  vendor/a: no upstream branches recorded -- attempting push to 'fork/patches'
 ok   vendor/a: pushed 62ed92f to fork/patches
 ```
 

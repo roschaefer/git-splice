@@ -231,7 +231,7 @@ content_tree() {
 }
 
 # Prints splice <path>'s state, read off its line in `git splice status`:
-# up-to-date, push, pull, diverged, unrelated-history, never-fetched,
+# up-to-date, push, pull, diverged, unrelated-history, no-local-branches,
 # missing-branch, missing-synced or missing-pin.
 splice_state() {
   local output label
@@ -240,7 +240,7 @@ splice_state() {
   case "$label" in
     "up to date") echo up-to-date ;;
     "unchanged, no upstream branch" | "new, ahead "* | "?? no upstream branch") echo missing-branch ;;
-    "?? never fetched") echo never-fetched ;;
+    "?? never fetched" | "?? no upstream branches recorded") echo no-local-branches ;;
     "?? synced commit "*) echo missing-synced ;;
     "!! "*" isn't here") echo missing-pin ;;
     "!! unrelated history") echo unrelated-history ;;

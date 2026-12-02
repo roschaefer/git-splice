@@ -63,7 +63,7 @@ $ echo "a new option" >>vendor/pkg-b/file.txt &&
 >   git splice status
 On branch feature
 
-  new, ahead 1                   vendor/pkg-b  push creates the branch
+  new, ahead 1                   vendor/pkg-b  push attempts to publish the branch
 
   unchanged, no upstream branch  vendor/pkg-a
 ```
@@ -82,7 +82,7 @@ Pushing all splices creates `feature` only in `pkg-b`'s upstream:
 ```scrut
 $ git splice push --all
 ok   vendor/pkg-a: nothing to push (upstream has no 'feature' branch, and a PR to 'main' would show no changes)
-??   vendor/pkg-b: upstream has no 'feature' branch yet -- this push creates it
+??   vendor/pkg-b: no local record of upstream's 'feature' branch -- attempting push
 ok   vendor/pkg-b: pushed 5023101 to feature
 ```
 

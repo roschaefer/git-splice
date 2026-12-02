@@ -65,7 +65,7 @@ impl Target {
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub enum State {
     #[default]
-    NeverFetched,
+    NoLocalBranches,
     MissingBranch,
     MissingPin,
     MissingSynced,
@@ -1639,8 +1639,8 @@ impl<'context> Repo<'context> {
         self.load_upstream_keys()
     }
 
-    /// The key the fetched refs of upstream <url> live under, or nothing if it
-    /// has never been fetched. The URL is taken exactly as written.
+    /// The key of upstream <url>, or nothing if none is allocated.
+    /// The URL is taken exactly as written.
     pub fn upstream_key(&mut self, url: &str) -> Res<String> {
         self.load_upstream_keys()?;
         if let Some(key) = self.key_of_url.get(url) {
@@ -1738,29 +1738,6 @@ impl<'context> Repo<'context> {
         self.url_of_key.insert(key.clone(), url.to_string());
         self.key_of_url.insert(url.to_string(), key.clone());
         Ok(key)
-    }
-
-    /// Removes the key of an upstream that was never fetched: merge takes a
-    /// key as a sign the upstream was fetched here.
-    pub fn forget_upstream_key(&mut self, key: &str) -> Res<()> {
-        let _lock = self.lock_upstream_keys()?;
-        if !git(&[
-            "config",
-            "--local",
-            "--unset-all",
-            &format!("splice.{key}.url"),
-        ])
-        .ok()
-        {
-            return die(format!(
-                "couldn't remove the key {key} of an upstream that wasn't fetched"
-            ));
-        }
-        if let Some(url) = self.url_of_key.remove(key) {
-            self.key_of_url.remove(&url);
-        }
-        self.keys.retain(|_, k| k != key);
-        Ok(())
     }
 
     /// Rereads the keys under a lock taken for a rename.

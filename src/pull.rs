@@ -168,7 +168,7 @@ impl PullProgress {
                 Ok(None)
             }
             PullPhase::Fetched(results) => {
-                let (failures, event) = results.finish(repo)?;
+                let (failures, event) = results.finish()?;
                 self.fetch_failures = failures;
                 self.phase = PullPhase::Reported;
                 Ok(Some(event))
