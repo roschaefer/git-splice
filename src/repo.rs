@@ -122,6 +122,9 @@ pub struct Repo<'context> {
     monorepo_default: OnceCell<String>,
     empty_tree: OnceCell<String>,
     pub uncommitted: HashMap<String, Uncommitted>,
+    /// Each readable splice's id in HEAD: splices with the same id are
+    /// mirrors.
+    pub splice_ids: HashMap<String, String>,
     /// Splices whose synced commit was made again here, with the newest
     /// commit in its history that the upstream branch has.
     pub remade: HashMap<String, String>,
@@ -189,6 +192,7 @@ pub fn upstream_has_state_file(commit: &str) -> bool {
 /// What a state file names: its upstreams' names and URLs, in order, and the
 /// default upstream, empty with several upstreams and none named.
 struct StateFile {
+    pub id: String,
     pub names: Vec<String>,
     pub urls: Vec<String>,
     pub default: String,
@@ -347,6 +351,7 @@ fn read_state_file(
         default = names[0].clone();
     }
     Ok(StateFile {
+        id,
         names,
         urls,
         default,
@@ -895,6 +900,7 @@ impl<'context> Repo<'context> {
             monorepo_default: Default::default(),
             empty_tree: Default::default(),
             uncommitted: Default::default(),
+            splice_ids: Default::default(),
             remade: Default::default(),
             child_rebuilds: Default::default(),
             rebuild_without_synced: Default::default(),
@@ -1089,10 +1095,15 @@ impl<'context> Repo<'context> {
             self.all_paths.push(path.to_string());
         }
         self.unreadable.clear();
+        self.splice_ids.clear();
         for splice in splices.read() {
             self.warn_unknown_keys(&splice.warnings);
             match splice.state {
-                Ok(state) => self.use_state_file(&splice.path, state)?,
+                Ok(state) => {
+                    self.splice_ids
+                        .insert(splice.path.clone(), state.id.clone());
+                    self.use_state_file(&splice.path, state)?
+                }
                 Err(why) => {
                     self.unreadable.push((splice.path, why));
                 }
@@ -1287,6 +1298,7 @@ impl<'context> Repo<'context> {
             names,
             urls,
             default,
+            ..
         } = state;
         for (name, url) in names.iter().zip(&urls) {
             self.upstream_urls
@@ -2062,6 +2074,40 @@ impl<'context> Repo<'context> {
         } else {
             self.resolve_default_target(path, None)
         }
+    }
+
+    /// How splice <path> differs from its mirrors in HEAD, the other
+    /// splices with its id, excluding each folder's own state file.
+    /// Empty if their files are alike or it has no mirrors.
+    pub fn mirror_difference(&mut self, path: &str) -> Res<String> {
+        let Some(id) = self.splice_ids.get(path).cloned() else {
+            return Ok(String::new());
+        };
+        let mirrors: Vec<String> = self
+            .all_paths
+            .iter()
+            .filter(|other| *other != path && self.splice_ids.get(*other) == Some(&id))
+            .cloned()
+            .collect();
+        if mirrors.is_empty() {
+            return Ok(String::new());
+        }
+        let files = self.content_tree("HEAD", path)?;
+        let mut differing = Vec::new();
+        for mirror in mirrors {
+            if self.content_tree("HEAD", &mirror)? != files {
+                differing.push(mirror);
+            }
+        }
+        if differing.is_empty() {
+            return Ok(String::new());
+        }
+        let noun = if differing.len() == 1 {
+            "mirror"
+        } else {
+            "mirrors"
+        };
+        Ok(format!("files differ from {noun} {}", differing.join(", ")))
     }
 
     /// Whether the splice's folder has uncommitted changes.

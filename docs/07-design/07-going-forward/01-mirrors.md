@@ -2,12 +2,17 @@
 
 Mirrors are folders with the same splice
 [id](../../03-concepts/03-splice-identity.md), meant to have the same
-files. `git-splice` syncs each path independently today.
+files. `git-splice` syncs each path independently.
 
-The proposed [mirror check](README.md#extensions-to-syncing) would report
-violations of those semantics. Nesting limits what it could enforce.
-A different upstream URL could also be flagged, though it can mean the
-repository moved.
+`git splice status` and `git splice push` report when mirrors' files
+differ in `HEAD`, naming the other mirrors; push still pushes.
+Git can't keep the copies alike, and nesting limits what `git-splice`
+could enforce, so it states the fact and refuses nothing. Each mirror's
+own `.splice` is excluded: a push leaves its synced commit
+unchanged, while a pull records it, so normal synchronization can leave
+matching files with different records. Nested `.splice` files remain part
+of the enclosing splice's content. Metadata-only differences, including
+upstream URLs, do not produce a mirror warning.
 
 ## Nested mirrors can lag behind
 
@@ -36,8 +41,9 @@ copies from differing while work is in progress.
 
 ## Meanwhile: discipline
 
-Edit one copy, push it, then pull the others. Clone a copy that should
-have its own history. The [mirrors scenario](../../09-scenarios/07-moved-folders/03-mirrors/README.md)
+Edit one copy, push it, then pull the others; `status` reports no mirror
+difference once their files match. Clone a copy that should have its own
+history. The [mirrors scenario](../../09-scenarios/07-moved-folders/03-mirrors/README.md)
 shows how to compare copies and resolve drift, and why
 [swapping their paths](../../09-scenarios/07-moved-folders/03-mirrors/swapped-paths.md)
-can send unexpected history upstream.
+can send unexpected history upstream: the push warns, and still sends it.
