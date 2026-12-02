@@ -1241,3 +1241,24 @@ bumped_on_a_deleted_branch() {
   [[ "$output" == *"pushed"*"to next-feature"* ]]
   [ "$(git -C "$upstream" log -1 --format=%s next-feature)" = "next" ]
 }
+
+@test "merge --bump: reports a temporary state file write failure without committing" {
+  scenario_pushed_then_pulled "$monorepo" "$upstream"
+  cd "$monorepo"
+  head="$(git rev-parse HEAD)"
+  state="$(git rev-parse HEAD:vendor/a/.splice)"
+  export TMPDIR="$BATS_TEST_TMPDIR/state-temp"
+  mkdir "$TMPDIR"
+  stub_git '
+    if [[ "$1" = cat-file && "$2" = blob && "$3" = HEAD:vendor/a/.splice ]]; then
+      for folder in "$TMPDIR"/git-splice-*; do
+        mkdir "$folder/tmp"
+      done
+    fi
+  '
+  run splice merge --bump vendor/a
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"can't write temporary state file for vendor/a: "* ]]
+  [ "$(git rev-parse HEAD)" = "$head" ]
+  [ "$(git hash-object vendor/a/.splice)" = "$state" ]
+}
