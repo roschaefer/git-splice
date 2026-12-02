@@ -151,10 +151,12 @@ $ git status --short
 Committing takes two commits, in two repositories. The monorepo's commit
 records only that the gitlink moved:
 
+<!-- example: submodule-commit -->
 ```scrut
 $ git -C vendor/lib commit -q -a -m "fix parse()" &&
 >   git commit -q -a -m "app: call parse()"
 ```
+<!-- /example -->
 
 ```scrut
 $ git show --stat --format=%s
@@ -177,9 +179,11 @@ parse()`), a commit in the library's own repository:
 
 So the monorepo's history of a library file is empty:
 
+<!-- example: submodule-log -->
 ```scrut
 $ git log --oneline -- vendor/lib/src/parse.txt
 ```
+<!-- /example -->
 
 Git can look inside with `--submodule=diff` for `diff` and `log`, and
 with `--recurse-submodules` for `grep`, but `status` has no such option.
@@ -245,17 +249,20 @@ $ cd ../monorepo
 
 The monorepo's commit points at a library commit that only exists in this
 clone. Push the monorepo first, and colleagues get a commit they can't
-check out. (The `grep` drops what the server side prints itself, here
-on the same terminal and in a random order with the rest, as the
-"server" is a local folder.)
+check out:
+
+<!-- example: submodule-clone -->
+```scrut
+$ git init -q --bare ../origin.git && git push -q ../origin.git main
+```
 
 ```scrut
-$ git clone -q --bare --no-local . ../origin.git &&
->   git clone -q --recurse-submodules ../origin.git ../colleague 2>&1 |
->     grep -v '^fatal: git upload-pack'
+$ git clone -q --recurse-submodules ../origin.git ../colleague
 fatal: remote error: upload-pack: not our ref a6152f5cee8b2bfd6b5dfc7bbb2bf5d8a7562325
 fatal: Fetched in submodule path 'vendor/lib', but it did not contain a6152f5cee8b2bfd6b5dfc7bbb2bf5d8a7562325. Direct fetching of that commit failed.
+[128]
 ```
+<!-- /example -->
 
 The library's commit has to be pushed first:
 
