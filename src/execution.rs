@@ -159,7 +159,7 @@ impl<'context, O: Operation> Execution<'context, O> {
         self.drive(Some(&mut stop))
     }
     fn drive(&mut self, mut stop: Option<PausePredicate<'_>>) -> Res<ExecutionOutcome> {
-        if let Some(failure) = self.failed {
+        if let Some(failure) = self.failed.clone() {
             return Err(failure);
         }
         if let Some(status) = self.completed {
@@ -208,7 +208,7 @@ impl<'context, O: Operation> Execution<'context, O> {
 
     fn checked<T>(&mut self, result: Res<T>) -> Res<T> {
         if let Err(failure) = &result {
-            self.failed = Some(*failure);
+            self.failed = Some(failure.clone());
         }
         result
     }

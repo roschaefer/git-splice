@@ -509,8 +509,6 @@ impl Repo<'_> {
     /// before when the child's last sync is the same, instead of walking the
     /// child's history from its last sync again.
     fn child_rebuild(&mut self, child: &str, rev: &str) -> Res<Option<String>> {
-        // Set again by a failure inside this rebuild, not left from another.
-        self.unrebuilt_child = None;
         // The rebuilds are kept by commit: a name such as HEAD can move.
         let rev = &commit_of(rev).ok_or(Fail::Soft)?;
         let last_sync = splice_last_sync(child, rev);
@@ -527,20 +525,23 @@ impl Repo<'_> {
         }
         let made = match made.unwrap_or_else(|| quietly(|| self.rebuild_splice(child, rev))) {
             Ok(made) => made,
-            Err(_) => {
+            Err(fail) => {
                 // The rebuild around it records it: without it, that one would
-                // come out other than what was pushed. A splice inside this one
-                // may be what failed, and its message is quiet here.
-                let failed = match self.unrebuilt_child.take() {
-                    Some(inner) if inner.starts_with(&format!("{child}/")) => inner,
-                    _ => child.to_string(),
+                // come out other than what was pushed. Its message was quiet.
+                let message = match fail {
+                    // A splice inside this one may be what failed: its message
+                    // is already this one's.
+                    Fail::Said(message) => message,
+                    Fail::Unfetched => format!(
+                        "{child}: can't be rebuilt here, and the rebuild of the splice around it records it -- 'git splice fetch {}' fetches what it needs",
+                        shell_quote(child)
+                    ),
+                    _ => format!(
+                        "{child}: can't be rebuilt here, and the rebuild of the splice around it records it"
+                    ),
                 };
-                log_err(format!(
-                    "{failed}: can't be rebuilt here, and the rebuild of the splice around it records it -- 'git splice fetch {}' fetches what it needs",
-                    shell_quote(&failed)
-                ));
-                self.unrebuilt_child = Some(failed);
-                return Err(Fail::Soft);
+                log_err(&message);
+                return Err(Fail::Said(message));
             }
         };
         self.child_rebuilds.insert(
@@ -871,10 +872,11 @@ impl Repo<'_> {
             // push --force: the upstream no longer has the synced commit, and
             // the monorepo's side replaces its history anyway.
             if !self.rebuild_without_synced {
-                return fail(format!(
+                log_err(format!(
                     "{name}: synced commit {} isn't available locally -- run 'git splice fetch {name}'",
                     short(&synced)
                 ));
+                return Err(Fail::Unfetched);
             }
             synced.clear();
         }

@@ -6,10 +6,15 @@ use std::process::{Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// How a step failed, after it printed why.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Fail {
     /// Fails this splice's step: the command goes on with the next splice.
     Soft,
+    /// Soft, with the message it printed, for a caller that ran the step
+    /// quietly and gives the message itself.
+    Said(String),
+    /// Soft, as a synced commit isn't available locally: a fetch gets it.
+    Unfetched,
     /// Ends the command.
     Hard,
     /// A git command the step ran exited with this status.
@@ -26,8 +31,8 @@ pub fn die<T>(message: impl AsRef<str>) -> Res<T> {
 
 /// Fails this splice's step with a message.
 pub fn fail<T>(message: impl AsRef<str>) -> Res<T> {
-    log_err(message);
-    Err(Fail::Soft)
+    log_err(&message);
+    Err(Fail::Said(message.as_ref().to_string()))
 }
 
 /// Keeps a failure from ending the command: the caller decides what it means.

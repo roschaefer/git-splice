@@ -2023,6 +2023,31 @@ pushed_above_alone() {
   [[ "$output" == *"up to date  vendor/a"* ]]
 }
 
+@test "nested: a splice below whose rebuild fails for another reason than a missing commit gives that reason in the status of the one above, instead of a fetch" {
+  scenario_nested_splices "$monorepo" "$upstream"
+  seed_bare_repo "$upstream_b" "b: patch"
+  fetch_splice "$monorepo" "$upstream_b"
+  cd "$monorepo"
+  splice pull vendor/a/b >/dev/null
+  local previous b_work="$BATS_TEST_TMPDIR/b-work"
+  previous="$(splice_config vendor/a/b commit)"
+  git clone -q "$upstream_b" "$b_work"
+  git -C "$b_work" -c user.name=Test -c user.email=test@example.com commit -q --amend -m "b: patch, reworded"
+  git -C "$b_work" push -q --force origin main
+  fetch_splice "$monorepo" "$upstream_b"
+  git switch -q -c take-the-rewrite
+  splice merge --branch main vendor/a/b >/dev/null
+  commit_local "$monorepo" vendor/a/b "local change" local.txt
+  git switch -q main
+  git merge -q --squash take-the-rewrite >/dev/null
+  git commit -q -m "take the rewrite (#1)"
+  local synced
+  synced="$(splice_config vendor/a/b commit)"
+  run splice status vendor/a
+  [[ "$output" == *"!!   vendor/a/b: $(git rev-parse --short=7 HEAD) records ${synced:0:7}, which the upstream rewrote from ${previous:0:7}, and has changes of its own -- "* ]]
+  [[ "$output" != *"git splice fetch"* ]]
+}
+
 @test "nested: pull --rebase of the splice above, after a push, a bump and a pull of the one below, doesn't conflict in the record below" {
   scenario_nested_splices "$monorepo" "$upstream"
   commit_local "$monorepo" vendor/a/b "b local"
