@@ -482,35 +482,43 @@ enum Before {
     Diverged(String),
 }
 
-/// What the rebuild at L builds on, or None where it refuses: L mixed
-/// changes of its own into a pull of a rewritten upstream branch.
-/// <rewritten> says whether the upstream rewrote away the synced commit
-/// before L; it's asked only where the answer matters.
+/// The synced commit before L, which the upstream rewrote away: why the
+/// rebuild at L refuses, where L mixed changes of its own into the pull.
+#[derive(Debug, PartialEq)]
+struct RewrittenAway(String);
+
+/// What the rebuild at L builds on, or why it refuses: L mixed changes of
+/// its own into a pull of a rewritten upstream branch. <rewritten_away> is
+/// the synced commit before L, where the upstream rewrote it away; it's
+/// asked only where the answer matters.
 fn decide(
     before: Before,
     folder_is_synced: bool,
     joins_rewritten: bool,
-    rewritten: impl FnOnce() -> Res<bool>,
-) -> Res<Option<BuildsOn>> {
+    rewritten_away: impl FnOnce() -> Res<Option<String>>,
+) -> Res<Result<BuildsOn, RewrittenAway>> {
     let earlier = match before {
-        Before::InSynced => return Ok(Some(BuildsOn::Synced)),
-        Before::ContainsSynced(earlier) => return Ok(Some(BuildsOn::Earlier(earlier))),
+        Before::InSynced => return Ok(Ok(BuildsOn::Synced)),
+        Before::ContainsSynced(earlier) => return Ok(Ok(BuildsOn::Earlier(earlier))),
         Before::Diverged(earlier) => earlier,
     };
     // Merge and pull only compare with the rebuild: where L has changes of
     // its own, their pull is the way out, so they join all the same.
     if !folder_is_synced && joins_rewritten {
-        return Ok(Some(BuildsOn::Both(earlier)));
+        return Ok(Ok(BuildsOn::Both(earlier)));
     }
     // A pull merged a divergence, and the rebuild joins both sides, unless
     // the upstream rewrote its branch.
-    if !rewritten()? {
-        return Ok(Some(BuildsOn::Both(earlier)));
-    }
+    let Some(previous) = rewritten_away()? else {
+        return Ok(Ok(BuildsOn::Both(earlier)));
+    };
     // Joining both sides would publish the rewritten-away commits again.
     // Where L's folder is U(L), L took the rewrite as it is, as a pull after
     // a force-push does: the rebuild is U(L).
-    Ok(folder_is_synced.then_some(BuildsOn::Synced))
+    if folder_is_synced {
+        return Ok(Ok(BuildsOn::Synced));
+    }
+    Ok(Err(RewrittenAway(previous)))
 }
 
 /// The parents of the rebuild at L, the last sync, and the rebuild's start.
@@ -1113,26 +1121,26 @@ impl Repo<'_> {
             }
             _ => Before::InSynced,
         };
-        let previous = || {
-            let first_parent = format!("{}^1", lineage.last_sync);
-            splice_config(&lineage.before_path, "commit", &first_parent)
-        };
         let joins_rewritten = self.joins_rewritten;
-        let rewritten = || {
-            let previous = previous();
-            Ok(!previous.is_empty()
+        let rewritten_away = || {
+            let first_parent = format!("{}^1", lineage.last_sync);
+            let previous = splice_config(&lineage.before_path, "commit", &first_parent);
+            let rewritten = !previous.is_empty()
                 && commit_here(&previous)
                 && !is_ancestor(&previous, synced)
-                && self.rewritten_away(name, &previous, synced)?)
+                && self.rewritten_away(name, &previous, synced)?;
+            Ok(rewritten.then_some(previous))
         };
-        if let Some(builds_on) = decide(before, folder_is_synced, joins_rewritten, rewritten)? {
-            return Ok(builds_on);
-        }
+        let RewrittenAway(previous) =
+            match decide(before, folder_is_synced, joins_rewritten, rewritten_away)? {
+                Ok(builds_on) => return Ok(builds_on),
+                Err(refusal) => refusal,
+            };
         fail(format!(
             "{name}: {} records {}, which the upstream rewrote from {}, and has changes of its own -- commit the folder's changes on top of the upstream branch yourself, push them there, then pull: the rebuild would publish the rewritten-away commits again",
             short(&lineage.last_sync),
             short(synced),
-            short(&previous())
+            short(&previous)
         ))
     }
 
@@ -1312,7 +1320,7 @@ fn synced_above_between(child: &str, before: &str, rev: &str) -> bool {
 mod tests {
     use super::*;
 
-    fn not_asked() -> Res<bool> {
+    fn not_asked() -> Res<Option<String>> {
         panic!("asked whether the upstream rewrote its branch")
     }
 
@@ -1321,15 +1329,16 @@ mod tests {
         folder_is_synced: bool,
         joins_rewritten: bool,
         rewritten: bool,
-    ) -> Option<BuildsOn> {
-        decide(before, folder_is_synced, joins_rewritten, || Ok(rewritten)).unwrap()
+    ) -> Result<BuildsOn, RewrittenAway> {
+        let rewritten_away = || Ok(rewritten.then(|| "previous".to_string()));
+        decide(before, folder_is_synced, joins_rewritten, rewritten_away).unwrap()
     }
 
     #[test]
     fn decide_builds_on_the_synced_commit_where_nothing_unpushed_came_before_without_asking_about_a_rewrite(
     ) {
         let decision = decide(Before::InSynced, false, false, not_asked).unwrap();
-        assert_eq!(decision, Some(BuildsOn::Synced));
+        assert_eq!(decision, Ok(BuildsOn::Synced));
     }
 
     #[test]
@@ -1337,7 +1346,7 @@ mod tests {
     ) {
         let before = Before::ContainsSynced("earlier".into());
         let decision = decide(before, true, false, not_asked).unwrap();
-        assert_eq!(decision, Some(BuildsOn::Earlier("earlier".into())));
+        assert_eq!(decision, Ok(BuildsOn::Earlier("earlier".into())));
     }
 
     #[test]
@@ -1350,7 +1359,7 @@ mod tests {
                 joins_rewritten,
                 false,
             );
-            assert_eq!(decision, Some(BuildsOn::Both("earlier".into())));
+            assert_eq!(decision, Ok(BuildsOn::Both("earlier".into())));
         }
     }
 
@@ -1364,15 +1373,16 @@ mod tests {
                 joins_rewritten,
                 true,
             );
-            assert_eq!(decision, Some(BuildsOn::Synced));
+            assert_eq!(decision, Ok(BuildsOn::Synced));
         }
     }
 
     #[test]
-    fn decide_refuses_changes_of_its_own_mixed_into_the_pull_of_a_rewrite() {
+    fn decide_refuses_changes_of_its_own_mixed_into_the_pull_of_a_rewrite_naming_the_commit_the_check_found_rewritten_away(
+    ) {
         assert_eq!(
             decided(Before::Diverged("earlier".into()), false, false, true),
-            None
+            Err(RewrittenAway("previous".into()))
         );
     }
 
@@ -1380,7 +1390,7 @@ mod tests {
     fn decide_in_merge_and_pull_joins_changes_of_their_own_without_asking_about_a_rewrite() {
         let before = Before::Diverged("earlier".into());
         let decision = decide(before, false, true, not_asked).unwrap();
-        assert_eq!(decision, Some(BuildsOn::Both("earlier".into())));
+        assert_eq!(decision, Ok(BuildsOn::Both("earlier".into())));
     }
 
     #[test]
