@@ -177,11 +177,30 @@ parse()`), a commit in the library's own repository:
 
 </div>
 
-So the monorepo's history of a library file is empty:
+So the monorepo's history of a library file is empty, and other commands
+stop at the folder too: `ls-files` lists only the folder, `grep` counts
+the app's 40 lines but none of the library's 30, and `blame` doesn't know
+the file:
 
 <!-- example: submodule-log -->
 ```scrut
 $ git log --oneline -- vendor/lib/src/parse.txt
+```
+
+```scrut
+$ git ls-files vendor/lib
+vendor/lib
+```
+
+```scrut
+$ git grep -c line
+app/main.txt:40
+```
+
+```scrut
+$ git blame vendor/lib/src/parse.txt
+fatal: no such path 'vendor/lib/src/parse.txt' in HEAD
+[128]
 ```
 <!-- /example -->
 
@@ -266,6 +285,7 @@ fatal: Fetched in submodule path 'vendor/lib', but it did not contain a6152f5cee
 
 The library's commit has to be pushed first:
 
+<!-- example: submodule-push-first -->
 ```scrut
 $ git -C vendor/lib push -q &&
 >   rm -rf ../colleague &&
@@ -273,6 +293,7 @@ $ git -C vendor/lib push -q &&
 >   echo cloned
 cloned
 ```
+<!-- /example -->
 
 Here the submodule was on `main`, because `git submodule add` cloned it.
 In the colleague's clone, `git submodule update` checked out the
@@ -293,8 +314,11 @@ there is a separate step, `git splice push`, for when the fix is ready.
 ## Problem 3: worktrees barely support submodules
 
 `git worktree add` checks out another branch next to this one. The
-submodule stays empty there:
+submodule stays empty there, and each worktree initializes its submodules
+on its own, with its own clone of the library, under
+`.git/worktrees/<name>/modules/`:
 
+<!-- example: submodule-worktree -->
 ```scrut
 $ git worktree add -q ../feature -b feature && ls -A ../feature/vendor/lib
 ```
@@ -304,31 +328,37 @@ $ git -C ../feature submodule status
 -a6152f5cee8b2bfd6b5dfc7bbb2bf5d8a7562325 vendor/lib
 ```
 
-Each worktree initializes its submodules on its own, with its own clone of
-the library, under `.git/worktrees/<name>/modules/`:
-
 ```scrut
 $ git -C ../feature submodule update -q --init && cat ../feature/vendor/lib/.git
 gitdir: ../../../monorepo/.git/worktrees/feature/modules/vendor/lib
 ```
+<!-- /example -->
 
 The submodule's own repository, with its own `.git/config`, is separate
 in each worktree. But the monorepo's settings for the submodule,
 `submodule.<name>.*` like its URL, live in the monorepo's `.git/config`,
-which all worktrees share. A change in one worktree changes the others:
+which all worktrees share. A change in one worktree changes the others.
+And Git refuses to remove a worktree that has submodules:
+
+<!-- example: submodule-worktree-shared -->
+```scrut
+$ git -C ../feature config submodule.vendor/lib.url \
+>   https://git.example.com/lib-fork.git
+```
 
 ```scrut
-$ git -C ../feature config submodule.vendor/lib.url https://git.example.com/lib-fork.git &&
->   git config submodule.vendor/lib.url
+$ git config submodule.vendor/lib.url
 https://git.example.com/lib-fork.git
 ```
 
 ```scrut
-$ git config submodule.vendor/lib.url https://git.example.com/lib.git
+$ git worktree remove ../feature
+fatal: working trees containing submodules cannot be moved or removed
+[128]
 ```
+<!-- /example -->
 
-And Git refuses to move a worktree that has submodules, and removes it
-only with `--force`:
+It refuses to move it too, and removes it only with `--force`:
 
 ```scrut
 $ git worktree move ../feature ../feature-2
@@ -337,14 +367,12 @@ fatal: working trees containing submodules cannot be moved or removed
 ```
 
 ```scrut
-$ git worktree remove ../feature
-fatal: working trees containing submodules cannot be moved or removed
-[128]
+$ git worktree remove --force ../feature && echo removed
+removed
 ```
 
 ```scrut
-$ git worktree remove --force ../feature && echo removed
-removed
+$ git config submodule.vendor/lib.url https://git.example.com/lib.git
 ```
 
 Git's documentation says so too: "Multiple checkout in general is still

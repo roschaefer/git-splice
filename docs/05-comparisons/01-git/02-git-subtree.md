@@ -26,17 +26,17 @@ $ source "$TESTDIR/../scrut-setup.sh"
 $ git branch before-lib
 ```
 
+## Problem 1: the library's whole history comes in
+
+The monorepo has 40 commits. Without `--squash`, `add` fetches the
+library and merges it into the monorepo:
+
+<!-- example: subtree-add -->
 ```scrut
 $ git rev-list --count HEAD
 40
 ```
 
-## Problem 1: the library's whole history comes in
-
-Without `--squash`, `add` fetches the library and merges it into the
-monorepo:
-
-<!-- example: subtree-add -->
 ```scrut
 $ git subtree add --prefix=vendor/lib \
 >   https://git.example.com/lib.git main
