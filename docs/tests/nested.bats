@@ -707,6 +707,67 @@ swap_splice_files() {
   [ "$(git -C "$upstream_b" show main:other.txt)" = "b upstream change" ]
 }
 
+# a's upstream pulls "b change" into b/, and so does the monorepo, with a
+# pull of a. Then b's upstream rewrites main: "b change" gives way to
+# "b change, reworded", and a's upstream records that instead. The next
+# pull of a takes b's record across the rewrite in one commit.
+b_rewritten_in_upstream_a() {
+  scenario_nested_splices "$monorepo" "$upstream"
+  seed_bare_repo "$upstream_b" "b change" main other.txt
+  work_in_upstream_a
+  splice pull b >/dev/null
+  git push -q origin main
+  cd "$monorepo"
+  splice pull vendor/a >/dev/null
+  rewritten_away="$(splice_config vendor/a/b commit)"
+  git -C "$upstream_b" update-ref refs/heads/main refs/heads/main^
+  seed_bare_repo "$upstream_b" "b change, reworded" main other.txt
+  rewritten="$(git -C "$upstream_b" rev-parse main)"
+  cd "$a_work"
+  git fetch -q "$upstream_b" main
+  git show FETCH_HEAD:other.txt >b/other.txt
+  git config --file b/.splice splice.commit "$rewritten"
+  git commit -q -am "take b's rewritten main"
+  git push -q origin main
+  cd "$monorepo"
+  splice pull vendor/a >/dev/null
+}
+
+@test "nested: a pull of a that takes b across a rewrite of b's upstream rebuilds b as the rewritten commit, as nothing of b's own was there" {
+  b_rewritten_in_upstream_a
+  [ "$(splice_config vendor/a/b commit)" = "$rewritten" ]
+  [ "$(splice_config vendor/a/b commit HEAD^)" = "$rewritten_away" ]
+  run splice rebuild vendor/a/b
+  [ "$status" -eq 0 ]
+  [ "$output" = "$rewritten" ]
+}
+
+@test "nested: a change to b after a pull of a that took b across a rewrite of b's upstream is pushed on top of the rewritten commit, without the rewritten-away one" {
+  b_rewritten_in_upstream_a
+  commit_local "$monorepo" vendor/a/b "b local"
+  run splice status vendor/a/b
+  [ "$status" -eq 0 ]
+  [ "${lines[*]:1}" = "  ahead 1  vendor/a/b" ]
+  splice push vendor/a/b
+  [ "$(git -C "$upstream_b" rev-parse main^)" = "$rewritten" ]
+  [ "$(git -C "$upstream_b" log -1 --format=%s main)" = "b local" ]
+  run git -C "$upstream_b" merge-base --is-ancestor "$rewritten_away" main
+  [ "$status" -eq 1 ]
+}
+
+@test "nested: a pull of b after a pull of a took b across a rewrite of b's upstream takes b's upstream as it is, without the rewritten-away commit" {
+  b_rewritten_in_upstream_a
+  seed_bare_repo "$upstream_b" "b later" main other.txt
+  run splice pull vendor/a/b
+  [ "$status" -eq 0 ]
+  local main
+  main="$(git -C "$upstream_b" rev-parse main)"
+  [ "$(splice_config vendor/a/b commit)" = "$main" ]
+  [ "$(splice rebuild vendor/a/b)" = "$main" ]
+  run git merge-base --is-ancestor "$rewritten_away" "$main"
+  [ "$status" -eq 1 ]
+}
+
 @test "nested: both sides pulling b make the next pull of a conflict" {
   scenario_nested_splices "$monorepo" "$upstream"
   seed_bare_repo "$upstream_b" "b change 1" main other.txt

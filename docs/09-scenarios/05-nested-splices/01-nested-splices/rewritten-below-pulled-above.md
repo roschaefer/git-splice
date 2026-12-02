@@ -1,13 +1,12 @@
 # Scenario: nested-splices, a rewrite below pulled from above
 
-> **Known bug, [#633](https://github.com/roschaefer/git-splice/issues/633).** This page shows what `git-splice` does today, bug included. See [known bugs and limitations](../../99-known-bugs.md#known-bugs).
-
 The inner upstream rewrites a commit that the outer upstream and the
 monorepo have both pulled. The outer upstream pulls the rewrite, and the
 monorepo gets it from there, with one pull of `vendor/a/`. The monorepo
-has nothing of its own in `vendor/a/b/`, but its rebuild refuses, as if
-the pull had mixed changes of its own into the rewrite. From the next
-change in `vendor/a/b/` on, `status` and `push` fail.
+has nothing of its own in `vendor/a/b/`, so its rebuild is the rewritten
+commit, as after a pull of the force-push straight into `vendor/a/b/`.
+The next change in `vendor/a/b/` is pushed on top of it, without the
+commit the rewrite removed.
 
 ## Output
 
@@ -170,16 +169,13 @@ On branch main
   up to date  vendor/a/b
 ```
 
-The rebuild of `vendor/a/b/` refuses. *c* isn't in *d*'s history, and
-the upstream rewrote it away, so it takes *s* for a commit with changes
-of its own. Joining *c* and *d* would publish *c* again, so the rebuild
-is right not to join them. But *s*'s folder is *d*, so the rebuild could
-be *d*, as after a pull of a force-push straight into `vendor/a/b/`:
+*c* isn't in *d*'s history, and the upstream rewrote it away: joining
+*c* and *d* would publish *c* again. *s*'s folder is *d*, so the rebuild
+of `vendor/a/b/` is *d* alone:
 
 ```scrut
 $ git splice rebuild vendor/a/b
-!!   vendor/a/b: 82c7a82 records cd461a8, which the upstream rewrote from 6719655, and has changes of its own -- commit the folder's changes on top of the upstream branch yourself, push them there, then pull: the rebuild would publish the rewritten-away commits again
-[1]
+cd461a893f7b396e91764d242be1ffa4be52702e
 ```
 
 ## A change below
@@ -193,7 +189,7 @@ $ echo "b local" >>vendor/a/b/file.txt &&
 
 <div align="center">
 
-![The monorepo's a, p, s and e, H at e; in the lane vendor/a/, a's upstream commits k, l, q and r, U(p) at q, T and U(H) at r; in vendor/a/b/, drawn inside it, b's upstream commit m, and on top of it c, dashed, U(p) and U(q), and d, T, U(H) and U(r); no R, as the rebuild fails](rewrite-below-changed.drawio.svg)
+![The monorepo's a, p, s and e, H at e; in the lane vendor/a/, a's upstream commits k, l, q and r, U(p) at q, T and U(H) at r; in vendor/a/b/, drawn inside it, b's upstream commit m, and on top of it c, dashed, U(p) and U(q), and d, T, U(H) and U(r); dashed, e prime on top of r, R, and e prime on top of d, R](rewrite-below-changed.drawio.svg)
 
 </div>
 
@@ -203,31 +199,47 @@ $ c="$(git show HEAD~2:vendor/a/b/.splice | git config --file - splice.commit)" 
 >   check_drawing "$TESTDIR/rewrite-below-changed.drawio.svg" \
 >   a=HEAD~3 k=refs/splices/a/heads/main~3 l=refs/splices/a/heads/main~2 \
 >   m=refs/splices/b/heads/main~1 c="$c"
-ok   rewrite-below-changed.drawio.svg: 11 commits, 13 arrows, 5 boxes, 2 lanes
+ok   rewrite-below-changed.drawio.svg: 13 commits, 17 arrows, 7 boxes, 2 lanes
 ```
 -->
 
-`status` now needs the rebuild of `vendor/a/b/`, and fails with its
-refusal:
+R of `vendor/a/b/` copies *e* onto *d*, and R of `vendor/a/` onto *r*:
 
 ```scrut
 $ git splice status
-!!   vendor/a/b: 82c7a82 records cd461a8, which the upstream rewrote from 6719655, and has changes of its own -- commit the folder's changes on top of the upstream branch yourself, push them there, then pull: the rebuild would publish the rewritten-away commits again
-[1]
+On branch main
+
+  ahead 1  vendor/a
+  ahead 1  vendor/a/b
 ```
 
-So do both pushes, of `vendor/a/b/` and of the splice around it:
+Both push, `vendor/a/b/` first, so the outer upstream's `b/.splice`
+records a commit the inner upstream has:
 
 ```scrut
 $ git splice push vendor/a/b
-!!   vendor/a/b: 82c7a82 records cd461a8, which the upstream rewrote from 6719655, and has changes of its own -- commit the folder's changes on top of the upstream branch yourself, push them there, then pull: the rebuild would publish the rewritten-away commits again
-!!   Failed: vendor/a/b
-[1]
+ok   vendor/a/b: pushed 225d98a to main
 ```
 
 ```scrut
 $ git splice push vendor/a
-!!   vendor/a/b: 82c7a82 records cd461a8, which the upstream rewrote from 6719655, and has changes of its own -- commit the folder's changes on top of the upstream branch yourself, push them there, then pull: the rebuild would publish the rewritten-away commits again
-!!   Failed: vendor/a
-[1]
+ok   vendor/a: pushed 2e2003b to main
 ```
+
+*e'* is on both upstreams, and the inner one doesn't have *c* again:
+
+<div align="center">
+
+![The monorepo's a, p, s and e, H at e; in the lane vendor/a/, a's upstream commits k, l, q, r and e prime, U(p) at q, U(H) at r, T and R at e prime; in vendor/a/b/, drawn inside it, b's upstream commit m, and on top of it c, dashed, U(p) and U(q), and d, U(H) and U(r), with e prime on top of d, T and R](rewrite-below-pushed.drawio.svg)
+
+</div>
+
+<!--
+```scrut
+$ c="$(git show HEAD~2:vendor/a/b/.splice | git config --file - splice.commit)" &&
+>   check_drawing "$TESTDIR/rewrite-below-pushed.drawio.svg" \
+>   a=HEAD~3 k=refs/splices/a/heads/main~4 l=refs/splices/a/heads/main~3 \
+>   m=refs/splices/b/heads/main~2 c="$c"
+ok   rewrite-below-pushed.drawio.svg: 13 commits, 17 arrows, 7 boxes, 2 lanes
+```
+-->
