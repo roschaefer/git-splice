@@ -38,6 +38,11 @@ nothing extra to check out. You see the joint only as one small file,
 
 ## RNA splicing
 
+![RNA splicing: the spliceosome cuts the intron out of the transcript and joins the exons into mature RNA](../images/rna-splicing-ladyofhats.png)
+
+*RNA splicing, by LadyofHats. Public domain, via
+[Wikimedia Commons](https://commons.wikimedia.org/wiki/File:RNA_splicing_diagram_en.svg).*
+
 In [RNA splicing](https://en.wikipedia.org/wiki/RNA_splicing), a cell cuts
 the introns out of a gene's transcript and joins the remaining exons into
 one continuous strand.
