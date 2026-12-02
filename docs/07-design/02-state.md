@@ -18,28 +18,15 @@ a later deterministic rebuild recovers it. A proposed state field should
 explain why existing history and configuration cannot supply the value,
 rather than introduce another record that commands must keep in sync.
 
-## Missing local branches do not establish remote absence
+## Local refs don't say what the upstream has
 
-A clone can contain upstream commits without any upstream branch refs.
-Conversely, a successful fetch of an empty upstream leaves no branch refs.
-Neither the presence of commits nor the allocation of an upstream key
-establishes which branches currently exist on the remote.
-
-With no allocated key, status reports that the upstream was never fetched
-here. An allocated key without branch refs only establishes that no
-upstream branches are recorded locally: a fetch may have failed or
-returned no branches, or a push may have allocated the key. Status does
-not treat the key as proof of a successful fetch. Push can
-still rebuild from available objects and let Git accept or reject the
-remote update. A missing commit required by the rebuild prompts a fetch;
-a previous fetch is not itself a prerequisite. This also lets an initialized
-splice publish its first branch without allocating an empty key at init.
-Once allocated, keys remain even if a fetch returns no branches or fails.
-A concurrent command may already be using the same namespace; deleting its
-mapping could orphan refs that command writes. A key identifies a namespace,
-not whether fetching succeeded. Pull can treat an empty upstream as a no-op
-because its own fetch just succeeded; a standalone merge still requires a
-locally recorded branch.
+A clone can have an upstream's commits without its branch refs, and a
+fetch of an empty upstream leaves none. So status says "never fetched"
+only when the upstream has no key yet, and otherwise only that no
+branches are recorded. Push doesn't need an earlier fetch: it rebuilds
+from the commits here, asks for a fetch only when one is missing, and
+lets Git accept or reject the update. Keys stay once allocated, because
+another command may be writing refs under them.
 
 ## Sync state belongs in versioned files
 
