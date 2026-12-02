@@ -177,10 +177,10 @@ parse()`), a commit in the library's own repository:
 
 </div>
 
-So the monorepo's history of a library file is empty, and other commands
-stop at the folder too: `ls-files` lists only the folder, `grep` counts
-the app's 40 lines but none of the library's 30, and `blame` doesn't know
-the file:
+So the monorepo's history of a library file is empty, though the
+library's own repository has one. Other commands stop at the folder too:
+`grep` counts the app's 40 lines, and the library's 30 only with
+`--recurse-submodules`, and `blame` doesn't know the file:
 
 <!-- example: submodule-log -->
 ```scrut
@@ -188,13 +188,19 @@ $ git log --oneline -- vendor/lib/src/parse.txt
 ```
 
 ```scrut
-$ git ls-files vendor/lib
-vendor/lib
+$ git -C vendor/lib log --oneline -1 -- src/parse.txt
+a6152f5 fix parse()
 ```
 
 ```scrut
 $ git grep -c line
 app/main.txt:40
+```
+
+```scrut
+$ git grep --recurse-submodules -c line
+app/main.txt:40
+vendor/lib/src/parse.txt:30
 ```
 
 ```scrut
@@ -204,8 +210,15 @@ fatal: no such path 'vendor/lib/src/parse.txt' in HEAD
 ```
 <!-- /example -->
 
-Git can look inside with `--submodule=diff` for `diff` and `log`, and
-with `--recurse-submodules` for `grep`, but `status` has no such option.
+`ls-files` lists only the folder:
+
+```scrut
+$ git ls-files vendor/lib
+vendor/lib
+```
+
+Git can look inside with `--submodule=diff` for `diff` and `log`, but
+`status` has no such option.
 
 ### With `git-splice`: one commit, and every command sees the file
 
