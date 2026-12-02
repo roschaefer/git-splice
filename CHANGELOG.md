@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.26.0](https://github.com/roschaefer/git-splice/compare/v0.25.0...v0.26.0) (2026-12-01)
+
+
+### Features
+
+* **branches:** inherit nested branch selection from parents ([#628](https://github.com/roschaefer/git-splice/issues/628)) ([5140188](https://github.com/roschaefer/git-splice/commit/51401889ca60d1116dcbe9ac1fd590c42cdfaeb8)), closes [#613](https://github.com/roschaefer/git-splice/issues/613)
+
+
+### Bug Fixes
+
+* **fetch:** warn when a missing commit cannot be fetched ([#626](https://github.com/roschaefer/git-splice/issues/626)) ([196be53](https://github.com/roschaefer/git-splice/commit/196be53d95a0d6320f76b8466932e1c1d8cee8ca)), closes [#182](https://github.com/roschaefer/git-splice/issues/182)
+
 ## [0.25.0](https://github.com/roschaefer/git-splice/compare/v0.24.1...v0.25.0) (2026-11-30)
 
 
