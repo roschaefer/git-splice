@@ -974,7 +974,7 @@ impl Repo<'_> {
             refuse_shallow_start(name, &lineage.last_sync)?;
         }
         let from_above = match history_from_above(&lineage) {
-            Some(above) => self.take_history_from_above(&mut lineage, above)?,
+            Some(above) => self.take_history_from_above(&mut lineage, above, name)?,
             None => false,
         };
         if !lineage.synced.is_empty() && !commit_here(&lineage.synced) {
@@ -1012,7 +1012,12 @@ impl Repo<'_> {
     /// the synced commit of the splice above stands in for the synced
     /// commit, and the walk starts on the path the splice had there. False if
     /// it can't be rebuilt there.
-    fn take_history_from_above(&mut self, lineage: &mut Lineage, above: Above) -> Res<bool> {
+    fn take_history_from_above(
+        &mut self,
+        lineage: &mut Lineage,
+        above: Above,
+        name: &str,
+    ) -> Res<bool> {
         let stretches = stretches(lineage);
         let stretch = &stretches[above.index];
         let inner = stretch
@@ -1020,7 +1025,7 @@ impl Repo<'_> {
             .strip_prefix(&format!("{}/", above.path))
             .unwrap_or(&stretch.path)
             .to_string();
-        let Some(rebuilt) = self.rebuild_splice(&inner, &above.synced)? else {
+        let Some(rebuilt) = self.rebuild_with_start(&inner, &above.synced, name)?.0 else {
             return Ok(false);
         };
         // A newer last sync above: the splice had this path in its first
