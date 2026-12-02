@@ -460,7 +460,8 @@ pub fn splice_lineage_to_mount(path: &str, upper: &str) -> MountLineage {
 }
 
 /// What the rebuild at L, the last sync, builds on.
-enum OnWhat {
+#[derive(Debug, PartialEq)]
+enum BuildsOn {
     /// U(L): nothing unpushed came before L, or L took an upstream rewrite
     /// as it is.
     Synced,
@@ -469,6 +470,65 @@ enum OnWhat {
     Earlier(String),
     /// The rebuild before L and U(L), joined: a pull merged a divergence.
     Both(String),
+}
+
+/// Where the rebuild before L, the last sync, stands to U(L).
+enum Before {
+    /// In U(L)'s history, or nothing came before L.
+    InSynced,
+    /// It contains U(L).
+    ContainsSynced(String),
+    /// Neither contains the other.
+    Diverged(String),
+}
+
+/// What the rebuild at L builds on, or None where it refuses: L mixed
+/// changes of its own into a pull of a rewritten upstream branch.
+/// <rewritten> says whether the upstream rewrote away the synced commit
+/// before L; it's asked only where the answer matters.
+fn decide(
+    before: Before,
+    folder_is_synced: bool,
+    joins_rewritten: bool,
+    rewritten: impl FnOnce() -> Res<bool>,
+) -> Res<Option<BuildsOn>> {
+    let earlier = match before {
+        Before::InSynced => return Ok(Some(BuildsOn::Synced)),
+        Before::ContainsSynced(earlier) => return Ok(Some(BuildsOn::Earlier(earlier))),
+        Before::Diverged(earlier) => earlier,
+    };
+    // A pull merged a divergence, and the rebuild joins both sides, unless
+    // the upstream rewrote its branch. Merge and pull only compare with the
+    // rebuild: where L has changes of its own, their pull is the way out,
+    // so they join all the same.
+    if !folder_is_synced && joins_rewritten || !rewritten()? {
+        return Ok(Some(BuildsOn::Both(earlier)));
+    }
+    // Joining both sides would publish the rewritten-away commits again.
+    // Where L's folder is U(L), L took the rewrite as it is, as a pull after
+    // a force-push does: the rebuild is U(L).
+    Ok(folder_is_synced.then_some(BuildsOn::Synced))
+}
+
+/// The parents of the rebuild at L, the last sync, and the rebuild's start.
+/// Where L's folder isn't U(L), L itself is copied, so the rebuild starts
+/// where the one before L did.
+fn parents_and_start(
+    builds_on: BuildsOn,
+    folder_is_synced: bool,
+    synced: &str,
+    last_sync: &str,
+    before_start: Option<String>,
+) -> (Vec<String>, Option<String>) {
+    match builds_on {
+        BuildsOn::Synced if !folder_is_synced => (
+            vec![synced.to_string()],
+            before_start.or_else(|| Some(last_sync.to_string())),
+        ),
+        BuildsOn::Synced => (vec![synced.to_string()], Some(last_sync.to_string())),
+        BuildsOn::Earlier(earlier) => (vec![earlier], before_start),
+        BuildsOn::Both(earlier) => (vec![earlier, synced.to_string()], before_start),
+    }
 }
 
 /// One path a splice had, oldest first in a lineage's moves, and the newest
@@ -979,7 +1039,6 @@ impl Repo<'_> {
         name: &str,
     ) -> Res<(Option<String>, Option<String>)> {
         let (last_sync, synced) = (&lineage.last_sync, &lineage.synced);
-        let at_synced = Ok((Some(synced.clone()), Some(last_sync.clone())));
         let prev_tree = tree_of(synced).ok_or(Fail::Soft)?;
         let tree = if self.folder_is(last_sync, &lineage.path, Some(&prev_tree))? {
             Some(prev_tree.clone())
@@ -992,20 +1051,13 @@ impl Repo<'_> {
         let Some(tree) = tree
             .filter(|tree| *tree != prev_tree || from_above || lineage.before_path != lineage.path)
         else {
-            return at_synced;
+            return Ok((Some(synced.clone()), Some(last_sync.clone())));
         };
         let (before, before_start) = self.rebuild_before(lineage, name)?;
-        let (parents, start) = match self.on_what(lineage, &tree, &prev_tree, before, name)? {
-            // Where L's folder isn't U(L), L itself is copied, so the rebuild
-            // starts where the one before L did.
-            OnWhat::Synced if tree != prev_tree => (
-                vec![synced.clone()],
-                before_start.or_else(|| Some(last_sync.clone())),
-            ),
-            OnWhat::Synced => (vec![synced.clone()], Some(last_sync.clone())),
-            OnWhat::Earlier(earlier) => (vec![earlier], before_start),
-            OnWhat::Both(earlier) => (vec![earlier, synced.clone()], before_start),
-        };
+        let folder_is_synced = tree == prev_tree;
+        let builds_on = self.builds_on(lineage, folder_is_synced, before, name)?;
+        let (parents, start) =
+            parents_and_start(builds_on, folder_is_synced, synced, last_sync, before_start);
         let prev = if parents.len() == 1 && Some(tree.as_str()) == tree_of(&parents[0]).as_deref() {
             parents[0].clone()
         } else {
@@ -1038,46 +1090,44 @@ impl Repo<'_> {
     /// What the rebuild at L, the last sync, builds on, given <before>, the
     /// rebuild before L. Refuses where L mixed changes of its own into a pull
     /// of a rewritten upstream branch.
-    fn on_what(
+    fn builds_on(
         &mut self,
         lineage: &Lineage,
-        tree: &str,
-        prev_tree: &str,
+        folder_is_synced: bool,
         before: Option<String>,
         name: &str,
-    ) -> Res<OnWhat> {
+    ) -> Res<BuildsOn> {
         let synced = &lineage.synced;
-        let Some(earlier) = before.filter(|earlier| !is_ancestor(earlier, synced)) else {
-            return Ok(OnWhat::Synced);
+        let before = match before {
+            Some(earlier) if !is_ancestor(&earlier, synced) => {
+                if is_ancestor(synced, &earlier) {
+                    Before::ContainsSynced(earlier)
+                } else {
+                    Before::Diverged(earlier)
+                }
+            }
+            _ => Before::InSynced,
         };
-        if is_ancestor(synced, &earlier) {
-            return Ok(OnWhat::Earlier(earlier));
-        }
-        // The synced commit before L isn't in U(L)'s history. If a fetched
-        // branch dropped it, the upstream rewrote its branch. Joining both
-        // sides would publish the rewritten-away commits again. Where L's
-        // folder is U(L), L took the rewrite as it is, as a pull after a
-        // force-push does: the rebuild is U(L). Otherwise L mixed changes of
-        // its own into the pull; merge and pull only compare with the
-        // rebuild, and their pull is the way out.
-        let first_parent = format!("{}^1", lineage.last_sync);
-        let previous = splice_config(&lineage.before_path, "commit", &first_parent);
-        let rewritten = (tree == prev_tree || !self.joins_rewritten)
-            && !previous.is_empty()
-            && commit_here(&previous)
-            && !is_ancestor(&previous, synced)
-            && self.rewritten_away(name, &previous, synced)?;
-        if !rewritten {
-            return Ok(OnWhat::Both(earlier));
-        }
-        if tree == prev_tree {
-            return Ok(OnWhat::Synced);
+        let previous = || {
+            let first_parent = format!("{}^1", lineage.last_sync);
+            splice_config(&lineage.before_path, "commit", &first_parent)
+        };
+        let joins_rewritten = self.joins_rewritten;
+        let rewritten = || {
+            let previous = previous();
+            Ok(!previous.is_empty()
+                && commit_here(&previous)
+                && !is_ancestor(&previous, synced)
+                && self.rewritten_away(name, &previous, synced)?)
+        };
+        if let Some(builds_on) = decide(before, folder_is_synced, joins_rewritten, rewritten)? {
+            return Ok(builds_on);
         }
         fail(format!(
             "{name}: {} records {}, which the upstream rewrote from {}, and has changes of its own -- commit the folder's changes on top of the upstream branch yourself, push them there, then pull: the rebuild would publish the rewritten-away commits again",
             short(&lineage.last_sync),
             short(synced),
-            short(&previous)
+            short(&previous())
         ))
     }
 
@@ -1251,4 +1301,169 @@ fn synced_above_between(child: &str, before: &str, rev: &str) -> bool {
     let mut args = vec!["rev-list", "--count", &range, "--"];
     args.extend(specs.iter().map(String::as_str));
     git(&args).out().is_none_or(|count| count != "0")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn not_asked() -> Res<bool> {
+        panic!("asked whether the upstream rewrote its branch")
+    }
+
+    fn decided(
+        before: Before,
+        folder_is_synced: bool,
+        joins_rewritten: bool,
+        rewritten: bool,
+    ) -> Option<BuildsOn> {
+        decide(before, folder_is_synced, joins_rewritten, || Ok(rewritten)).unwrap()
+    }
+
+    #[test]
+    fn decide_builds_on_the_synced_commit_where_nothing_unpushed_came_before_without_asking_about_a_rewrite(
+    ) {
+        let decision = decide(Before::InSynced, false, false, not_asked).unwrap();
+        assert_eq!(decision, Some(BuildsOn::Synced));
+    }
+
+    #[test]
+    fn decide_builds_on_the_rebuild_before_where_it_contains_the_synced_commit_without_asking_about_a_rewrite(
+    ) {
+        let before = Before::ContainsSynced("earlier".into());
+        let decision = decide(before, true, false, not_asked).unwrap();
+        assert_eq!(decision, Some(BuildsOn::Earlier("earlier".into())));
+    }
+
+    #[test]
+    fn decide_joins_both_sides_of_a_divergence_the_upstream_did_not_rewrite() {
+        for folder_is_synced in [true, false] {
+            let decision = decided(
+                Before::Diverged("earlier".into()),
+                folder_is_synced,
+                false,
+                false,
+            );
+            assert_eq!(decision, Some(BuildsOn::Both("earlier".into())));
+        }
+    }
+
+    #[test]
+    fn decide_takes_a_rewrite_as_it_is_where_the_folder_is_the_synced_commit_also_in_merge_and_pull(
+    ) {
+        for joins_rewritten in [false, true] {
+            let decision = decided(
+                Before::Diverged("earlier".into()),
+                true,
+                joins_rewritten,
+                true,
+            );
+            assert_eq!(decision, Some(BuildsOn::Synced));
+        }
+    }
+
+    #[test]
+    fn decide_refuses_changes_of_its_own_mixed_into_the_pull_of_a_rewrite() {
+        assert_eq!(
+            decided(Before::Diverged("earlier".into()), false, false, true),
+            None
+        );
+    }
+
+    #[test]
+    fn decide_in_merge_and_pull_joins_changes_of_their_own_without_asking_about_a_rewrite() {
+        let before = Before::Diverged("earlier".into());
+        let decision = decide(before, false, true, not_asked).unwrap();
+        assert_eq!(decision, Some(BuildsOn::Both("earlier".into())));
+    }
+
+    #[test]
+    fn decide_passes_on_a_failure_to_tell_whether_the_upstream_rewrote_its_branch() {
+        let before = Before::Diverged("earlier".into());
+        assert!(decide(before, false, false, || Err(Fail::Soft)).is_err());
+    }
+
+    fn start(start: &str) -> Option<String> {
+        Some(start.to_string())
+    }
+
+    #[test]
+    fn parents_and_start_on_the_synced_commit_start_at_the_last_sync_where_the_folder_is_the_synced_commit(
+    ) {
+        let (parents, start_at) =
+            parents_and_start(BuildsOn::Synced, true, "synced", "last", start("before"));
+        assert_eq!(
+            (parents, start_at),
+            (vec!["synced".to_string()], start("last"))
+        );
+    }
+
+    #[test]
+    fn parents_and_start_on_the_synced_commit_start_where_the_rebuild_before_did_where_the_folder_differs(
+    ) {
+        let (parents, start_at) =
+            parents_and_start(BuildsOn::Synced, false, "synced", "last", start("before"));
+        assert_eq!(
+            (parents, start_at),
+            (vec!["synced".to_string()], start("before"))
+        );
+        let (_, start_at) = parents_and_start(BuildsOn::Synced, false, "synced", "last", None);
+        assert_eq!(start_at, start("last"));
+    }
+
+    #[test]
+    fn parents_and_start_on_the_rebuild_before_keep_its_start_even_without_one() {
+        let earlier = || BuildsOn::Earlier("earlier".into());
+        let (parents, start_at) =
+            parents_and_start(earlier(), false, "synced", "last", start("before"));
+        assert_eq!(
+            (parents, start_at),
+            (vec!["earlier".to_string()], start("before"))
+        );
+        assert_eq!(
+            parents_and_start(earlier(), true, "synced", "last", None).1,
+            None
+        );
+    }
+
+    #[test]
+    fn parents_and_start_of_a_join_have_the_rebuild_before_first_and_its_start() {
+        let both = BuildsOn::Both("earlier".into());
+        let (parents, start_at) = parents_and_start(both, false, "synced", "last", start("before"));
+        assert_eq!(parents, vec!["earlier".to_string(), "synced".to_string()]);
+        assert_eq!(start_at, start("before"));
+    }
+
+    #[test]
+    fn stretches_list_each_moved_path_with_its_range_ends_and_the_newest_path_without_a_lower_end()
+    {
+        let lineage = Lineage {
+            last_sync: String::new(),
+            synced: String::new(),
+            path: "lib/a".into(),
+            before_path: String::new(),
+            upper: "HEAD".into(),
+            moves: vec![
+                Segment {
+                    path: "vendor/a".into(),
+                    range: "m1^1..HEAD".into(),
+                },
+                Segment {
+                    path: "old/a".into(),
+                    range: "m2^1..m1^1".into(),
+                },
+            ],
+        };
+        let ends: Vec<(String, String, String)> = stretches(&lineage)
+            .into_iter()
+            .map(|stretch| (stretch.path, stretch.upper, stretch.lower))
+            .collect();
+        let expected = [
+            ("vendor/a", "HEAD", "m1^1"),
+            ("old/a", "m1^1", "m2^1"),
+            ("lib/a", "HEAD", ""),
+        ]
+        .map(|(path, upper, lower)| (path.to_string(), upper.to_string(), lower.to_string()));
+        assert_eq!(ends, expected);
+    }
 }
