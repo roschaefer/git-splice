@@ -52,7 +52,6 @@ $ git splice log
 < 8da07b1 a's unpushed work  (Test <test@example.com>)
 ===  vendor/b (no upstream branches recorded)
 < 0b18046 splice: init vendor/b  (Test <test@example.com>)
-[0]
 ```
 
 ![Before the swap: each splice has an unpushed commit](swapped-splice-files-before.drawio.svg)
@@ -117,7 +116,6 @@ nothing:
 $ git splice log vendor/a
 ===  vendor/a (no upstream branches recorded)
 < 0b18046 splice: init vendor/b  (Test <test@example.com>)
-[0]
 ```
 
 ```scrut

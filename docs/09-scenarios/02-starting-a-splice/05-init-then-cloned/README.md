@@ -98,7 +98,6 @@ $ git splice log
 ===  lib/a (no upstream branches recorded)
 < f9832ad second version  (Test <test@example.com>)
 < f0fcdd0 splice: init lib/a  (Test <test@example.com>)
-[0]
 ```
 
 ```scrut
@@ -112,7 +111,6 @@ index 0000000..57be07d
 @@ -0,0 +1,2 @@
 +first version
 +second version
-[0]
 ```
 
 `merge` needs an upstream branch to merge and never fetches, so it asks
