@@ -155,8 +155,12 @@ it there:
 
 <!-- example: push-edit-worktree -->
 ```scrut
-$ git worktree add -q --detach ../edited "$(git splice rebuild vendor/pkg-a)" &&
->   git -C ../edited commit -q --amend -m "pkg-a: fix the parser"
+$ git worktree add -q --detach ../edited \
+>   "$(git splice rebuild vendor/pkg-a)"
+```
+
+```scrut
+$ git -C ../edited commit -q --amend -m "pkg-a: fix the parser"
 ```
 <!-- /example -->
 
@@ -164,18 +168,25 @@ $ git worktree add -q --detach ../edited "$(git splice rebuild vendor/pkg-a)" &&
 refuses a commit whose files differ from the folder's, or that doesn't
 contain the synced commit -- unless `--force` is given too, to edit
 commits the upstream already has. The rest of its history goes upstream
-as it is, as with `git push`:
+as it is, as with `git push`. [`log`](03-log.md) lists the commit with
+the ticket before the push, and nothing to publish after it:
 
 <!-- example: push-rebuilt-commit -->
 ```scrut
-$ git splice push --rebuilt-commit "$(git -C ../edited rev-parse HEAD)" vendor/pkg-a
+$ git splice log vendor/pkg-a
+===  vendor/pkg-a (main)
+< b45e8d3 pkg-a: fix INTERNAL-123  (Walkthrough <walkthrough@example.com>)
+```
+
+```scrut
+$ git splice push --rebuilt-commit \
+>   "$(git -C ../edited rev-parse HEAD)" vendor/pkg-a
 ok   vendor/pkg-a: pushed f3dbe32 to main
 ??   vendor/pkg-a: run 'git splice pull --bump vendor/pkg-a' before the next change to it -- that records f3dbe32 as the synced commit
 ```
 
 ```scrut
-$ git -C "$WALKTHROUGH/upstream/pkg-a.git" log -1 --format=%s main
-pkg-a: fix the parser
+$ git splice log vendor/pkg-a
 ```
 <!-- /example -->
 
