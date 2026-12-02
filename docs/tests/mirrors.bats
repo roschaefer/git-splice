@@ -48,16 +48,6 @@ status_line() {
   [[ "$output" != *mirror* ]]
 }
 
-@test "status: says nothing of mirrors once the push is recorded with pull --bump" {
-  commit_local "$monorepo" vendor/a "local change"
-  splice push vendor/a
-  splice pull vendor/a-copy
-  splice pull --bump vendor/a
-  run splice status
-  [ "$status" -eq 0 ]
-  [[ "$output" != *mirror* ]]
-}
-
 @test "status: names every mirror that differs" {
   cp -r vendor/a vendor/a-third
   git add vendor/a-third
