@@ -40,12 +40,15 @@ $ git commit -m "add lib as a submodule"
 ```
 <!-- /example -->
 
-The tree stores only the library's commit at `vendor/lib`, and
-`.gitmodules` maps that path to the library's URL:
+The commit's tree has files for `.gitmodules` and the app, but at
+`vendor/lib` only the library's commit. `.gitmodules` maps that path to
+the library's URL:
 
 <!-- example: submodule-gitlink -->
 ```scrut
-$ git ls-tree --abbrev=7 HEAD vendor/lib
+$ git ls-tree -r --abbrev=7 HEAD
+100644 blob 02c4ddb	.gitmodules
+100644 blob bab081f	app/main.txt
 160000 commit bafd496	vendor/lib
 ```
 
