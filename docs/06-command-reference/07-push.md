@@ -155,12 +155,27 @@ it there:
 
 <!-- example: push-edit-worktree -->
 ```scrut
-$ git worktree add -q --detach ../edited \
->   "$(git splice rebuild vendor/pkg-a)"
+$ export rebuilt=$(git splice rebuild vendor/pkg-a)
 ```
 
 ```scrut
-$ git -C ../edited commit -q --amend -m "pkg-a: fix the parser"
+$ git worktree add -q --detach ../edited $rebuilt
+```
+
+```scrut
+$ cd ../edited
+```
+
+```scrut
+$ git commit -q --amend -m "pkg-a: fix the parser"
+```
+
+```scrut
+$ export edited=$(git rev-parse HEAD)
+```
+
+```scrut
+$ cd ../monorepo
 ```
 <!-- /example -->
 
@@ -179,8 +194,7 @@ $ git splice log vendor/pkg-a
 ```
 
 ```scrut
-$ git splice push --rebuilt-commit \
->   "$(git -C ../edited rev-parse HEAD)" vendor/pkg-a
+$ git splice push --rebuilt-commit $edited vendor/pkg-a
 ok   vendor/pkg-a: pushed f3dbe32 to main
 ??   vendor/pkg-a: run 'git splice pull --bump vendor/pkg-a' before the next change to it -- that records f3dbe32 as the synced commit
 ```
