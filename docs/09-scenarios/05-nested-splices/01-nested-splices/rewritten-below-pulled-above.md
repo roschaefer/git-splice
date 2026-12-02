@@ -160,7 +160,7 @@ ok   rewrite-below-rewritten.drawio.svg: 10 commits, 12 arrows, 5 boxes, 2 lanes
 ```
 -->
 
-`status` finds nothing to rebuild yet:
+`status` still reports both splices up to date:
 
 ```scrut
 $ git splice status
