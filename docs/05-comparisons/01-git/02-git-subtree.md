@@ -33,18 +33,24 @@ $ git rev-list --count HEAD
 
 ## Problem 1: the library's whole history comes in
 
-Without `--squash`, `add` merges all of the library's commits into the
+Without `--squash`, `add` fetches the library and merges it into the
 monorepo:
 
 <!-- example: subtree-add -->
 ```scrut
-$ git subtree add -q --prefix=vendor/lib \
+$ git subtree add --prefix=vendor/lib \
 >   https://git.example.com/lib.git main
 git fetch https://git.example.com/lib.git main
 From $COMPARISON/upstream/lib
  * branch            main       -> FETCH_HEAD
+Added dir 'vendor/lib'
 ```
+<!-- /example -->
 
+The merge brings in all of the library's commits. The monorepo had 40,
+now it has 71:
+
+<!-- example: subtree-history -->
 ```scrut
 $ git rev-list --count HEAD
 71
