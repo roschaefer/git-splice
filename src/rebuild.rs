@@ -497,11 +497,14 @@ fn decide(
         Before::ContainsSynced(earlier) => return Ok(Some(BuildsOn::Earlier(earlier))),
         Before::Diverged(earlier) => earlier,
     };
+    // Merge and pull only compare with the rebuild: where L has changes of
+    // its own, their pull is the way out, so they join all the same.
+    if !folder_is_synced && joins_rewritten {
+        return Ok(Some(BuildsOn::Both(earlier)));
+    }
     // A pull merged a divergence, and the rebuild joins both sides, unless
-    // the upstream rewrote its branch. Merge and pull only compare with the
-    // rebuild: where L has changes of its own, their pull is the way out,
-    // so they join all the same.
-    if !folder_is_synced && joins_rewritten || !rewritten()? {
+    // the upstream rewrote its branch.
+    if !rewritten()? {
         return Ok(Some(BuildsOn::Both(earlier)));
     }
     // Joining both sides would publish the rewritten-away commits again.
@@ -531,9 +534,10 @@ fn parents_and_start(
     }
 }
 
-/// One path a splice had, oldest first in a lineage's moves, and the newest
-/// last: the upper and lower end of the commits it had that path in. The
-/// newest path has no lower end.
+/// One path a splice had, and the upper and lower end of the commits it had
+/// that path in: newest first, as a lineage's moves, and the path at the last
+/// sync last. That one has no lower end: its walk starts at the last sync,
+/// not at a move.
 struct Stretch {
     path: String,
     upper: String,
@@ -558,8 +562,9 @@ fn stretches(lineage: &Lineage) -> Vec<Stretch> {
     stretches
 }
 
-/// A splice above, whose upstream has the history of the splice below up to
-/// its own last sync: on the stretch <index>, where it was at <path>.
+/// The splice above at <path>, whose upstream has the history of the splice
+/// below up to its own last sync, found on the stretch <index> of the splice
+/// below.
 struct Above {
     path: String,
     last_sync: String,
@@ -1336,12 +1341,13 @@ mod tests {
     }
 
     #[test]
-    fn decide_joins_both_sides_of_a_divergence_the_upstream_did_not_rewrite() {
-        for folder_is_synced in [true, false] {
+    fn decide_joins_both_sides_of_a_divergence_the_upstream_did_not_rewrite_also_in_merge_and_pull()
+    {
+        for (folder_is_synced, joins_rewritten) in [(true, false), (false, false), (true, true)] {
             let decision = decided(
                 Before::Diverged("earlier".into()),
                 folder_is_synced,
-                false,
+                joins_rewritten,
                 false,
             );
             assert_eq!(decision, Some(BuildsOn::Both("earlier".into())));
@@ -1435,22 +1441,23 @@ mod tests {
     }
 
     #[test]
-    fn stretches_list_each_moved_path_with_its_range_ends_and_the_newest_path_without_a_lower_end()
-    {
+    fn stretches_list_each_path_newest_first_and_the_path_at_the_last_sync_without_a_lower_end() {
+        // The splice was synced at old/a, moved to vendor/a in m1, and to
+        // lib/a in m2.
         let lineage = Lineage {
-            last_sync: String::new(),
-            synced: String::new(),
-            path: "lib/a".into(),
-            before_path: String::new(),
-            upper: "HEAD".into(),
+            last_sync: "s".into(),
+            synced: "u".into(),
+            path: "old/a".into(),
+            before_path: "old/a".into(),
+            upper: "m1^1".into(),
             moves: vec![
                 Segment {
-                    path: "vendor/a".into(),
-                    range: "m1^1..HEAD".into(),
+                    path: "lib/a".into(),
+                    range: "m2^1..HEAD".into(),
                 },
                 Segment {
-                    path: "old/a".into(),
-                    range: "m2^1..m1^1".into(),
+                    path: "vendor/a".into(),
+                    range: "m1^1..m2^1".into(),
                 },
             ],
         };
@@ -1459,9 +1466,9 @@ mod tests {
             .map(|stretch| (stretch.path, stretch.upper, stretch.lower))
             .collect();
         let expected = [
-            ("vendor/a", "HEAD", "m1^1"),
-            ("old/a", "m1^1", "m2^1"),
-            ("lib/a", "HEAD", ""),
+            ("lib/a", "HEAD", "m2^1"),
+            ("vendor/a", "m2^1", "m1^1"),
+            ("old/a", "m1^1", ""),
         ]
         .map(|(path, upper, lower)| (path.to_string(), upper.to_string(), lower.to_string()));
         assert_eq!(ends, expected);
