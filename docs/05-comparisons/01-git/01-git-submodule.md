@@ -20,19 +20,30 @@ $ source "$TESTDIR/../scrut-setup.sh"
 ```
 -->
 
-The following example adds and commits the submodule, then inspects the
-committed gitlink and URL mapping. Both are part of the monorepo's commit:
+Adding the submodule clones the library into `vendor/lib`. The commit
+creates two entries: `.gitmodules`, and `vendor/lib` with mode `160000`:
 
 <!-- example: submodule-add -->
 ```scrut
-$ git submodule add -q \
+$ git submodule add \
 >   https://git.example.com/lib.git vendor/lib
+Cloning into '$COMPARISON/monorepo/vendor/lib'...
+done.
 ```
 
 ```scrut
-$ git commit -q -m "add lib as a submodule"
+$ git commit -m "add lib as a submodule"
+[main 5fc3d06] add lib as a submodule
+ 2 files changed, 4 insertions(+)
+ create mode 100644 .gitmodules
+ create mode 160000 vendor/lib
 ```
+<!-- /example -->
 
+The tree stores only the library's commit at `vendor/lib`, and
+`.gitmodules` maps that path to the library's URL:
+
+<!-- example: submodule-gitlink -->
 ```scrut
 $ git ls-tree --abbrev=7 HEAD vendor/lib
 160000 commit bafd496	vendor/lib
@@ -68,7 +79,7 @@ vendor/lib/.git
 ```
 -->
 
-As the example above shows, the commit records the library's commit as
+As the examples above show, the commit records the library's commit as
 a gitlink, an entry of mode `160000` in the tree. `.gitmodules`, committed
 too, maps the submodule's name to its path and URL.
 
