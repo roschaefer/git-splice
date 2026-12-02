@@ -27,7 +27,7 @@ $ build_scenario scenario_feature_branch_changed
 $ git splice status
 On branch feature
 
-  new, ahead 1  vendor/a  push creates the branch
+  new, ahead 1  vendor/a  push attempts to publish the branch
 ```
 
 ```scrut
@@ -40,7 +40,7 @@ $ git splice log
 
 ```scrut
 $ git splice push vendor/a
-??   vendor/a: upstream has no 'feature' branch yet -- this push creates it
+??   vendor/a: no local record of upstream's 'feature' branch -- attempting push
 ok   vendor/a: pushed e859a6b to feature
 ```
 

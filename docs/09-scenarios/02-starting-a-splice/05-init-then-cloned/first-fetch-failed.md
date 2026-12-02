@@ -1,11 +1,9 @@
 # First fetch failed
 
 In the [same state](README.md), a fresh clone after `init`, the first
-fetch fails, e.g. without network. `merge` never fetches, so it can only
-tell a fetched upstream from one never fetched here. A failed fetch
-leaves the upstream as unknown as before, and `merge` still says so,
-rather than that the upstream has no branch and there is nothing to
-merge.
+fetch fails, e.g. without network. `merge` never fetches, so it has no
+upstream branch recorded locally to merge. A failed fetch leaves that
+unchanged; it does not establish that the remote has no branches.
 
 ## Output
 
@@ -37,7 +35,7 @@ fatal: transport 'file' not allowed
 
 ```scrut
 $ git splice merge lib/a
-??   lib/a: not fetched yet -- run 'git splice fetch lib/a' first
+??   lib/a: no upstream branches recorded -- run 'git splice fetch lib/a' first
 !!   Failed: lib/a
 [1]
 ```

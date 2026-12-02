@@ -395,7 +395,7 @@ known_keys="the keys are splice.id, splice.commit, splice.default-upstream, upst
   splice fetch
   run splice merge --all
   [ "$status" -eq 1 ]
-  [ "${lines[1]}" = "??   vendor/a/b: not fetched yet -- run 'git splice fetch vendor/a/b' first" ]
+  [ "${lines[1]}" = "??   vendor/a/b: no upstream branches recorded -- run 'git splice fetch vendor/a/b' first" ]
   splice fetch vendor/a/b
   run splice merge vendor/a/b
   [ "$status" -eq 0 ]

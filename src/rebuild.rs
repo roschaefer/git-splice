@@ -459,6 +459,218 @@ pub fn splice_lineage_to_mount(path: &str, upper: &str) -> MountLineage {
     }
 }
 
+/// What the rebuild at L, the last sync, builds on.
+#[derive(Debug, PartialEq)]
+enum BuildsOn {
+    /// U(L): nothing unpushed came before L, or L took an upstream rewrite
+    /// as it is.
+    Synced,
+    /// The rebuild before L, which already contains U(L), e.g. L only
+    /// changed the state file.
+    Earlier(String),
+    /// The rebuild before L and U(L), joined: a pull merged a divergence.
+    Both(String),
+}
+
+/// Where the rebuild before L, the last sync, stands to U(L).
+enum Before {
+    /// In U(L)'s history, or nothing came before L.
+    InSynced,
+    /// It contains U(L).
+    ContainsSynced(String),
+    /// Neither contains the other.
+    Diverged(String),
+}
+
+/// The synced commit before L, which the upstream rewrote away: why the
+/// rebuild at L refuses, where L mixed changes of its own into the pull.
+#[derive(Debug, PartialEq)]
+struct RewrittenAway(String);
+
+/// What the rebuild at L builds on, or why it refuses: L mixed changes of
+/// its own into a pull of a rewritten upstream branch. <rewritten_away> is
+/// the synced commit before L, where the upstream rewrote it away; it's
+/// asked only where the answer matters.
+fn decide(
+    before: Before,
+    folder_is_synced: bool,
+    joins_rewritten: bool,
+    rewritten_away: impl FnOnce() -> Res<Option<String>>,
+) -> Res<Result<BuildsOn, RewrittenAway>> {
+    let earlier = match before {
+        Before::InSynced => return Ok(Ok(BuildsOn::Synced)),
+        Before::ContainsSynced(earlier) => return Ok(Ok(BuildsOn::Earlier(earlier))),
+        Before::Diverged(earlier) => earlier,
+    };
+    // Merge and pull only compare with the rebuild: where L has changes of
+    // its own, their pull is the way out, so they join all the same.
+    if !folder_is_synced && joins_rewritten {
+        return Ok(Ok(BuildsOn::Both(earlier)));
+    }
+    // A pull merged a divergence, and the rebuild joins both sides, unless
+    // the upstream rewrote its branch.
+    let Some(previous) = rewritten_away()? else {
+        return Ok(Ok(BuildsOn::Both(earlier)));
+    };
+    // Joining both sides would publish the rewritten-away commits again.
+    // Where L's folder is U(L), L took the rewrite as it is, as a pull after
+    // a force-push does: the rebuild is U(L).
+    if folder_is_synced {
+        return Ok(Ok(BuildsOn::Synced));
+    }
+    Ok(Err(RewrittenAway(previous)))
+}
+
+/// The parents of the rebuild at L, the last sync, and the rebuild's start.
+/// Where L's folder isn't U(L), L itself is copied, so the rebuild starts
+/// where the one before L did.
+fn parents_and_start(
+    builds_on: BuildsOn,
+    folder_is_synced: bool,
+    synced: &str,
+    last_sync: &str,
+    before_start: Option<String>,
+) -> (Vec<String>, Option<String>) {
+    match builds_on {
+        BuildsOn::Synced if !folder_is_synced => (
+            vec![synced.to_string()],
+            before_start.or_else(|| Some(last_sync.to_string())),
+        ),
+        BuildsOn::Synced => (vec![synced.to_string()], Some(last_sync.to_string())),
+        BuildsOn::Earlier(earlier) => (vec![earlier], before_start),
+        BuildsOn::Both(earlier) => (vec![earlier, synced.to_string()], before_start),
+    }
+}
+
+/// One path a splice had, and the upper and lower end of the commits it had
+/// that path in: newest first, as a lineage's moves, and the path at the last
+/// sync last. That one has no lower end: its walk starts at the last sync,
+/// not at a move.
+struct Stretch {
+    path: String,
+    upper: String,
+    lower: String,
+}
+
+fn stretches(lineage: &Lineage) -> Vec<Stretch> {
+    let mut stretches: Vec<Stretch> = lineage
+        .moves
+        .iter()
+        .map(|m| Stretch {
+            path: m.path.clone(),
+            upper: upper_of(&m.range).to_string(),
+            lower: lower_of(&m.range).to_string(),
+        })
+        .collect();
+    stretches.push(Stretch {
+        path: lineage.path.clone(),
+        upper: lineage.upper.clone(),
+        lower: String::new(),
+    });
+    stretches
+}
+
+/// The splice above at <path>, whose upstream has the history of the splice
+/// below up to its own last sync, found on the stretch <index> of the splice
+/// below.
+struct Above {
+    path: String,
+    last_sync: String,
+    synced: String,
+    index: usize,
+}
+
+/// A nested splice's history up to the last sync of a splice above it is in
+/// that splice's upstream: a clone or pull of the splice above squashed it
+/// into one commit here. So up to there, it's rebuilt from the upstream's
+/// history, at the synced commit of the splice above, and that rebuild
+/// stands in for the synced commit. Of the splices above, the one with the
+/// newest last sync covers the most history; on a tie, the outermost. Only
+/// where the upstream above has the same splice at the path: it may have
+/// replaced it with another.
+fn history_from_above(lineage: &Lineage) -> Option<Above> {
+    if lineage.last_sync.is_empty() {
+        return None;
+    }
+    let stretches = stretches(lineage);
+    let mut best: Option<Above> = None;
+    for (index, stretch) in stretches.iter().enumerate() {
+        let mut dir = stretch.path.clone();
+        while let Some(above) = splice_above_in(&stretch.upper, &dir) {
+            dir = above.clone();
+            let above_lineage = splice_lineage(&above, &stretch.upper);
+            let (above_last, above_synced) = (above_lineage.last_sync, above_lineage.synced);
+            if above_last.is_empty()
+                || above_synced.is_empty()
+                || !commit_here(&above_synced)
+                || !is_ancestor(&lineage.last_sync, &above_last)
+            {
+                continue;
+            }
+            // On a newer path, only a last sync since the move to it.
+            if !stretch.lower.is_empty() && is_ancestor(&above_last, &stretch.lower) {
+                continue;
+            }
+            if best
+                .as_ref()
+                .is_some_and(|best| !is_ancestor(&best.last_sync, &above_last))
+            {
+                continue;
+            }
+            let inner = stretch
+                .path
+                .strip_prefix(&format!("{above}/"))
+                .unwrap_or(&stretch.path);
+            if splice_config(inner, "id", &above_synced)
+                != splice_config(&stretch.path, "id", &stretch.upper)
+            {
+                continue;
+            }
+            // The upstream above lacks the splice's own synced commit, e.g.
+            // when one commit moved both.
+            let recorded = splice_config(inner, "commit", &above_synced);
+            if index == stretches.len() - 1
+                && recorded != lineage.synced
+                && commit_here(&lineage.synced)
+                && commit_here(&recorded)
+                && !is_ancestor(&lineage.synced, &recorded)
+            {
+                continue;
+            }
+            best = Some(Above {
+                path: above,
+                last_sync: above_last,
+                synced: above_synced,
+                index,
+            });
+        }
+        if best.is_some() {
+            break;
+        }
+    }
+    best
+}
+
+/// Without a synced commit, the walk starts at the mount: the range up to
+/// the splice's newest commit on its oldest path, and the mount. None
+/// without a mount.
+fn from_mount(lineage: &mut Lineage, name: &str) -> Res<Option<(String, String)>> {
+    let mount = splice_lineage_to_mount(&lineage.path, &lineage.upper);
+    lineage.moves.extend(mount.moves);
+    lineage.path = mount.path;
+    lineage.upper = mount.upper;
+    if mount.mount.is_empty() {
+        return Ok(None);
+    }
+    refuse_shallow_start(name, &mount.mount)?;
+    let range = if has_parent(&mount.mount) {
+        format!("{}^1..{}", mount.mount, lineage.upper)
+    } else {
+        lineage.upper.clone()
+    };
+    Ok(Some((range, mount.mount)))
+}
+
 impl Repo<'_> {
     /// Folder tree <tree> of splice <path> at monorepo commit <rev>, with each
     /// splice inside it recorded at its own rebuild as of <rev>, rather than
@@ -496,9 +708,7 @@ impl Repo<'_> {
             {
                 continue;
             }
-            let Ok(blob) = state_blob_in(&child, rev, &[("commit", &rebuilt)]) else {
-                continue;
-            };
+            let blob = state_blob_in(&child, rev, &[("commit", &rebuilt)])?;
             folders.push((dir.clone(), Some(format!("{rebuilt}^{{tree}}"))));
             files.push((format!("{dir}/{STATE_FILE}"), blob));
         }
@@ -511,8 +721,6 @@ impl Repo<'_> {
     /// before when the child's last sync is the same, instead of walking the
     /// child's history from its last sync again.
     fn child_rebuild(&mut self, child: &str, rev: &str) -> Res<Option<String>> {
-        // Set again by a failure inside this rebuild, not left from another.
-        self.unrebuilt_child = None;
         // The rebuilds are kept by commit: a name such as HEAD can move.
         let rev = &commit_of(rev).ok_or(Fail::Soft)?;
         let last_sync = splice_last_sync(child, rev);
@@ -529,20 +737,23 @@ impl Repo<'_> {
         }
         let made = match made.unwrap_or_else(|| quietly(|| self.rebuild_splice(child, rev))) {
             Ok(made) => made,
-            Err(_) => {
+            Err(fail) => {
                 // The rebuild around it records it: without it, that one would
-                // come out other than what was pushed. A splice inside this one
-                // may be what failed, and its message is quiet here.
-                let failed = match self.unrebuilt_child.take() {
-                    Some(inner) if inner.starts_with(&format!("{child}/")) => inner,
-                    _ => child.to_string(),
+                // come out other than what was pushed. Its message was quiet.
+                let message = match fail {
+                    // A splice inside this one may be what failed: its message
+                    // is already this one's.
+                    Fail::Said(message) => message,
+                    Fail::Unfetched => format!(
+                        "{child}: can't be rebuilt here, and the rebuild of the splice around it records it -- 'git splice fetch {}' fetches what it needs",
+                        shell_quote(child)
+                    ),
+                    _ => format!(
+                        "{child}: can't be rebuilt here, and the rebuild of the splice around it records it"
+                    ),
                 };
-                log_err(format!(
-                    "{failed}: can't be rebuilt here, and the rebuild of the splice around it records it -- 'git splice fetch {}' fetches what it needs",
-                    shell_quote(&failed)
-                ));
-                self.unrebuilt_child = Some(failed);
-                return Err(Fail::Soft);
+                log_err(&message);
+                return Err(Fail::Said(message));
             }
         };
         self.child_rebuilds.insert(
@@ -582,9 +793,7 @@ impl Repo<'_> {
             if published.is_empty() || theirs != splice_config(&dir, "commit", published) {
                 continue;
             }
-            let Ok(blob) = state_blob_in(&dir, tree, &[("commit", &own)]) else {
-                continue;
-            };
+            let blob = state_blob_in(&dir, tree, &[("commit", &own)])?;
             files.push((format!("{dir}/{STATE_FILE}"), blob));
         }
         tree_with(tree, &[], &files)
@@ -760,236 +969,179 @@ impl Repo<'_> {
         rev: &str,
         name: &str,
     ) -> Res<(Option<String>, Option<String>)> {
-        let lineage = splice_lineage(path, rev);
-        let mut last_sync = lineage.last_sync;
-        let mut synced = lineage.synced;
-        let mut at = lineage.path;
-        let mut before_path = lineage.before_path;
-        let mut upper = lineage.upper;
-        let mut moves = lineage.moves;
-        if !last_sync.is_empty() {
-            refuse_shallow_start(name, &last_sync)?;
+        let mut lineage = splice_lineage(path, rev);
+        if !lineage.last_sync.is_empty() {
+            refuse_shallow_start(name, &lineage.last_sync)?;
         }
-
-        // A nested splice's history up to the last sync of a splice above it
-        // is in that splice's upstream: a clone or pull of the splice above
-        // squashed it into one commit here. So up to there, it's rebuilt from
-        // the upstream's history, at the synced commit of the splice above,
-        // and that rebuild stands in for the synced commit. Of the splices
-        // above, the one with the newest last sync covers the most history; on
-        // a tie, the outermost. Only where the upstream above has the same
-        // splice at the path: it may have replaced it with another.
-        let mut seg_paths: Vec<String> = moves.iter().map(|m| m.path.clone()).collect();
-        seg_paths.push(at.clone());
-        let mut seg_uppers: Vec<String> = moves
-            .iter()
-            .map(|m| upper_of(&m.range).to_string())
-            .collect();
-        seg_uppers.push(upper.clone());
-        let mut seg_lowers: Vec<String> = moves
-            .iter()
-            .map(|m| lower_of(&m.range).to_string())
-            .collect();
-        seg_lowers.push(String::new());
-        let mut best: Option<(String, String, String, usize)> = None;
-        if !last_sync.is_empty() {
-            for k in 0..seg_paths.len() {
-                let mut dir = seg_paths[k].clone();
-                while let Some(above) = splice_above_in(&seg_uppers[k], &dir) {
-                    dir = above.clone();
-                    let above_lineage = splice_lineage(&above, &seg_uppers[k]);
-                    let (above_last, above_synced) =
-                        (above_lineage.last_sync, above_lineage.synced);
-                    if above_last.is_empty()
-                        || above_synced.is_empty()
-                        || !commit_here(&above_synced)
-                        || !is_ancestor(&last_sync, &above_last)
-                    {
-                        continue;
-                    }
-                    // On a newer path, only a last sync since the move to it.
-                    if !seg_lowers[k].is_empty() && is_ancestor(&above_last, &seg_lowers[k]) {
-                        continue;
-                    }
-                    if let Some((_, best_last, _, _)) = &best {
-                        if !is_ancestor(best_last, &above_last) {
-                            continue;
-                        }
-                    }
-                    let inner = seg_paths[k]
-                        .strip_prefix(&format!("{above}/"))
-                        .unwrap_or(&seg_paths[k]);
-                    if splice_config(inner, "id", &above_synced)
-                        != splice_config(&seg_paths[k], "id", &seg_uppers[k])
-                    {
-                        continue;
-                    }
-                    // The upstream above lacks the splice's own synced commit,
-                    // e.g. when one commit moved both.
-                    let recorded = splice_config(inner, "commit", &above_synced);
-                    if k == seg_paths.len() - 1
-                        && recorded != synced
-                        && commit_here(&synced)
-                        && commit_here(&recorded)
-                        && !is_ancestor(&synced, &recorded)
-                    {
-                        continue;
-                    }
-                    best = Some((above, above_last, above_synced, k));
-                }
-                if best.is_some() {
-                    break;
-                }
-            }
-        }
-        let mut from_above = false;
-        if let Some((best_above, best_last, best_synced, k)) = best {
-            let inner = seg_paths[k]
-                .strip_prefix(&format!("{best_above}/"))
-                .unwrap_or(&seg_paths[k])
-                .to_string();
-            if let Some(rebuilt) = self.rebuild_splice(&inner, &best_synced)? {
-                from_above = true;
-                // A newer last sync above: the splice had this path in its
-                // first parent, or the one before, if the last sync is the move
-                // to it.
-                if best_last != last_sync {
-                    before_path = seg_paths[k].clone();
-                    if !seg_lowers[k].is_empty()
-                        && git(&["rev-parse", &format!("{best_last}^1")]).out()
-                            == git(&["rev-parse", &seg_lowers[k]]).out()
-                    {
-                        before_path = seg_paths[k + 1].clone();
-                    }
-                }
-                last_sync = best_last;
-                synced = rebuilt;
-                // The walk starts on that path; only the moves after it are left.
-                at = seg_paths[k].clone();
-                upper = seg_uppers[k].clone();
-                moves.truncate(k);
-            }
-        }
-
-        if !synced.is_empty() && !commit_here(&synced) {
+        let from_above = match history_from_above(&lineage) {
+            Some(above) => self.take_history_from_above(&mut lineage, above)?,
+            None => false,
+        };
+        if !lineage.synced.is_empty() && !commit_here(&lineage.synced) {
             // push --force: the upstream no longer has the synced commit, and
             // the monorepo's side replaces its history anyway.
             if !self.rebuild_without_synced {
-                return fail(format!(
+                log_err(format!(
                     "{name}: synced commit {} isn't available locally -- run 'git splice fetch {name}'",
-                    short(&synced)
+                    short(&lineage.synced)
                 ));
+                return Err(Fail::Unfetched);
             }
-            synced.clear();
+            lineage.synced.clear();
         }
 
-        let mut prev: Option<String> = None;
-        let start: Option<String>;
-        let range: String;
-        if !synced.is_empty() {
-            let mut rebuild_start = Some(last_sync.clone());
-            prev = Some(synced.clone());
-            let prev_tree = tree_of(&synced).ok_or(Fail::Soft)?;
-            let tree = if self.folder_is(&last_sync, &at, Some(&prev_tree))? {
-                Some(prev_tree.clone())
-            } else {
-                self.published_tree(&last_sync, &at)?
-            };
-            // With the history from above, L's folder may equal it while the
-            // monorepo's history before L has commits it lacks. They're joined
-            // all the same. So is a move that changed the state file.
-            if let Some(tree) =
-                tree.filter(|tree| *tree != prev_tree || from_above || before_path != at)
-            {
-                let mut before = None;
-                let mut before_start = None;
-                let first_parent = format!("{last_sync}^1");
-                // Unless L is the mount: what came before isn't this splice's.
-                if has_parent(&last_sync)
-                    && same_splice(&before_path, &first_parent, &last_sync, &at)
-                {
-                    let result = self.rebuild_with_start(&before_path, &first_parent, name)?;
-                    before = result.0;
-                    before_start = result.1;
-                }
-                let parents: Vec<String>;
-                match &before {
-                    Some(earlier) if !is_ancestor(earlier, &synced) => {
-                        if is_ancestor(&synced, earlier) {
-                            // What came before already contains U(L), e.g. L
-                            // only changed the state file: continue from there.
-                            parents = vec![earlier.clone()];
-                            rebuild_start = before_start;
-                        } else {
-                            // The synced commit before L isn't in U(L)'s
-                            // history. If a fetched branch dropped it, the
-                            // upstream rewrote its branch, and L mixed changes
-                            // of its own into the pull. Joining both sides
-                            // would publish the rewritten-away commits again;
-                            // merge and pull only compare with the rebuild, and
-                            // their pull is the way out.
-                            let previous = splice_config(&before_path, "commit", &first_parent);
-                            if !self.joins_rewritten
-                                && !previous.is_empty()
-                                && commit_here(&previous)
-                                && !is_ancestor(&previous, &synced)
-                                && self.rewritten_away(name, &previous, &synced)?
-                            {
-                                return fail(format!(
-                                    "{name}: {} records {}, which the upstream rewrote from {}, and has changes of its own -- commit the folder's changes on top of the upstream branch yourself, push them there, then pull: the rebuild would publish the rewritten-away commits again",
-                                    short(&last_sync),
-                                    short(&synced),
-                                    short(&previous)
-                                ));
-                            }
-                            // A pull merged a divergence: join both sides.
-                            parents = vec![earlier.clone(), synced.clone()];
-                            rebuild_start = before_start;
-                        }
-                    }
-                    _ => {
-                        // Nothing unpushed before L: L's changes go on top of
-                        // U(L). Where L's folder isn't U(L), L itself is
-                        // copied, so the rebuild starts where the one before
-                        // L did.
-                        parents = vec![synced.clone()];
-                        if tree != prev_tree && before_start.is_some() {
-                            rebuild_start = before_start;
-                        }
-                    }
-                }
-                prev = if parents.len() == 1
-                    && Some(tree.as_str()) == tree_of(&parents[0]).as_deref()
-                {
-                    Some(parents[0].clone())
-                } else {
-                    Some(copy_commit(&last_sync, &tree, &parents)?)
-                };
-            }
-            range = format!("{last_sync}..{upper}");
-            start = rebuild_start;
-        } else {
-            let mount = splice_lineage_to_mount(&at, &upper);
-            moves.extend(mount.moves);
-            at = mount.path;
-            upper = mount.upper;
-            if mount.mount.is_empty() {
+        let (prev, range, start) = if lineage.synced.is_empty() {
+            let Some((range, mount)) = from_mount(&mut lineage, name)? else {
                 return Ok((None, None));
-            }
-            refuse_shallow_start(name, &mount.mount)?;
-            range = if has_parent(&mount.mount) {
-                format!("{}^1..{upper}", mount.mount)
-            } else {
-                upper.clone()
             };
-            start = Some(mount.mount);
-        }
+            (None, range, Some(mount))
+        } else {
+            let (prev, start) = self.rebuild_at_last_sync(&lineage, from_above, name)?;
+            let range = format!("{}..{}", lineage.last_sync, lineage.upper);
+            (prev, range, start)
+        };
 
-        let mut prev = self.rebuild_walk(&at, prev, &range, true)?;
-        for segment in moves.iter().rev() {
+        let mut prev = self.rebuild_walk(&lineage.path, prev, &range, true)?;
+        for segment in lineage.moves.iter().rev() {
             prev = self.rebuild_walk(&segment.path, prev, &segment.range, true)?;
         }
         Ok((prev, start))
+    }
+
+    /// Takes the history from <above> as the splice's start: its rebuild at
+    /// the synced commit of the splice above stands in for the synced
+    /// commit, and the walk starts on the path the splice had there. False if
+    /// it can't be rebuilt there.
+    fn take_history_from_above(&mut self, lineage: &mut Lineage, above: Above) -> Res<bool> {
+        let stretches = stretches(lineage);
+        let stretch = &stretches[above.index];
+        let inner = stretch
+            .path
+            .strip_prefix(&format!("{}/", above.path))
+            .unwrap_or(&stretch.path)
+            .to_string();
+        let Some(rebuilt) = self.rebuild_splice(&inner, &above.synced)? else {
+            return Ok(false);
+        };
+        // A newer last sync above: the splice had this path in its first
+        // parent, or the one before, if the last sync is the move to it.
+        if above.last_sync != lineage.last_sync {
+            lineage.before_path = stretch.path.clone();
+            if !stretch.lower.is_empty()
+                && git(&["rev-parse", &format!("{}^1", above.last_sync)]).out()
+                    == git(&["rev-parse", &stretch.lower]).out()
+            {
+                lineage.before_path = stretches[above.index + 1].path.clone();
+            }
+        }
+        lineage.last_sync = above.last_sync;
+        lineage.synced = rebuilt;
+        // The walk starts on that path; only the moves after it are left.
+        lineage.path = stretch.path.clone();
+        lineage.upper = stretch.upper.clone();
+        lineage.moves.truncate(above.index);
+        Ok(true)
+    }
+
+    /// The rebuild at L, the last sync, and the rebuild's start: U(L) where
+    /// L's folder is U(L), otherwise a copy of L on what came before.
+    fn rebuild_at_last_sync(
+        &mut self,
+        lineage: &Lineage,
+        from_above: bool,
+        name: &str,
+    ) -> Res<(Option<String>, Option<String>)> {
+        let (last_sync, synced) = (&lineage.last_sync, &lineage.synced);
+        let prev_tree = tree_of(synced).ok_or(Fail::Soft)?;
+        let tree = if self.folder_is(last_sync, &lineage.path, Some(&prev_tree))? {
+            Some(prev_tree.clone())
+        } else {
+            self.published_tree(last_sync, &lineage.path)?
+        };
+        // With the history from above, L's folder may equal it while the
+        // monorepo's history before L has commits it lacks. They're joined
+        // all the same. So is a move that changed the state file.
+        let Some(tree) = tree
+            .filter(|tree| *tree != prev_tree || from_above || lineage.before_path != lineage.path)
+        else {
+            return Ok((Some(synced.clone()), Some(last_sync.clone())));
+        };
+        let (before, before_start) = self.rebuild_before(lineage, name)?;
+        let folder_is_synced = tree == prev_tree;
+        let builds_on = self.builds_on(lineage, folder_is_synced, before, name)?;
+        let (parents, start) =
+            parents_and_start(builds_on, folder_is_synced, synced, last_sync, before_start);
+        let prev = if parents.len() == 1 && Some(tree.as_str()) == tree_of(&parents[0]).as_deref() {
+            parents[0].clone()
+        } else {
+            copy_commit(last_sync, &tree, &parents)?
+        };
+        Ok((Some(prev), start))
+    }
+
+    /// The rebuild before L, the last sync, and its start. Nothing where L is
+    /// the mount: what came before isn't this splice's.
+    fn rebuild_before(
+        &mut self,
+        lineage: &Lineage,
+        name: &str,
+    ) -> Res<(Option<String>, Option<String>)> {
+        let first_parent = format!("{}^1", lineage.last_sync);
+        if has_parent(&lineage.last_sync)
+            && same_splice(
+                &lineage.before_path,
+                &first_parent,
+                &lineage.last_sync,
+                &lineage.path,
+            )
+        {
+            return self.rebuild_with_start(&lineage.before_path, &first_parent, name);
+        }
+        Ok((None, None))
+    }
+
+    /// What the rebuild at L, the last sync, builds on, given <before>, the
+    /// rebuild before L. Refuses where L mixed changes of its own into a pull
+    /// of a rewritten upstream branch.
+    fn builds_on(
+        &mut self,
+        lineage: &Lineage,
+        folder_is_synced: bool,
+        before: Option<String>,
+        name: &str,
+    ) -> Res<BuildsOn> {
+        let synced = &lineage.synced;
+        let before = match before {
+            Some(earlier) if !is_ancestor(&earlier, synced) => {
+                if is_ancestor(synced, &earlier) {
+                    Before::ContainsSynced(earlier)
+                } else {
+                    Before::Diverged(earlier)
+                }
+            }
+            _ => Before::InSynced,
+        };
+        let joins_rewritten = self.joins_rewritten;
+        let rewritten_away = || {
+            let first_parent = format!("{}^1", lineage.last_sync);
+            let previous = splice_config(&lineage.before_path, "commit", &first_parent);
+            let rewritten = !previous.is_empty()
+                && commit_here(&previous)
+                && !is_ancestor(&previous, synced)
+                && self.rewritten_away(name, &previous, synced)?;
+            Ok(rewritten.then_some(previous))
+        };
+        let RewrittenAway(previous) =
+            match decide(before, folder_is_synced, joins_rewritten, rewritten_away)? {
+                Ok(builds_on) => return Ok(builds_on),
+                Err(refusal) => refusal,
+            };
+        fail(format!(
+            "{name}: {} records {}, which the upstream rewrote from {}, and has changes of its own -- commit the folder's changes on top of the upstream branch yourself, push them there, then pull: the rebuild would publish the rewritten-away commits again",
+            short(&lineage.last_sync),
+            short(synced),
+            short(&previous)
+        ))
     }
 
     /// The rebuild of the splice along <range>, on top of upstream commit
@@ -1162,4 +1314,173 @@ fn synced_above_between(child: &str, before: &str, rev: &str) -> bool {
     let mut args = vec!["rev-list", "--count", &range, "--"];
     args.extend(specs.iter().map(String::as_str));
     git(&args).out().is_none_or(|count| count != "0")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn not_asked() -> Res<Option<String>> {
+        panic!("asked whether the upstream rewrote its branch")
+    }
+
+    fn decided(
+        before: Before,
+        folder_is_synced: bool,
+        joins_rewritten: bool,
+        rewritten: bool,
+    ) -> Result<BuildsOn, RewrittenAway> {
+        let rewritten_away = || Ok(rewritten.then(|| "previous".to_string()));
+        decide(before, folder_is_synced, joins_rewritten, rewritten_away).unwrap()
+    }
+
+    #[test]
+    fn decide_builds_on_the_synced_commit_where_nothing_unpushed_came_before_without_asking_about_a_rewrite(
+    ) {
+        let decision = decide(Before::InSynced, false, false, not_asked).unwrap();
+        assert_eq!(decision, Ok(BuildsOn::Synced));
+    }
+
+    #[test]
+    fn decide_builds_on_the_rebuild_before_where_it_contains_the_synced_commit_without_asking_about_a_rewrite(
+    ) {
+        let before = Before::ContainsSynced("earlier".into());
+        let decision = decide(before, true, false, not_asked).unwrap();
+        assert_eq!(decision, Ok(BuildsOn::Earlier("earlier".into())));
+    }
+
+    #[test]
+    fn decide_joins_both_sides_of_a_divergence_the_upstream_did_not_rewrite_also_in_merge_and_pull()
+    {
+        for (folder_is_synced, joins_rewritten) in [(true, false), (false, false), (true, true)] {
+            let decision = decided(
+                Before::Diverged("earlier".into()),
+                folder_is_synced,
+                joins_rewritten,
+                false,
+            );
+            assert_eq!(decision, Ok(BuildsOn::Both("earlier".into())));
+        }
+    }
+
+    #[test]
+    fn decide_takes_a_rewrite_as_it_is_where_the_folder_is_the_synced_commit_also_in_merge_and_pull(
+    ) {
+        for joins_rewritten in [false, true] {
+            let decision = decided(
+                Before::Diverged("earlier".into()),
+                true,
+                joins_rewritten,
+                true,
+            );
+            assert_eq!(decision, Ok(BuildsOn::Synced));
+        }
+    }
+
+    #[test]
+    fn decide_refuses_changes_of_its_own_mixed_into_the_pull_of_a_rewrite_naming_the_commit_the_check_found_rewritten_away(
+    ) {
+        assert_eq!(
+            decided(Before::Diverged("earlier".into()), false, false, true),
+            Err(RewrittenAway("previous".into()))
+        );
+    }
+
+    #[test]
+    fn decide_in_merge_and_pull_joins_changes_of_their_own_without_asking_about_a_rewrite() {
+        let before = Before::Diverged("earlier".into());
+        let decision = decide(before, false, true, not_asked).unwrap();
+        assert_eq!(decision, Ok(BuildsOn::Both("earlier".into())));
+    }
+
+    #[test]
+    fn decide_passes_on_a_failure_to_tell_whether_the_upstream_rewrote_its_branch() {
+        let before = Before::Diverged("earlier".into());
+        assert!(decide(before, false, false, || Err(Fail::Soft)).is_err());
+    }
+
+    fn start(start: &str) -> Option<String> {
+        Some(start.to_string())
+    }
+
+    #[test]
+    fn parents_and_start_on_the_synced_commit_start_at_the_last_sync_where_the_folder_is_the_synced_commit(
+    ) {
+        let (parents, start_at) =
+            parents_and_start(BuildsOn::Synced, true, "synced", "last", start("before"));
+        assert_eq!(
+            (parents, start_at),
+            (vec!["synced".to_string()], start("last"))
+        );
+    }
+
+    #[test]
+    fn parents_and_start_on_the_synced_commit_start_where_the_rebuild_before_did_where_the_folder_differs(
+    ) {
+        let (parents, start_at) =
+            parents_and_start(BuildsOn::Synced, false, "synced", "last", start("before"));
+        assert_eq!(
+            (parents, start_at),
+            (vec!["synced".to_string()], start("before"))
+        );
+        let (_, start_at) = parents_and_start(BuildsOn::Synced, false, "synced", "last", None);
+        assert_eq!(start_at, start("last"));
+    }
+
+    #[test]
+    fn parents_and_start_on_the_rebuild_before_keep_its_start_even_without_one() {
+        let earlier = || BuildsOn::Earlier("earlier".into());
+        let (parents, start_at) =
+            parents_and_start(earlier(), false, "synced", "last", start("before"));
+        assert_eq!(
+            (parents, start_at),
+            (vec!["earlier".to_string()], start("before"))
+        );
+        assert_eq!(
+            parents_and_start(earlier(), true, "synced", "last", None).1,
+            None
+        );
+    }
+
+    #[test]
+    fn parents_and_start_of_a_join_have_the_rebuild_before_first_and_its_start() {
+        let both = BuildsOn::Both("earlier".into());
+        let (parents, start_at) = parents_and_start(both, false, "synced", "last", start("before"));
+        assert_eq!(parents, vec!["earlier".to_string(), "synced".to_string()]);
+        assert_eq!(start_at, start("before"));
+    }
+
+    #[test]
+    fn stretches_list_each_path_newest_first_and_the_path_at_the_last_sync_without_a_lower_end() {
+        // The splice was synced at old/a, moved to vendor/a in m1, and to
+        // lib/a in m2.
+        let lineage = Lineage {
+            last_sync: "s".into(),
+            synced: "u".into(),
+            path: "old/a".into(),
+            before_path: "old/a".into(),
+            upper: "m1^1".into(),
+            moves: vec![
+                Segment {
+                    path: "lib/a".into(),
+                    range: "m2^1..HEAD".into(),
+                },
+                Segment {
+                    path: "vendor/a".into(),
+                    range: "m1^1..m2^1".into(),
+                },
+            ],
+        };
+        let ends: Vec<(String, String, String)> = stretches(&lineage)
+            .into_iter()
+            .map(|stretch| (stretch.path, stretch.upper, stretch.lower))
+            .collect();
+        let expected = [
+            ("lib/a", "HEAD", "m2^1"),
+            ("vendor/a", "m2^1", "m1^1"),
+            ("old/a", "m1^1", ""),
+        ]
+        .map(|(path, upper, lower)| (path.to_string(), upper.to_string(), lower.to_string()));
+        assert_eq!(ends, expected);
+    }
 }

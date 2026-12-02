@@ -111,6 +111,7 @@ $ git clone -q https://git.example.com/b.git ../b-work &&
 >   git config user.email "colleague@example.com" &&
 >   git splice fetch c
 ok   c fetched
+??   c: could not fetch commit 30bd30a from upstream
 ```
 
 Its `HEAD` is `b`'s commit `m1: c in the monorepo`, which records `c/` at *m1'*, `30bd30a`, the copy that never reached `c`'s upstream:

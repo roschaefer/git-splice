@@ -22,35 +22,12 @@ impl Repo<'_> {
 
     fn classify_into(&mut self, path: &str, target: &Target, c: &mut Classified) -> Res<()> {
         let pinned = target.kind != TargetKind::Branch;
-        // A pin that's here counts as fetched, though upstream has no branches.
-        let pin_here = pinned && commit_of(&target.reference).is_some();
-        // Made again before anything compares with it: a branch the upstream
-        // doesn't have yet compares with its default branch, and an upstream
-        // that's still empty has nothing to compare with, from the same
-        // synced commit. An upstream never fetched has no key yet: a fetch
-        // comes first.
-        let fetch_tried = pin_here || !self.key_of(path).is_empty();
         let mut remade_early = None;
-        if fetch_tried && !c.synced.is_empty() && !commit_here(&c.synced) {
+        if !c.synced.is_empty() && !commit_here(&c.synced) {
             remade_early = Some(self.remake_synced(path, &c.synced.clone()));
         }
-        if !self.splice_fetched(path) && !pin_here {
-            // Without a synced commit, the splice came from init, which
-            // records the key of its empty upstream: with a key, a fetch that
-            // brings nothing is the expected state. Without one, e.g. in a
-            // fresh clone of the monorepo, the upstream is unknown here. With
-            // a synced commit that's here, a fetch happened, and the upstream
-            // has no branches left. A pin that isn't here then is missing, not
-            // a branch.
-            c.state = if (c.synced.is_empty() && fetch_tried) || commit_here(&c.synced) {
-                if pinned {
-                    State::MissingPin
-                } else {
-                    State::MissingBranch
-                }
-            } else {
-                State::NeverFetched
-            };
+        if !pinned && !self.splice_fetched(path) {
+            c.state = State::NoLocalBranches;
             return Ok(());
         }
 
@@ -93,12 +70,12 @@ impl Repo<'_> {
             let on_top = git(&["rev-list", "--count", &format!("{fetched}..{}", c.synced)])
                 .out()
                 .unwrap_or_default();
-            let plural = if on_top == "1" { "" } else { "s" };
             log_warn(format!(
-                "{path}: synced commit {} isn't on {} -- made it again here: {} and {on_top} commit{plural} on top",
+                "{path}: synced commit {} isn't on {} -- made it again here: {} and {} on top",
                 short(&c.synced),
                 c.upstream_label,
-                short(&fetched)
+                short(&fetched),
+                commits(&on_top)
             ));
             self.remade.insert(path.to_string(), fetched);
         } else if !here {
@@ -226,7 +203,11 @@ pub fn state_blob_in(path: &str, rev: &str, settings: &[(&str, &str)]) -> Res<St
         .q()
         .bytes()
         .unwrap_or_default();
-    std::fs::write(&file.path, current).map_err(|_| Fail::Soft)?;
+    if let Err(error) = std::fs::write(&file.path, current) {
+        return fail(format!(
+            "can't write temporary state file for {path}: {error}"
+        ));
+    }
     let file_name = file.str();
     let mut failed = false;
     for (key, value) in settings {

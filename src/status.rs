@@ -45,10 +45,15 @@ fn classify_row(repo: &mut Repo, path: &str, branch: &str) -> Res<Row> {
     let fetch_hint =
         format!("run 'git splice fetch {option}{path}', or check that upstream has it");
     let (mut rank, label, mut hint) = match c.state {
-        State::NeverFetched => (
+        State::NoLocalBranches if repo.key_of(path).is_empty() => (
             WARNING,
             "?? never fetched".to_string(),
             format!("run 'git splice fetch {option}{path}'"),
+        ),
+        State::NoLocalBranches => (
+            WARNING,
+            "?? no upstream branches recorded".to_string(),
+            "push can attempt publication from available commits".to_string(),
         ),
         State::MissingBranch => {
             let compared = quietly(|| repo.compare_with_default_branch(path));
@@ -87,7 +92,11 @@ fn classify_row(repo: &mut Repo, path: &str, branch: &str) -> Res<Row> {
                             d.behind_commits, d.default_branch
                         ));
                     }
-                    (NEW, label, "push creates the branch".to_string())
+                    (
+                        NEW,
+                        label,
+                        "push attempts to publish the branch".to_string(),
+                    )
                 }
             }
         }
@@ -145,14 +154,30 @@ fn classify_row(repo: &mut Repo, path: &str, branch: &str) -> Res<Row> {
             format!("see 'git splice merge {option}{path}' for options"),
         ),
     };
+    if matches!(
+        c.state,
+        State::UpToDate | State::Push | State::Pull | State::Diverged
+    ) {
+        if let Some(lacking) = default_branch_lacking(repo, path, &c) {
+            add_hint(&mut hint, &lacking);
+        }
+    }
     if !repo.tracked_branch(path, branch).is_empty() {
         add_hint(&mut hint, &format!("tracked on {branch}, local"));
+    } else if let Some(above) = repo.branch_inherited_from(path, branch) {
+        add_hint(&mut hint, &format!("branch inherited from {above}"));
     }
     let uncommitted = match repo.has_uncommitted_changes(path) {
         Uncommitted::Changes => "uncommitted changes",
         Uncommitted::Failed => "could not check for uncommitted changes (git status failed)",
         Uncommitted::NoChanges => "",
     };
+    let mirrors = repo.mirror_difference(path)?;
+    if !mirrors.is_empty() {
+        add_hint(&mut hint, &mirrors);
+        // Mirrors that differ need the user even where the splice doesn't.
+        rank = rank.min(QUIET_RANK - 1);
+    }
     if !uncommitted.is_empty() {
         add_hint(&mut hint, uncommitted);
         // Uncommitted changes need the user even where the splice doesn't.
@@ -164,6 +189,43 @@ fn classify_row(repo: &mut Repo, path: &str, branch: &str) -> Res<Row> {
         path: column,
         hint,
     })
+}
+
+/// For a splice synced with an upstream branch other than upstream's default
+/// branch: the commits of the default branch, as fetched, that the splice
+/// lacks, as a PR from that branch would show them behind.
+fn default_branch_lacking(repo: &mut Repo, path: &str, c: &Classified) -> Option<String> {
+    if c.target.kind != TargetKind::Branch {
+        return None;
+    }
+    let default = quietly(|| repo.resolve_default_target(path, None)).ok()?;
+    if default.kind != TargetKind::Branch
+        || default.name.is_empty()
+        || default.name == c.target.name
+    {
+        return None;
+    }
+    commit_of(&default.reference)?;
+    let ours = if c.rebuilt.is_empty() {
+        &c.target_ref
+    } else {
+        &c.rebuilt
+    };
+    let n = git(&[
+        "rev-list",
+        "--count",
+        &format!("{ours}..{}", default.reference),
+    ])
+    .q()
+    .out()?;
+    if n == "0" {
+        return None;
+    }
+    Some(format!(
+        "{} behind upstream's '{}'",
+        commits(&n),
+        default.label()
+    ))
 }
 
 fn print_rows(rows: &[Row]) {

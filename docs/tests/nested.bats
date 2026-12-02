@@ -28,6 +28,23 @@ b_changed_in_upstream_a() {
   git push -q origin HEAD:main
 }
 
+# Makes git fail to write the .splice it writes anew from the one in
+# <rev>:<folder>, the <nth> time it reads that one for it (the first by
+# default), as on a full disk.
+fail_writing_splice_from() {
+  local spec="$1/.splice" nth="${2:-1}" reads="$BATS_TEST_TMPDIR/splice-reads"
+  stub_git "$(printf '%s\n' \
+    "if [[ \$1 == cat-file && \$2 == blob && \$3 == $(printf %q "$spec") ]]; then" \
+    "  echo >>$(printf %q "$reads")" \
+    "  [[ \$(wc -l <$(printf %q "$reads")) -eq $nth ]] && touch $(printf %q "$reads.armed")" \
+    "fi" \
+    "if [[ \$1 == hash-object && -e $(printf %q "$reads.armed") ]]; then" \
+    "  rm $(printf %q "$reads.armed")" \
+    "  echo 'error: unable to write the object' >&2" \
+    "  exit 1" \
+    "fi")"
+}
+
 @test "nested: status shows a splice and the one below it" {
   scenario_nested_splices "$monorepo" "$upstream"
   cd "$monorepo"
@@ -690,6 +707,67 @@ swap_splice_files() {
   [ "$(git -C "$upstream_b" show main:other.txt)" = "b upstream change" ]
 }
 
+# a's upstream pulls "b change" into b/, and so does the monorepo, with a
+# pull of a. Then b's upstream rewrites main: "b change" gives way to
+# "b change, reworded", and a's upstream records that instead. The next
+# pull of a takes b's record across the rewrite in one commit.
+b_rewritten_in_upstream_a() {
+  scenario_nested_splices "$monorepo" "$upstream"
+  seed_bare_repo "$upstream_b" "b change" main other.txt
+  work_in_upstream_a
+  splice pull b >/dev/null
+  git push -q origin main
+  cd "$monorepo"
+  splice pull vendor/a >/dev/null
+  rewritten_away="$(splice_config vendor/a/b commit)"
+  git -C "$upstream_b" update-ref refs/heads/main refs/heads/main^
+  seed_bare_repo "$upstream_b" "b change, reworded" main other.txt
+  rewritten="$(git -C "$upstream_b" rev-parse main)"
+  cd "$a_work"
+  git fetch -q "$upstream_b" main
+  git show FETCH_HEAD:other.txt >b/other.txt
+  git config --file b/.splice splice.commit "$rewritten"
+  git commit -q -am "take b's rewritten main"
+  git push -q origin main
+  cd "$monorepo"
+  splice pull vendor/a >/dev/null
+}
+
+@test "nested: a pull of a that takes b across a rewrite of b's upstream rebuilds b as the rewritten commit, as nothing of b's own was there" {
+  b_rewritten_in_upstream_a
+  [ "$(splice_config vendor/a/b commit)" = "$rewritten" ]
+  [ "$(splice_config vendor/a/b commit HEAD^)" = "$rewritten_away" ]
+  run splice rebuild vendor/a/b
+  [ "$status" -eq 0 ]
+  [ "$output" = "$rewritten" ]
+}
+
+@test "nested: a change to b after a pull of a that took b across a rewrite of b's upstream is pushed on top of the rewritten commit, without the rewritten-away one" {
+  b_rewritten_in_upstream_a
+  commit_local "$monorepo" vendor/a/b "b local"
+  run splice status vendor/a/b
+  [ "$status" -eq 0 ]
+  [ "${lines[*]:1}" = "  ahead 1  vendor/a/b" ]
+  splice push vendor/a/b
+  [ "$(git -C "$upstream_b" rev-parse main^)" = "$rewritten" ]
+  [ "$(git -C "$upstream_b" log -1 --format=%s main)" = "b local" ]
+  run git -C "$upstream_b" merge-base --is-ancestor "$rewritten_away" main
+  [ "$status" -eq 1 ]
+}
+
+@test "nested: a pull of b after a pull of a took b across a rewrite of b's upstream takes b's upstream as it is, without the rewritten-away commit" {
+  b_rewritten_in_upstream_a
+  seed_bare_repo "$upstream_b" "b later" main other.txt
+  run splice pull vendor/a/b
+  [ "$status" -eq 0 ]
+  local main
+  main="$(git -C "$upstream_b" rev-parse main)"
+  [ "$(splice_config vendor/a/b commit)" = "$main" ]
+  [ "$(splice rebuild vendor/a/b)" = "$main" ]
+  run git merge-base --is-ancestor "$rewritten_away" "$main"
+  [ "$status" -eq 1 ]
+}
+
 @test "nested: both sides pulling b make the next pull of a conflict" {
   scenario_nested_splices "$monorepo" "$upstream"
   seed_bare_repo "$upstream_b" "b change 1" main other.txt
@@ -883,7 +961,7 @@ b_moved_to_a_commit_upstream_lost() {
   splice fetch >/dev/null
   run splice merge --all
   [ "$status" -eq 1 ]
-  [[ "$output" == *"??   vendor/a/b: not fetched yet -- run 'git splice fetch vendor/a/b' first"* ]]
+  [[ "$output" == *"??   vendor/a/b: no upstream branches recorded -- run 'git splice fetch vendor/a/b' first"* ]]
   run splice pull vendor/a/b
   [ "$status" -eq 0 ]
 }
@@ -2006,6 +2084,31 @@ pushed_above_alone() {
   [[ "$output" == *"up to date  vendor/a"* ]]
 }
 
+@test "nested: a splice below whose rebuild fails for another reason than a missing commit gives that reason in the status of the one above, instead of a fetch" {
+  scenario_nested_splices "$monorepo" "$upstream"
+  seed_bare_repo "$upstream_b" "b: patch"
+  fetch_splice "$monorepo" "$upstream_b"
+  cd "$monorepo"
+  splice pull vendor/a/b >/dev/null
+  local previous b_work="$BATS_TEST_TMPDIR/b-work"
+  previous="$(splice_config vendor/a/b commit)"
+  git clone -q "$upstream_b" "$b_work"
+  git -C "$b_work" -c user.name=Test -c user.email=test@example.com commit -q --amend -m "b: patch, reworded"
+  git -C "$b_work" push -q --force origin main
+  fetch_splice "$monorepo" "$upstream_b"
+  git switch -q -c take-the-rewrite
+  splice merge --branch main vendor/a/b >/dev/null
+  commit_local "$monorepo" vendor/a/b "local change" local.txt
+  git switch -q main
+  git merge -q --squash take-the-rewrite >/dev/null
+  git commit -q -m "take the rewrite (#1)"
+  local synced
+  synced="$(splice_config vendor/a/b commit)"
+  run splice status vendor/a
+  [[ "$output" == *"!!   vendor/a/b: $(git rev-parse --short=7 HEAD) records ${synced:0:7}, which the upstream rewrote from ${previous:0:7}, and has changes of its own -- "* ]]
+  [[ "$output" != *"git splice fetch"* ]]
+}
+
 @test "nested: pull --rebase of the splice above, after a push, a bump and a pull of the one below, doesn't conflict in the record below" {
   scenario_nested_splices "$monorepo" "$upstream"
   commit_local "$monorepo" vendor/a/b "b local"
@@ -2170,4 +2273,57 @@ records_agree() {
   [ "$(grep -c "vendor/a/b/c: its synced commit .*, from a pull above, isn't on its upstream any more" <<<"$output")" -eq 1 ]
   [[ "$output" == *"!!   vendor/a/b: not pulled, since vendor/a/b/c below it failed"* ]]
   [ "${lines[-1]}" = "!!   Failed: vendor/a/b/c vendor/a/b" ]
+}
+
+@test "nested: push of the splice above fails, and pushes nothing, when the .splice recording the one below at its rebuild can't be written" {
+  scenario_nested_splices "$monorepo" "$upstream"
+  commit_local "$monorepo" vendor/a/b "b local"
+  cd "$monorepo"
+  local before
+  before="$(git -C "$upstream" rev-parse main)"
+  fail_writing_splice_from "$(git rev-parse HEAD):vendor/a/b"
+  run splice push vendor/a
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"unable to write the object"* ]]
+  [ "$(git -C "$upstream" rev-parse main)" = "$before" ]
+}
+
+# In the three-level scenario, after a push of all three, b's upstream
+# pulls c further, and the monorepo then pulls b: the merge base is the
+# copy of the monorepo's commit that the push made.
+pull_of_b_after_its_upstream_pulled_c() {
+  scenario_three_levels "$monorepo" "$upstream"
+  upstream_c="$BATS_TEST_TMPDIR/upstream-c.git"
+  commit_local "$monorepo" vendor/a/b/c "c local"
+  cd "$monorepo"
+  splice push --all >/dev/null
+  seed_bare_repo "$upstream_c" "c upstream" main other.txt
+  local b_work="$BATS_TEST_TMPDIR/b-work"
+  git clone -q "$upstream_b" "$b_work"
+  (cd "$b_work" && git config user.name Test && git config user.email test@example.com &&
+    splice pull c >/dev/null && git push -q origin main)
+}
+
+@test "nested: pull of the splice above fails, and commits nothing, when the .splice of the one below can't be written in the monorepo's terms, to compare the merge base with the folder" {
+  pull_of_b_after_its_upstream_pulled_c
+  local before
+  before="$(git rev-parse HEAD)"
+  fail_writing_splice_from "$(git -C "$upstream_b" rev-parse 'main^^{tree}'):c"
+  run splice pull vendor/a/b
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"unable to write the object"* ]]
+  [ "$(git rev-parse HEAD)" = "$before" ]
+  [ -z "$(git status --porcelain)" ]
+}
+
+@test "nested: pull of the splice above fails, and commits nothing, when the .splice of the one below can't be written with the monorepo's record into the merge base" {
+  pull_of_b_after_its_upstream_pulled_c
+  local before
+  before="$(git rev-parse HEAD)"
+  fail_writing_splice_from "$(git -C "$upstream_b" rev-parse 'main^^{tree}'):c" 2
+  run splice pull vendor/a/b
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"unable to write the object"* ]]
+  [ "$(git rev-parse HEAD)" = "$before" ]
+  [ -z "$(git status --porcelain)" ]
 }

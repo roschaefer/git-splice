@@ -159,6 +159,12 @@ UPSTREAM BRANCH
     tracks a branch the upstream doesn't have, merge fails instead. --branch
     names another.
 
+    A nested splice follows its parent's effective branch: the child's
+    default target when the parent follows its default, otherwise the
+    parent's feature branch name. Child tracking takes precedence and is
+    stored on the current monorepo branch. A pinned parent requires the
+    child's own default target or an explicit tracking choice.
+
     See also: https://git-splice.roschaefer.de/docs/command-reference/merge/#upstream-branch
 
 ORDER

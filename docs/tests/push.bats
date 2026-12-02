@@ -9,6 +9,7 @@ setup() {
     01-everyday-sync/02-up-to-date/02-push-ahead/03-diverged-common-ancestor \
     06-rewritten-history/03-diverged-unrelated-history \
     01-everyday-sync/04-never-fetched \
+    02-starting-a-splice/04-init-new-upstream \
     03-branches-and-teamwork/01-feature-branch-unchanged \
     03-branches-and-teamwork/01-feature-branch-unchanged/01-feature-branch-changed \
     01-everyday-sync/02-up-to-date/03-diverged-then-pulled \
@@ -165,12 +166,20 @@ setup() {
   [[ "$output" == *"git splice push --branch main --force -- vendor/a"* ]]
 }
 
-@test "push: asks for a fetch first" {
+@test "push: asks for a fetch only when the rebuild needs a missing commit" {
   scenario_never_fetched "$monorepo" "$upstream"
+  commit_local "$monorepo" vendor/a "local change"
   cd "$monorepo"
   run splice push vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"not fetched"* ]]
+  [[ "$output" == *"synced commit"*"isn't here"* ]]
+  run splice push --force vendor/a
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"synced commit"*"isn't here"* ]]
+  splice fetch vendor/a >/dev/null
+  run splice push vendor/a
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$upstream" log -1 --format=%s main)" = "local change" ]
 }
 
 @test "push: an omitted branch value cannot publish a branch named after the next option" {
@@ -182,6 +191,78 @@ setup() {
   ! git -C "$upstream" show-ref --verify --quiet refs/heads/--all
 }
 
+@test "push: local clone pushes available commits without fetching the upstream first" {
+  scenario_push_ahead "$monorepo" "$upstream"
+  local clone="$BATS_TEST_TMPDIR/clone"
+  git clone -q "$monorepo" "$clone"
+  cd "$clone"
+  run splice push vendor/a
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"attempting push"* ]]
+  [[ "$output" != *"creates it"* ]]
+  [ "$(git -C "$upstream" log -1 --format=%s main)" = "local change" ]
+  [ "$(splice_state vendor/a)" = up-to-date ]
+}
+
+@test "push: remote rejects an unseen divergence without a prior splice fetch" {
+  scenario_push_ahead "$monorepo" "$upstream"
+  local clone="$BATS_TEST_TMPDIR/clone" before
+  git clone -q "$monorepo" "$clone"
+  seed_bare_repo "$upstream" "unseen upstream change"
+  before="$(git -C "$upstream" rev-parse main)"
+  cd "$clone"
+  run splice push vendor/a
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"push failed"* ]]
+  [[ "$output" != *"creates it"* ]]
+  [ "$(git -C "$upstream" rev-parse main)" = "$before" ]
+  git config --local --get-regexp '^splice\..*\.url$'
+}
+
+@test "push: --force can replace an unseen upstream tip without fetching first" {
+  scenario_push_ahead "$monorepo" "$upstream"
+  local clone="$BATS_TEST_TMPDIR/clone"
+  git clone -q "$monorepo" "$clone"
+  seed_bare_repo "$upstream" "unseen upstream change"
+  cd "$clone"
+  run splice push --force vendor/a
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$upstream" log -1 --format=%s main)" = "local change" ]
+}
+
+@test "push: second URL sharing available commits needs no separate fetch" {
+  scenario_push_ahead "$monorepo" "$upstream"
+  cd "$monorepo"
+  git config url."$upstream".insteadOf https://mirror.example.com/a.git
+  git config --file vendor/a/.splice upstream.origin.url https://mirror.example.com/a.git
+  git commit -qam "use another URL"
+  run splice push vendor/a
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$upstream" log -1 --format=%s main)" = "local change" ]
+}
+
+@test "push: plain Git fetch supplies missing objects without a splice fetch" {
+  scenario_never_fetched "$monorepo" "$upstream"
+  commit_local "$monorepo" vendor/a "local change"
+  cd "$monorepo"
+  git fetch -q "$upstream" main
+  run splice push vendor/a
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$upstream" log -1 --format=%s main)" = "local change" ]
+}
+
+@test "push: init allocates no key until publishing its first branch" {
+  scenario_init_new_upstream "$monorepo" "$upstream"
+  cd "$monorepo"
+  splice init lib/a "$upstream" >/dev/null
+  ! git config --local --get-regexp '^splice\..*\.url$'
+  run splice push lib/a
+  [ "$status" -eq 0 ]
+  git config --local --get-regexp '^splice\..*\.url$'
+  [ -n "$(git for-each-ref refs/splices/)" ]
+  [ -z "$(git for-each-ref 'refs/splices/*/fetched')" ]
+}
+
 @test "push: creates a missing upstream branch only if it has commits upstream's default branch lacks" {
   scenario_feature_branch_unchanged "$monorepo" "$upstream"
   cd "$monorepo"
@@ -191,7 +272,7 @@ setup() {
   commit_local "$monorepo" "vendor/a" "local change"
   run splice push vendor/a
   [ "$status" -eq 0 ]
-  [[ "$output" == *"upstream has no 'feature' branch yet -- this push creates it"* ]]
+  [[ "$output" == *"no local record of upstream's 'feature' branch -- attempting push"* ]]
   [ "$(git -C "$upstream" log -1 --format=%s feature)" = "local change" ]
   [ "$(git -C "$upstream" rev-parse feature^)" = "$(git -C "$upstream" rev-parse main)" ]
 }
@@ -221,7 +302,7 @@ setup() {
   cd "$monorepo"
   run splice push --branch development vendor/a
   [ "$status" -eq 0 ]
-  [[ "$output" == *"upstream has no 'development' branch yet -- this push creates it"* ]]
+  [[ "$output" == *"no local record of upstream's 'development' branch -- attempting push"* ]]
   [ "$(git -C "$upstream" log -1 --format=%s development)" = "local change" ]
   ! git -C "$upstream" rev-parse --verify --quiet feature
 }
@@ -249,7 +330,7 @@ setup() {
   cd "$monorepo"
   run splice push vendor/a
   [ "$status" -eq 0 ]
-  [[ "$output" == *"upstream has no 'feature' branch yet -- this push creates it"* ]]
+  [[ "$output" == *"no local record of upstream's 'feature' branch -- attempting push"* ]]
   [ "$(git -C "$upstream" log -1 --format=%s feature)" = "local change" ]
   [ "$(git -C "$upstream" rev-parse feature^)" = "$(git -C "$upstream" rev-parse main)" ]
 }

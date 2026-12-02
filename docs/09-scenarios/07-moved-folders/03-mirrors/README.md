@@ -8,8 +8,9 @@ and `third_party/a/`, cloned from the same upstream, stays independent.
 
 ## Keeping mirrors alike
 
-Edit one copy, push it, and pull every mirror before merging. Compare
-mirrors in CI without their `.splice` files, using
+Edit one copy, push it, and pull every mirror before merging.
+`git splice status` and `git splice push` say when mirrors' files differ.
+Compare mirrors in CI without their own `.splice` files, using
 `git diff --quiet HEAD:vendor/a HEAD:vendor/a-copy -- ':!.splice'`.
 It exits nonzero when the copies differ. The
 [drift example](#a-mirror-drifts) below shows the difference and checks
@@ -106,14 +107,13 @@ $ git splice status
 On branch main
 
   behind 1    third_party/a
-  behind 1    vendor/a-copy
-
-  up to date  vendor/a
+  behind 1    vendor/a-copy  files differ from mirror vendor/a
+  up to date  vendor/a       files differ from mirror vendor/a-copy
 ```
 
 `status` says `vendor/a-copy/` is behind, the same as for `third_party/a/`,
-which may stay behind. To see drift, compare the two paths in `HEAD` without
-their `.splice`:
+which may stay behind, and that the two mirrors differ. To see how,
+compare the two paths in `HEAD` without their `.splice`:
 
 ```scrut
 $ git diff --stat HEAD:vendor/a HEAD:vendor/a-copy -- ':!.splice'
@@ -134,15 +134,91 @@ $ git diff --quiet HEAD:vendor/a HEAD:vendor/a-copy -- ':!.splice' && echo "mirr
 mirrors
 ```
 
-Only the files count. A push doesn't move U(H), so a mirror that pushed a
-change has an older U(H) than one that pulled it, with the same files
-([diamond](../../05-nested-splices/03-diamond/README.md)).
+```scrut
+$ git splice status
+On branch main
+
+  behind 1    third_party/a
+
+  up to date  vendor/a-copy
+  up to date  vendor/a
+```
+
+### More than two mirrors
+
+A third copy joins the two:
+
+```scrut
+$ cp -r vendor/a vendor/a-copy-2 &&
+>   git add vendor/a-copy-2 &&
+>   git commit -q -m "copy vendor/a again"
+```
+
+The upstream moves on again, and only `vendor/a/` is pulled:
+
+```scrut
+$ seed_bare_repo "$UPSTREAM" "second upstream change"
+```
+
+```scrut
+$ git splice pull vendor/a
+ok   vendor/a fetched (main moved 6045a98..1fb5b86)
+ok   vendor/a: pulled 1fb5b86
+```
+
+Each mirror names every mirror whose files differ from its own:
+
+```scrut
+$ git splice status
+On branch main
+
+  behind 2    third_party/a
+  behind 1    vendor/a-copy-2  files differ from mirror vendor/a
+  behind 1    vendor/a-copy    files differ from mirror vendor/a
+  up to date  vendor/a         files differ from mirrors vendor/a-copy-2, vendor/a-copy
+```
+
+`push` gives the same warning:
+
+```scrut
+$ git splice push vendor/a
+??   vendor/a: files differ from mirrors vendor/a-copy-2, vendor/a-copy
+ok   vendor/a: nothing to push
+```
+
+```scrut
+$ git splice pull vendor/a-copy
+ok   vendor/a-copy fetched
+ok   vendor/a-copy: pulled 1fb5b86
+```
+
+Once `vendor/a-copy/` matches `vendor/a/`, only `vendor/a-copy-2/` is left
+over:
+
+```scrut
+$ git splice status
+On branch main
+
+  behind 2    third_party/a
+  behind 1    vendor/a-copy-2  files differ from mirrors vendor/a-copy, vendor/a
+  up to date  vendor/a-copy    files differ from mirror vendor/a-copy-2
+  up to date  vendor/a         files differ from mirror vendor/a-copy-2
+```
+
+A push doesn't move U(H), so a mirror that pushed a change has an older
+U(H) than one that pulled it, with the same files
+([diamond](../../05-nested-splices/03-diamond/README.md)). The mirror
+comparison excludes their own `.splice`, so recording the push with
+`git splice pull --bump` is not needed to clear a mirror warning.
+A nested splice's `.splice` remains part of its enclosing mirror's files.
 
 ### Mirrors that swap paths
 
 Mirrors are one splice, so the rebuild can't tell them apart: after they
 swap paths, a push can publish what a mirror removed
-([mirrors that swap paths](swapped-paths.md)).
+([mirrors that swap paths](swapped-paths.md)), or undo an upstream
+commit one of them pulled
+([after one pulled](swapped-after-a-pull.md)).
 
 ### Which mirror a move came from
 

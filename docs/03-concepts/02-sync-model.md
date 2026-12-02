@@ -102,8 +102,12 @@ $ git splice log lib
 <!-- /example -->
 
 U(H) and T may be missing: right after `init`, there's no U(H) yet, and R
-starts as a root commit; before the first fetch, there's no T, and the
-splice is `never fetched`, or the upstream has no such branch.
+starts as a root commit. T is missing when no upstream branch is recorded
+locally. With no upstream key allocated, status can say `never fetched`.
+With a key but no branch refs, it says `no upstream branches recorded`:
+fetch may have failed or succeeded without any branches, or a push may
+have allocated the key. Neither state prevents push from attempting
+publication when the commits needed to rebuild are available.
 
 A pull is a **three-way merge**, in the monorepo's layout:
 

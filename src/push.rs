@@ -29,9 +29,12 @@ impl Repo<'_> {
             )),
             Uncommitted::NoChanges => {}
         }
+        let mirrors = self.mirror_difference(path)?;
+        if !mirrors.is_empty() {
+            log_warn(format!("{path}: {mirrors}"));
+        }
         let c = self.classify_splice(path, branch)?;
         let label = c.upstream_label.clone();
-        let option = self.upstream_option(path);
         let selection = self.selection_options(path);
         if c.target.kind != TargetKind::Branch {
             return fail(format!(
@@ -44,11 +47,21 @@ impl Repo<'_> {
         }
         let mut rebuilt = c.rebuilt.clone();
         match c.state {
-            State::NeverFetched => {
-                log_warn(format!(
-                    "{path}: not fetched -- run 'git splice fetch {option}{path}' first"
+            State::NoLocalBranches => {
+                if !self.context.supplied_rebuilds.contains_key(path)
+                    && !c.synced.is_empty()
+                    && !commit_here(&c.synced)
+                {
+                    log_warn(format!(
+                        "{path}: {}",
+                        self.missing_synced_message(path, &c.synced)
+                    ));
+                    return Err(Fail::Soft);
+                }
+                rebuilt = contained(self.splice_rebuild(path))?.unwrap_or_default();
+                log_step(format!(
+                    "{path}: no upstream branches recorded -- attempting push to '{label}'"
                 ));
-                return Err(Fail::Soft);
             }
             State::UpToDate => {
                 log_ok(format!("{path}: nothing to push"));
@@ -115,7 +128,7 @@ impl Repo<'_> {
                 }
                 if !rebuilt.is_empty() {
                     log_warn(format!(
-                        "{path}: upstream has no '{label}' branch yet -- this push creates it"
+                        "{path}: no local record of upstream's '{label}' branch -- attempting push"
                     ));
                 }
             }
@@ -500,10 +513,6 @@ mod tests {
                 ),
             )
             .unwrap();
-            // As init records it: the empty upstream reads as known here.
-            Repo::new(&mut ExecutionContext::new(), Default::default())
-                .create_upstream_key(splice.upstream)
-                .unwrap();
             git(&["add", "--", splice.path]);
         }
         git(&["commit", "-qm", "mount splices"]);
@@ -1118,9 +1127,6 @@ vendor/b.git/topic -> B (offline)"#,
                 "[splice]\n id = parent\n[upstream \"origin\"]\n url = upstream.git\n",
             )
             .unwrap();
-            Repo::new(&mut context, Default::default())
-                .create_upstream_key("upstream.git")
-                .unwrap();
             git(&["add", "vendor/.splice"]);
             git(&["commit", "-qm", "mount parent"]);
             let (mut repo, mut progress) = progress(&mut context);

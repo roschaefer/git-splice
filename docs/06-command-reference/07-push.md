@@ -23,7 +23,9 @@ $ git splice push --help | check-help section description
     Publishes each splice's local changes: rebuilds the commits that changed
     it since its boundary, without its .splice file, and pushes them to its
     upstream URL. Nothing is written to the monorepo. Only committed changes
-    are pushed; push warns about uncommitted ones in a splice's folder.
+    are pushed; push warns about uncommitted ones in a splice's folder, and
+    about mirrors, splices with the same id, whose files differ from the one
+    it pushes.
 ```
 
 In the [walkthrough's repositories](../01-getting-started/02-walkthrough.md), `vendor/pkg-a/` starts
@@ -258,6 +260,12 @@ See the [drawing-checked push scenario](../09-scenarios/01-everyday-sync/01-sync
 
 ```scrut
 $ git splice push --help | check-help section upstream-branch
+    A previous fetch isn't required if the commits needed to rebuild are
+    available locally. Without recorded upstream branches, push attempts
+    publication and Git checks the remote update. If a required synced
+    commit isn't available, fetch first and retry. As with Git, --force
+    can overwrite upstream changes that haven't been fetched.
+
     If the upstream has no branch named like the current one, push creates
     it -- but only if a PR from it to upstream's default branch would show
     changes, so working on a feature branch doesn't spawn empty branches

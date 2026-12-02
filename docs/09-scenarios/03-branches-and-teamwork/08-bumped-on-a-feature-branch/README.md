@@ -45,7 +45,7 @@ request. A bump then records it on the monorepo's `feature`:
 
 ```scrut
 $ git splice push vendor/a
-??   vendor/a: upstream has no 'feature' branch yet -- this push creates it
+??   vendor/a: no local record of upstream's 'feature' branch -- attempting push
 ok   vendor/a: pushed 72ab783 to feature
 ```
 
@@ -268,6 +268,7 @@ $ cd "$(dirname "$MONOREPO")" &&
 ```scrut
 $ git splice fetch vendor/a
 ok   vendor/a fetched
+??   vendor/a: could not fetch commit 52ca126 from upstream
 ```
 
 ```scrut

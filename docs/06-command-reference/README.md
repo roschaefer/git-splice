@@ -21,7 +21,8 @@ $ git splice status --help | check-help section description
     Shows the sync state of every splice. Purely local -- run 'git splice
     fetch' first for up-to-date results. Like every command, status reads
     splices from the last commit. It warns about uncommitted changes in a
-    splice's folder, which push leaves out.
+    splice's folder, which push leaves out, and about mirrors, splices with
+    the same id, whose files differ.
 ```
 
 In the [walkthrough's repositories](../01-getting-started/02-walkthrough.md), `vendor/pkg-a/`'s upstream
@@ -80,6 +81,11 @@ $ git splice status --help | check-help section output
     "ahead" is how many 'git splice push' would publish, "behind" how many
     'git splice pull' would bring in. 'git splice diff --stat' shows the
     files.
+
+    For an upstream branch other than upstream's default branch, a hint
+    counts the commits the default branch, as last fetched, has and the
+    splice lacks, which pull doesn't bring in: "2 commits behind
+    upstream's 'main'". A splice with a default-pin gets no such hint.
 ```
 
 Each state comes with a small, tested scenario, and `merge`, `pull` and
@@ -89,7 +95,8 @@ upstream branch yet ([sync model](../03-concepts/02-sync-model.md)).
 
 | `status` shows | Meaning | What to do |
 | --- | --- | --- |
-| `?? never fetched` | The upstream wasn't fetched in this clone yet. ([example](../09-scenarios/01-everyday-sync/04-never-fetched/README.md)) | Run `git splice fetch`. |
+| `?? never fetched` | No key is allocated for this upstream URL in this clone. ([example](../09-scenarios/01-everyday-sync/04-never-fetched/README.md)) | Fetch to inspect upstream; push can attempt publication from available commits. |
+| `?? no upstream branches recorded` | A key is allocated, but there are no local branch refs. A fetch may have failed or returned no branches, or a push may have allocated the key. | Push can attempt publication from available commits. |
 | `?? synced commit X isn't here` | `.splice` names an upstream commit this clone doesn't have, e.g. after `git pull` brought in a teammate's `git splice pull`. ([example](../09-scenarios/03-branches-and-teamwork/06-teammate-pulled/README.md)) | Run `git splice fetch`. If upstream doesn't have the commit any more, `pull` and `push` print the ways to pick a side. A commit this branch pushed and then recorded, e.g. with `pull --bump`, is made again from its history instead: the commits the upstream lacks count as this branch's own, with a warning ([example](../09-scenarios/03-branches-and-teamwork/08-bumped-on-a-feature-branch/README.md#merged-before-the-library-a-commit-that-disappears)). |
 | `up to date` | Both sides are the same. ([example](../09-scenarios/01-everyday-sync/02-up-to-date/README.md))<br/>![T and R point at the same commit k](../09-scenarios/01-everyday-sync/02-up-to-date/up-to-date.drawio.svg) | Nothing to do. |
 | `ahead N` | Only your side changed. ([example](../09-scenarios/01-everyday-sync/02-up-to-date/02-push-ahead/README.md))<br/>![b changes the folder; its rebuild b prime, R, is on top of k, T](../09-scenarios/01-everyday-sync/02-up-to-date/02-push-ahead/ahead.drawio.svg) | Run `git splice push`. |
@@ -138,7 +145,9 @@ $ git splice status --help | check-help section tracked-branches
     A splice that tracks an upstream branch on the current branch, by
     'git splice fetch --track' (or push, pull, merge), says so: "tracked on
     <branch>, local". It's in this repository's config only, so another
-    clone of the monorepo shows the usual branch there.
+    clone of the monorepo shows the usual branch there. A nested splice
+    whose selection follows an ancestor's tracking choice says "branch
+    inherited from <parent>". Its own tracking choice takes precedence.
 ```
 
 A splice that syncs with another branch than the one named like yours

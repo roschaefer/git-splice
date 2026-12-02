@@ -71,3 +71,9 @@ c: local change
 f: upstream feature work
 seed
 ```
+
+## Related scenario
+
+[Feature branch deleted upstream](feature-branch-deleted.md) shows what
+happens if the upstream deletes `feature` before the push and the
+monorepo garbage collects the synced commit.

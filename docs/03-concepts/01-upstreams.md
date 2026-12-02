@@ -45,9 +45,10 @@ names one URL. For example, `https://github.com/acme/shared-lib.git` gets
 the key `shared-lib`, so its `main` branch is fetched to
 `refs/splices/shared-lib/heads/main`.
 
-The first fetch records the mapping, unless
-[`git splice init`](../06-command-reference/08-init.md) has already, and
-fetches the upstream's branches to `refs/splices/<key>/heads/`. These are
+The first fetch or push allocates the mapping. It remains even if that
+operation fails or fetches no branches; its presence does not establish
+that a fetch succeeded. Fetch stores the upstream's branches under
+`refs/splices/<key>/heads/`. These are
 ordinary Git refs, so commands such as `git log` can read them and
 `git worktree add` can check them out
 ([example](../06-command-reference/02-fetch.md#looking-at-an-upstream)).
@@ -106,7 +107,10 @@ ok   app-a/s: 'main' tracks 'development' from now on
 
 The override is local to this clone and the current monorepo branch. It is
 stored by upstream key, so it applies to every splice using that upstream.
-Plain sync and status commands use it from then on. Stop using it with
+Plain sync and status commands use it from then on. Nested splices without
+an override derive their selection from this effective branch
+([nested branch selection](../09-scenarios/05-nested-splices/01-nested-splices/tracked-parent.md)).
+Stop using it with
 `--no-track`:
 
 ```scrut

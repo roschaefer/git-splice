@@ -65,7 +65,7 @@ impl Target {
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub enum State {
     #[default]
-    NeverFetched,
+    NoLocalBranches,
     MissingBranch,
     MissingPin,
     MissingSynced,
@@ -122,6 +122,9 @@ pub struct Repo<'context> {
     monorepo_default: OnceCell<String>,
     empty_tree: OnceCell<String>,
     pub uncommitted: HashMap<String, Uncommitted>,
+    /// Each readable splice's id in HEAD: splices with the same id are
+    /// mirrors.
+    pub splice_ids: HashMap<String, String>,
     /// Splices whose synced commit was made again here, with the newest
     /// commit in its history that the upstream branch has.
     pub remade: HashMap<String, String>,
@@ -129,9 +132,6 @@ pub struct Repo<'context> {
     /// the splice around it: its last sync then, the monorepo commit, and
     /// the rebuild.
     pub child_rebuilds: HashMap<String, (String, String, Option<String>)>,
-    /// The innermost splice whose rebuild failed for the record of the one
-    /// around it, so the message names what to fetch.
-    pub unrebuilt_child: Option<String>,
     pub rebuild_without_synced: bool,
     pub joins_rewritten: bool,
     pub merge_bump: bool,
@@ -192,6 +192,7 @@ pub fn upstream_has_state_file(commit: &str) -> bool {
 /// What a state file names: its upstreams' names and URLs, in order, and the
 /// default upstream, empty with several upstreams and none named.
 struct StateFile {
+    pub id: String,
     pub names: Vec<String>,
     pub urls: Vec<String>,
     pub default: String,
@@ -350,6 +351,7 @@ fn read_state_file(
         default = names[0].clone();
     }
     Ok(StateFile {
+        id,
         names,
         urls,
         default,
@@ -898,9 +900,9 @@ impl<'context> Repo<'context> {
             monorepo_default: Default::default(),
             empty_tree: Default::default(),
             uncommitted: Default::default(),
+            splice_ids: Default::default(),
             remade: Default::default(),
             child_rebuilds: Default::default(),
-            unrebuilt_child: Default::default(),
             rebuild_without_synced: Default::default(),
             joins_rewritten: Default::default(),
             merge_bump: Default::default(),
@@ -1093,10 +1095,15 @@ impl<'context> Repo<'context> {
             self.all_paths.push(path.to_string());
         }
         self.unreadable.clear();
+        self.splice_ids.clear();
         for splice in splices.read() {
             self.warn_unknown_keys(&splice.warnings);
             match splice.state {
-                Ok(state) => self.use_state_file(&splice.path, state)?,
+                Ok(state) => {
+                    self.splice_ids
+                        .insert(splice.path.clone(), state.id.clone());
+                    self.use_state_file(&splice.path, state)?
+                }
                 Err(why) => {
                     self.unreadable.push((splice.path, why));
                 }
@@ -1291,6 +1298,7 @@ impl<'context> Repo<'context> {
             names,
             urls,
             default,
+            ..
         } = state;
         for (name, url) in names.iter().zip(&urls) {
             self.upstream_urls
@@ -1631,8 +1639,8 @@ impl<'context> Repo<'context> {
         self.load_upstream_keys()
     }
 
-    /// The key the fetched refs of upstream <url> live under, or nothing if it
-    /// has never been fetched. The URL is taken exactly as written.
+    /// The key of upstream <url>, or nothing if none is allocated.
+    /// The URL is taken exactly as written.
     pub fn upstream_key(&mut self, url: &str) -> Res<String> {
         self.load_upstream_keys()?;
         if let Some(key) = self.key_of_url.get(url) {
@@ -1730,29 +1738,6 @@ impl<'context> Repo<'context> {
         self.url_of_key.insert(key.clone(), url.to_string());
         self.key_of_url.insert(url.to_string(), key.clone());
         Ok(key)
-    }
-
-    /// Removes the key of an upstream that was never fetched: merge takes a
-    /// key as a sign the upstream was fetched here.
-    pub fn forget_upstream_key(&mut self, key: &str) -> Res<()> {
-        let _lock = self.lock_upstream_keys()?;
-        if !git(&[
-            "config",
-            "--local",
-            "--unset-all",
-            &format!("splice.{key}.url"),
-        ])
-        .ok()
-        {
-            return die(format!(
-                "couldn't remove the key {key} of an upstream that wasn't fetched"
-            ));
-        }
-        if let Some(url) = self.url_of_key.remove(key) {
-            self.key_of_url.remove(&url);
-        }
-        self.keys.retain(|_, k| k != key);
-        Ok(())
     }
 
     /// Rereads the keys under a lock taken for a rename.
@@ -1950,6 +1935,44 @@ impl<'context> Repo<'context> {
         Ok(branch)
     }
 
+    /// The enclosing repository's feature branch, or None when its default
+    /// target is selected. Tracking remains keyed by the root branch.
+    pub fn container_feature_branch(&mut self, path: &str, branch: &str) -> Res<Option<String>> {
+        let Some(above) = splice_above_in(&self.state_rev, path) else {
+            return Ok((branch != self.monorepo_default_branch()).then(|| branch.to_string()));
+        };
+        self.require_upstream_list(&above)?;
+        if self.name_of(&above).is_empty() {
+            if self.container_feature_branch(&above, branch)?.is_none() {
+                return Ok(None);
+            }
+            self.require_default_upstream(&above)?;
+        }
+        let target = self.resolve_upstream_target(&above, branch)?;
+        if target.kind != TargetKind::Branch {
+            return Ok(None);
+        }
+        let default = quietly(|| self.resolve_default_target(&above, None)).ok();
+        if default.is_some_and(|default| {
+            default.kind == TargetKind::Branch && default.name == target.name
+        }) {
+            Ok(None)
+        } else {
+            Ok(Some(target.name))
+        }
+    }
+
+    pub fn branch_inherited_from(&mut self, path: &str, branch: &str) -> Option<String> {
+        let above = splice_above_in(&self.state_rev, path)?;
+        if self.named_branch(&above, branch).is_some()
+            || self.branch_inherited_from(&above, branch).is_some()
+        {
+            Some(above)
+        } else {
+            None
+        }
+    }
+
     /// The upstream branch the splice syncs with, from its upstream <upstream>
     /// or the one it uses, while the monorepo is on <branch>.
     pub fn upstream_branch_for(
@@ -1965,10 +1988,10 @@ impl<'context> Repo<'context> {
         }
         if self.branch_arg_applies(path) {
             Ok(self.args.branch.clone())
-        } else if branch == self.monorepo_default_branch() {
-            self.splice_default_branch(path, upstream)
+        } else if let Some(feature) = self.container_feature_branch(path, branch)? {
+            Ok(feature)
         } else {
-            Ok(branch.to_string())
+            self.splice_default_branch(path, upstream)
         }
     }
 
@@ -2020,12 +2043,48 @@ impl<'context> Repo<'context> {
 
     /// What the splice syncs with while the monorepo is on <branch>.
     pub fn resolve_upstream_target(&mut self, path: &str, branch: &str) -> Res<Target> {
-        if self.named_branch(path, branch).is_none() && branch == self.monorepo_default_branch() {
-            self.resolve_default_target(path, None)
-        } else {
-            let name = self.upstream_branch_for(path, branch, None)?;
-            Ok(self.resolve_branch(path, &name))
+        if let Some(name) = self.named_branch(path, branch) {
+            return Ok(self.resolve_branch(path, &name));
         }
+        if let Some(feature) = self.container_feature_branch(path, branch)? {
+            Ok(self.resolve_branch(path, &feature))
+        } else {
+            self.resolve_default_target(path, None)
+        }
+    }
+
+    /// How splice <path> differs from its mirrors in HEAD, the other
+    /// splices with its id, excluding each folder's own state file.
+    /// Empty if their files are alike or it has no mirrors.
+    pub fn mirror_difference(&mut self, path: &str) -> Res<String> {
+        let Some(id) = self.splice_ids.get(path).cloned() else {
+            return Ok(String::new());
+        };
+        let mirrors: Vec<String> = self
+            .all_paths
+            .iter()
+            .filter(|other| *other != path && self.splice_ids.get(*other) == Some(&id))
+            .cloned()
+            .collect();
+        if mirrors.is_empty() {
+            return Ok(String::new());
+        }
+        let files = self.content_tree("HEAD", path)?;
+        let mut differing = Vec::new();
+        for mirror in mirrors {
+            if self.content_tree("HEAD", &mirror)? != files {
+                differing.push(mirror);
+            }
+        }
+        if differing.is_empty() {
+            return Ok(String::new());
+        }
+        let noun = if differing.len() == 1 {
+            "mirror"
+        } else {
+            "mirrors"
+        };
+        Ok(format!("files differ from {noun} {}", differing.join(", ")))
     }
 
     /// Whether the splice's folder has uncommitted changes.

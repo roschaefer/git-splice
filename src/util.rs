@@ -6,10 +6,15 @@ use std::process::{Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// How a step failed, after it printed why.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Fail {
     /// Fails this splice's step: the command goes on with the next splice.
     Soft,
+    /// Soft, with the message it printed, for a caller that ran the step
+    /// quietly and gives the message itself.
+    Said(String),
+    /// Soft, as a synced commit isn't available locally: a fetch gets it.
+    Unfetched,
     /// Ends the command.
     Hard,
     /// A git command the step ran exited with this status.
@@ -26,8 +31,8 @@ pub fn die<T>(message: impl AsRef<str>) -> Res<T> {
 
 /// Fails this splice's step with a message.
 pub fn fail<T>(message: impl AsRef<str>) -> Res<T> {
-    log_err(message);
-    Err(Fail::Soft)
+    log_err(&message);
+    Err(Fail::Said(message.as_ref().to_string()))
 }
 
 /// Keeps a failure from ending the command: the caller decides what it means.
@@ -296,6 +301,12 @@ pub fn short(id: &str) -> &str {
     id.char_indices().nth(7).map_or(id, |(end, _)| &id[..end])
 }
 
+/// A count of commits as a message says it: "1 commit", "2 commits".
+pub fn commits(n: &str) -> String {
+    let plural = if n == "1" { "" } else { "s" };
+    format!("{n} commit{plural}")
+}
+
 /// One shell word for a ready-to-run command we print: as it is if it only
 /// has characters no shell treats specially, else single-quoted.
 pub fn shell_quote(word: &str) -> String {
@@ -381,6 +392,13 @@ pub fn git_merged_output(args: &[&str]) -> (bool, String) {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn commits_counts_one_commit_and_any_other_number_of_commits() {
+        assert_eq!(super::commits("0"), "0 commits");
+        assert_eq!(super::commits("1"), "1 commit");
+        assert_eq!(super::commits("2"), "2 commits");
+    }
 
     #[test]
     fn quietly_nests_and_stays_quiet_until_the_outer_step_ends() {

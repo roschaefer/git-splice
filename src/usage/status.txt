@@ -8,7 +8,8 @@ DESCRIPTION
     Shows the sync state of every splice. Purely local -- run 'git splice
     fetch' first for up-to-date results. Like every command, status reads
     splices from the last commit. It warns about uncommitted changes in a
-    splice's folder, which push leaves out.
+    splice's folder, which push leaves out, and about mirrors, splices with
+    the same id, whose files differ.
 
     See also: https://git-splice.roschaefer.de/docs/command-reference/#description
 
@@ -39,6 +40,11 @@ OUTPUT
     'git splice pull' would bring in. 'git splice diff --stat' shows the
     files.
 
+    For an upstream branch other than upstream's default branch, a hint
+    counts the commits the default branch, as last fetched, has and the
+    splice lacks, which pull doesn't bring in: "2 commits behind
+    upstream's 'main'". A splice with a default-pin gets no such hint.
+
     See also: https://git-splice.roschaefer.de/docs/command-reference/#output
 
 NO UPSTREAM BRANCH
@@ -56,6 +62,8 @@ TRACKED BRANCHES
     A splice that tracks an upstream branch on the current branch, by
     'git splice fetch --track' (or push, pull, merge), says so: "tracked on
     <branch>, local". It's in this repository's config only, so another
-    clone of the monorepo shows the usual branch there.
+    clone of the monorepo shows the usual branch there. A nested splice
+    whose selection follows an ancestor's tracking choice says "branch
+    inherited from <parent>". Its own tracking choice takes precedence.
 
     See also: https://git-splice.roschaefer.de/docs/command-reference/#tracked-branches

@@ -704,7 +704,7 @@ a: add vendor/a" ]
   cd "$monorepo"
   run splice merge vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"not fetched yet"* ]]
+  [[ "$output" == *"no upstream branches recorded"* ]]
 }
 
 @test "merge: asks for a fetch when a teammate's pull names a synced commit that isn't here" {
@@ -1066,7 +1066,7 @@ layer_with_a_commit() {
   cd "$monorepo"
   run splice merge lib/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"??   lib/a: not fetched yet -- run 'git splice fetch lib/a' first"* ]]
+  [[ "$output" == *"??   lib/a: no upstream branches recorded -- run 'git splice fetch lib/a' first"* ]]
   splice fetch lib/a
   run splice merge lib/a
   [ "$status" -eq 0 ]
@@ -1081,7 +1081,7 @@ layer_with_a_commit() {
   mv "$upstream.away" "$upstream"
   run splice merge lib/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"??   lib/a: not fetched yet -- run 'git splice fetch lib/a' first"* ]]
+  [[ "$output" == *"??   lib/a: no upstream branches recorded -- run 'git splice fetch lib/a' first"* ]]
 }
 
 @test "pull says the synced commit is gone from its upstream before the ways out of a history it no longer shares" {
@@ -1240,4 +1240,25 @@ bumped_on_a_deleted_branch() {
   [ "$status" -eq 0 ]
   [[ "$output" == *"pushed"*"to next-feature"* ]]
   [ "$(git -C "$upstream" log -1 --format=%s next-feature)" = "next" ]
+}
+
+@test "merge --bump: reports a temporary state file write failure without committing" {
+  scenario_pushed_then_pulled "$monorepo" "$upstream"
+  cd "$monorepo"
+  head="$(git rev-parse HEAD)"
+  state="$(git rev-parse HEAD:vendor/a/.splice)"
+  export TMPDIR="$BATS_TEST_TMPDIR/state-temp"
+  mkdir "$TMPDIR"
+  stub_git '
+    if [[ "$1" = cat-file && "$2" = blob && "$3" = HEAD:vendor/a/.splice ]]; then
+      for folder in "$TMPDIR"/git-splice-*; do
+        mkdir "$folder/tmp"
+      done
+    fi
+  '
+  run splice merge --bump vendor/a
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"can't write temporary state file for vendor/a: "* ]]
+  [ "$(git rev-parse HEAD)" = "$head" ]
+  [ "$(git hash-object vendor/a/.splice)" = "$state" ]
 }

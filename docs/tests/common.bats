@@ -245,12 +245,14 @@ four" ]
   [[ "$output" == *"git splice clone -- "*" -foo"* ]]
 }
 
-# Fetches with URL $1 standing for an empty local repository: none of these
-# URLs is real, and only a fetch that succeeds keeps the key it records.
+# Fetches with URL $1 standing for a local repository with one branch.
 fetch_fake_url() {
   local url="$1"
   shift
-  [ -d "$BATS_TEST_TMPDIR/empty.git" ] || git init -q --bare "$BATS_TEST_TMPDIR/empty.git"
+  if [ ! -d "$BATS_TEST_TMPDIR/empty.git" ]; then
+    git init -q --bare "$BATS_TEST_TMPDIR/empty.git"
+    seed_bare_repo "$BATS_TEST_TMPDIR/empty.git" "seed"
+  fi
   GIT_CONFIG_COUNT=1 \
     GIT_CONFIG_KEY_0="url.$BATS_TEST_TMPDIR/empty.git.insteadOf" \
     GIT_CONFIG_VALUE_0="$url" \
@@ -283,7 +285,6 @@ assert_candidates() {
     record_upstream_key "$url"
     echo "$url -> $UPSTREAM_KEY, expected $expected" >&2
     [ "$UPSTREAM_KEY" = "$expected" ]
-    git update-ref "refs/splices/$UPSTREAM_KEY" HEAD
     git config --local --remove-section "splice.$UPSTREAM_KEY"
   done
   git for-each-ref --format='delete %(refname)' refs/splices/ | git update-ref --stdin

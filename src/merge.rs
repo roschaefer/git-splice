@@ -111,7 +111,7 @@ impl Repo<'_> {
         let Some(plan) = plan else {
             return Ok((None, Vec::new()));
         };
-        let (failures, event) = plan.download().finish(self)?;
+        let (failures, event) = plan.download().finish()?;
         Ok((Some(event), failures))
     }
 
@@ -157,9 +157,9 @@ impl Repo<'_> {
         let option = self.upstream_option(path);
         let label = c.upstream_label.clone();
         match c.state {
-            State::NeverFetched => {
+            State::NoLocalBranches if verb != "pull" => {
                 log_warn(format!(
-                    "{path}: not fetched yet -- run 'git splice fetch {option}{path}' first"
+                    "{path}: no upstream branches recorded -- run 'git splice fetch {option}{path}' first"
                 ));
                 return Err(Fail::Soft);
             }
@@ -169,16 +169,7 @@ impl Repo<'_> {
                     c.target.description()
                 ));
             }
-            State::MissingBranch => {
-                // Its URL was never fetched here, e.g. in a fresh clone, or one
-                // a merge above just named: merge can't tell whether upstream
-                // has the branch.
-                if self.key_of(path).is_empty() {
-                    log_warn(format!(
-                        "{path}: not fetched yet -- run 'git splice fetch {option}{path}' first"
-                    ));
-                    return Err(Fail::Soft);
-                }
+            State::NoLocalBranches | State::MissingBranch => {
                 if self.branch_arg_applies(path) {
                     return fail(format!(
                         "{path}: upstream has no '{label}' branch, which --branch names"
@@ -192,11 +183,10 @@ impl Repo<'_> {
                 }
                 let behind = match quietly(|| self.compare_with_default_branch(path)) {
                     Ok(d) if d.behind_commits != "0" => {
-                        let n = &d.behind_commits;
-                        let plural = if n == "1" { "" } else { "s" };
                         format!(
-                            " ('{}' has {n} commit{plural} this splice lacks)",
-                            d.default_branch
+                            " ('{}' has {} this splice lacks)",
+                            d.default_branch,
+                            commits(&d.behind_commits)
                         )
                     }
                     _ => String::new(),
@@ -362,9 +352,7 @@ impl Repo<'_> {
                 continue;
             };
             let monorepo_then = splice_config(&format!("{path}/{dir}"), "commit", y);
-            let Ok(blob) = state_blob_in(&dir, &tree, &[("commit", &monorepo_then)]) else {
-                continue;
-            };
+            let blob = state_blob_in(&dir, &tree, &[("commit", &monorepo_then)])?;
             files.push((format!("{dir}/{STATE_FILE}"), blob));
         }
         tree_with(&tree, &[], &files)
@@ -492,11 +480,11 @@ impl Repo<'_> {
                 ));
             }
         }
-        let plural = if count == "1" { "" } else { "s" };
         log_ok(format!(
-            "{path}: {} {}, and rebased {count} commit{plural} onto it",
+            "{path}: {} {}, and rebased {} onto it",
             past_tense(verb),
-            short(&target)
+            short(&target),
+            commits(&count)
         ));
         Ok(())
     }
@@ -682,7 +670,7 @@ impl Repo<'_> {
             return self.prepare_fetch(branch, &entries).map(Some);
         } else if used_is_new && (!self.splice_fetched(path) || !synced_commit_here(path)) {
             log_warn(format!(
-                "{path}: not fetched yet -- run 'git splice fetch {}{path}' first",
+                "{path}: no upstream branches recorded -- run 'git splice fetch {}{path}' first",
                 self.upstream_option(path)
             ));
             return Err(Fail::Soft);
@@ -1082,7 +1070,7 @@ impl MergeProgress {
                 next,
                 results,
             } => {
-                let reported = results.finish(repo);
+                let reported = results.finish();
                 let event = reported.as_ref().ok().map(|(_, event)| event.clone());
                 let completed = reported
                     .and_then(|(failures, _)| repo.complete_splice_reload(&paths[next], failures));

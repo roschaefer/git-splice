@@ -94,13 +94,7 @@ fn log_one(repo: &mut Repo, path: &str, branch: &str) -> Res<()> {
     let option = repo.upstream_option(path);
     let label = c.upstream_label.clone();
     match c.state {
-        State::NeverFetched => {
-            log_warn(format!(
-                "{path}: not fetched -- run 'git splice fetch {option}{path}' first"
-            ));
-            return Err(Fail::Soft);
-        }
-        State::MissingBranch => {
+        State::NoLocalBranches | State::MissingBranch => {
             let d = match repo.compare_with_default_branch(path) {
                 Err((Fail::Hard, _)) => return Err(Fail::Hard),
                 Err((_, default_branch)) => {
@@ -119,7 +113,9 @@ fn log_one(repo: &mut Repo, path: &str, branch: &str) -> Res<()> {
                 return Ok(());
             }
             if d.default_ref.is_empty() {
-                if d.default_branch == c.upstream_branch {
+                if c.state == State::NoLocalBranches {
+                    log_step(format!("{path} (no upstream branches recorded)"));
+                } else if d.default_branch == c.upstream_branch {
                     log_step(format!("{path} (upstream has no '{label}' branch)"));
                 } else {
                     log_step(format!(

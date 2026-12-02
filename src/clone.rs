@@ -64,20 +64,17 @@ fn upstream_submodule(commit: &str) -> Option<String> {
     })
 }
 
-/// The upstream branch a clone on <branch> starts from: on <monorepo_default>,
-/// the default branch the splice follows -- <recorded_default> if it records
-/// one, else <container_default>, that of what the splice lives in --, else
-/// the branch named like <branch>.
+/// Starts from the enclosing repository's feature branch, or the default
+/// branch the new splice records or inherits.
 fn upstream_branch_to_clone(
-    branch: &str,
-    monorepo_default: &str,
+    feature: Option<&str>,
     recorded_default: Option<&str>,
     container_default: &str,
 ) -> String {
-    if monorepo_default.is_empty() || branch != monorepo_default {
-        return branch.to_string();
-    }
-    recorded_default.unwrap_or(container_default).to_string()
+    feature
+        .or(recorded_default)
+        .unwrap_or(container_default)
+        .to_string()
 }
 
 /// Prints the git output of a fetch and fails if it failed.
@@ -604,16 +601,13 @@ fn clone_url(repo: &mut Repo, merge: bool) -> Res<i32> {
     let container_default = repo.container_default_branch(&path)?;
     let default_branch =
         repo.new_splice_default_branch(&path, &upstream_default, &container_default, &branch)?;
+    let feature = repo.container_feature_branch(&path, &branch)?;
     let mut upstream_branch = upstream_branch_to_clone(
-        &branch,
-        &repo.monorepo_default_branch(),
+        feature.as_deref(),
         default_branch.as_deref(),
         &container_default,
     );
     if !ref_exists(&repo.splice_ref(&path, &upstream_branch)) {
-        // On the monorepo's default branch inside a splice, it's the splice
-        // above's default branch. The monorepo's branch name says nothing about
-        // this upstream then, so it isn't tried instead.
         if upstream_default.is_empty() {
             return die(format!(
                 "{path}: upstream has no '{upstream_branch}' branch and names no default branch"
@@ -1015,33 +1009,30 @@ mod tests {
     use super::{clone_path_for, upstream_branch_to_clone};
 
     #[test]
-    fn clone_off_the_monorepos_default_branch_starts_from_the_branch_named_alike() {
+    fn clone_starts_from_the_enclosing_feature_branch() {
         assert_eq!(
-            upstream_branch_to_clone("topic", "main", Some("trunk"), "main"),
+            upstream_branch_to_clone(Some("topic"), Some("trunk"), "main"),
             "topic"
         );
     }
 
     #[test]
-    fn clone_on_the_monorepos_default_branch_starts_from_the_default_branch_it_records() {
+    fn clone_without_an_enclosing_feature_starts_from_the_default_branch_it_records() {
         assert_eq!(
-            upstream_branch_to_clone("main", "main", Some("trunk"), "develop"),
+            upstream_branch_to_clone(None, Some("trunk"), "develop"),
             "trunk"
         );
     }
 
     #[test]
-    fn clone_on_the_monorepos_default_branch_recording_none_starts_from_the_containers() {
-        assert_eq!(
-            upstream_branch_to_clone("main", "main", None, "develop"),
-            "develop"
-        );
+    fn clone_without_an_enclosing_feature_or_recorded_default_starts_from_the_containers() {
+        assert_eq!(upstream_branch_to_clone(None, None, "develop"), "develop");
     }
 
     #[test]
     fn clone_without_the_monorepos_default_branch_starts_from_the_branch_named_alike() {
         assert_eq!(
-            upstream_branch_to_clone("main", "", Some("trunk"), "develop"),
+            upstream_branch_to_clone(Some("main"), Some("trunk"), "develop"),
             "main"
         );
     }

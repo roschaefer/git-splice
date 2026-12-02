@@ -53,7 +53,7 @@ assert_state() {
 @test "state: pull" { assert_state pull-ahead pull; }
 @test "state: diverged" { assert_state diverged-common-ancestor diverged; }
 @test "state: unrelated-history" { assert_state diverged-unrelated-history unrelated-history; }
-@test "state: never-fetched" { assert_state never-fetched never-fetched; }
+@test "state: no local branches" { assert_state never-fetched no-local-branches; }
 @test "state: missing-synced after a teammate's pull that wasn't fetched" { assert_state teammate-pulled missing-synced; }
 
 @test "state: up-to-date once a teammate's pull is fetched" {
@@ -101,22 +101,22 @@ assert_state() {
   [ "$(splice_state vendor/a)" = up-to-date ]
 }
 
-@test "state: missing-branch, not never-fetched, for an init'd splice whose upstream is empty" {
+@test "state: no local branches for an initialized empty upstream" {
   scenario_init_new_upstream "$monorepo" "$upstream"
   cd "$monorepo"
   splice init lib/a "$upstream" >/dev/null
-  [ "$(splice_state lib/a)" = missing-branch ]
+  [ "$(splice_state lib/a)" = no-local-branches ]
 }
 
-@test "state: never-fetched, not missing-branch, in a fresh clone of the monorepo after init and push, though .splice records no synced commit" {
+@test "state: no local branches, in a fresh clone of the monorepo after init and push, though .splice records no synced commit" {
   scenario_init_then_cloned "$monorepo" "$upstream"
   cd "$monorepo"
   [ -z "$(splice_config lib/a commit)" ]
   git -C "$upstream" rev-parse --verify --quiet main
-  [ "$(splice_state lib/a)" = never-fetched ]
+  [ "$(splice_state lib/a)" = no-local-branches ]
 }
 
-@test "state: never-fetched in a fresh clone of the monorepo, though it could make the synced commit of a splice made by init again" {
+@test "state: no local branches in a fresh clone of the monorepo, though it could make the synced commit of a splice made by init again" {
   scenario_init_new_upstream "$monorepo" "$upstream"
   cd "$monorepo"
   splice init lib/a "$upstream" >/dev/null
@@ -125,7 +125,56 @@ assert_state() {
   local clone="$BATS_TEST_TMPDIR/clone"
   git clone -q --no-local "$monorepo" "$clone"
   cd "$clone"
-  [ "$(splice_state lib/a)" = never-fetched ]
+  [ "$(splice_state lib/a)" = no-local-branches ]
+}
+
+@test "state: no local branches, in a local clone of the monorepo, which hard-links the upstream's commits along with its own" {
+  scenario_up_to_date "$monorepo" "$upstream"
+  local clone="$BATS_TEST_TMPDIR/clone"
+  git clone -q "$monorepo" "$clone"
+  cd "$clone"
+  git cat-file -e "$(splice_config vendor/a commit)^{commit}"
+  [ -z "$(git for-each-ref refs/splices/)" ]
+  [ "$(splice_state vendor/a)" = no-local-branches ]
+}
+
+@test "state: no local branches, after a plain git fetch brought the upstream's commits but no fetch of the splice" {
+  scenario_never_fetched "$monorepo" "$upstream"
+  cd "$monorepo"
+  git fetch -q "$upstream" main
+  git cat-file -e "$(splice_config vendor/a commit)^{commit}"
+  [ "$(splice_state vendor/a)" = no-local-branches ]
+  splice fetch vendor/a >/dev/null
+  [ "$(splice_state vendor/a)" = up-to-date ]
+}
+
+@test "state: no local branches, for an upstream under a second URL, though its key is recorded and the first URL's fetch brought the synced commit" {
+  scenario_up_to_date "$monorepo" "$upstream"
+  cd "$monorepo"
+  git config url."$upstream".insteadOf https://mirror.example.com/a.git
+  cp -r vendor/a vendor/b
+  git config --file vendor/b/.splice upstream.origin.url https://mirror.example.com/a.git
+  git add vendor/b
+  git commit -q -m "add vendor/b from the mirror"
+  [ "$(splice_state vendor/b)" = no-local-branches ]
+  git config --local splice.mirror.url https://mirror.example.com/a.git
+  [ "$(splice_state vendor/b)" = no-local-branches ]
+  splice fetch vendor/b >/dev/null
+  [ "$(splice_state vendor/b)" = up-to-date ]
+}
+
+@test "state: empty fetch keeps its key without claiming any local branches" {
+  scenario_push_ahead "$monorepo" "$upstream"
+  git -C "$upstream" symbolic-ref HEAD refs/heads/gone
+  git -C "$upstream" branch -D main >/dev/null
+  local clone="$BATS_TEST_TMPDIR/clone"
+  git clone -q --no-local "$monorepo" "$clone"
+  cd "$clone"
+  [ "$(splice_state vendor/a)" = no-local-branches ]
+  splice fetch vendor/a >/dev/null
+  [ -z "$(git for-each-ref --format='%(refname)' refs/splices/ | grep /heads/)" ]
+  [ "$(splice_state vendor/a)" = no-local-branches ]
+  git config --local --get-regexp '^splice\..*\.url$'
 }
 
 @test "status: counts what push would publish and pull would bring in" {
@@ -186,7 +235,7 @@ assert_state() {
   [ "$output" = "$(cat <<'EOF'
 On branch feature
 
-  new, ahead 1  vendor/a  push creates the branch
+  new, ahead 1  vendor/a  push attempts to publish the branch
 EOF
   )" ]
   git checkout -q -b other main
@@ -204,7 +253,7 @@ EOF
   scenario_feature_branch_from_main "$monorepo" "$upstream"
   cd "$monorepo"
   run splice status
-  [ "${lines[1]}" = "  new, ahead 1  vendor/a  push creates the branch" ]
+  [ "${lines[1]}" = "  new, ahead 1  vendor/a  push attempts to publish the branch" ]
 }
 
 @test "status: a missing branch also counts the commits upstream's default branch has and it lacks, as a PR would, behind that branch by name" {
@@ -213,7 +262,7 @@ EOF
   fetch_splice "$monorepo" "$upstream" vendor/a
   cd "$monorepo"
   run splice status
-  [ "${lines[1]}" = "  new, ahead 1, behind 1 on main  vendor/a  push creates the branch" ]
+  [ "${lines[1]}" = "  new, ahead 1, behind 1 on main  vendor/a  push attempts to publish the branch" ]
 }
 
 @test "status: an unchanged missing branch shows that it's behind upstream's default branch, by name" {
@@ -226,6 +275,36 @@ EOF
   [ "${lines[1]}" = "  unchanged, behind 1 on main  vendor/a" ]
 }
 
+@test "status: an up-to-date upstream branch names the commits upstream's default branch has and the splice lacks" {
+  scenario_feature_branch_changed "$monorepo" "$upstream"
+  cd "$monorepo"
+  splice push vendor/a
+  seed_bare_repo "$upstream" "upstream change"
+  seed_bare_repo "$upstream" "another upstream change"
+  fetch_splice "$monorepo" "$upstream" vendor/a
+  run splice status
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(cat <<'EOF'
+On branch feature
+
+  up to date  vendor/a  2 commits behind upstream's 'main'
+EOF
+  )" ]
+}
+
+@test "status: an up-to-date upstream branch with every commit of upstream's default branch says nothing about it" {
+  scenario_feature_branch_changed "$monorepo" "$upstream"
+  cd "$monorepo"
+  splice push vendor/a
+  run splice status
+  [ "$output" = "$(cat <<'EOF'
+On branch feature
+
+  up to date  vendor/a
+EOF
+  )" ]
+}
+
 @test "status: says how to start without splices" {
   init_monorepo "$monorepo"
   cd "$monorepo"
@@ -233,14 +312,14 @@ EOF
   [[ "$output" == *"no splices"* ]]
 }
 
-@test "state: missing-branch, not never-fetched, after upstream deleted its last branch" {
+@test "state: no local branches after upstream deleted its last branch" {
   scenario_push_ahead "$monorepo" "$upstream"
   git -C "$upstream" symbolic-ref HEAD refs/heads/gone
   git -C "$upstream" branch -D main >/dev/null
   cd "$monorepo"
   splice fetch vendor/a >/dev/null
-  [ -z "$(git for-each-ref refs/splices/)" ]
-  [ "$(splice_state vendor/a)" = missing-branch ]
+  [ -z "$(git for-each-ref --format='%(refname)' refs/splices/ | grep /heads/)" ]
+  [ "$(splice_state vendor/a)" = no-local-branches ]
   run splice push vendor/a
   [ "$status" -eq 0 ]
   [ "$(git -C "$upstream" log -1 --format=%s main)" = "local change" ]
@@ -336,7 +415,7 @@ EOF
   commit_local "$monorepo" vendor/a "another change"
   cd "$monorepo"
   run splice status
-  [ "${lines[1]}" = "  new, ahead 2  vendor/a  push creates the branch" ]
+  [ "${lines[1]}" = "  new, ahead 2  vendor/a  push attempts to publish the branch" ]
 }
 
 @test "status: a missing branch is unchanged right after cloning on a feature branch: upstream has every commit" {
@@ -384,12 +463,50 @@ EOF
   [ "${lines[1]}" = "  ahead  vendor/a  uncommitted changes" ]
 }
 
-@test "status: a missing branch counts the commits the push creating it would publish" {
+@test "status: initialized upstream with no key has never been fetched" {
   scenario_init_new_upstream "$monorepo" "$upstream"
   cd "$monorepo"
   splice init lib/a "$upstream" >/dev/null
   run splice status
-  [ "$output" = "$(printf 'On branch main\n\n  new, ahead 1  lib/a  push creates the branch')" ]
+  [ "$output" = "$(printf "On branch main\n\n  ?? never fetched  lib/a  run 'git splice fetch lib/a'")" ]
+}
+
+@test "status: successful empty fetch no longer asks for another fetch" {
+  scenario_init_new_upstream "$monorepo" "$upstream"
+  cd "$monorepo"
+  splice init lib/a "$upstream" >/dev/null
+  splice fetch lib/a >/dev/null
+  run splice status
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(printf "On branch main\n\n  ?? no upstream branches recorded  lib/a  push can attempt publication from available commits")" ]
+  splice fetch lib/a >/dev/null
+  run splice status
+  [[ "$output" != *"never fetched"* ]]
+  [[ "$output" != *"run 'git splice fetch"* ]]
+}
+
+@test "status: failed first fetch does not claim its allocated key means success" {
+  scenario_never_fetched "$monorepo" "$upstream"
+  cd "$monorepo"
+  run env GIT_ALLOW_PROTOCOL=none "$ENTRYPOINT" fetch vendor/a
+  [ "$status" -eq 1 ]
+  git config --local --get-regexp '^splice\..*\.url$'
+  run splice status
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"?? no upstream branches recorded"* ]]
+  [[ "$output" != *"never fetched"* ]]
+  [[ "$output" != *"run 'git splice fetch"* ]]
+}
+
+@test "status: a local clone has never fetched despite having upstream commits" {
+  scenario_up_to_date "$monorepo" "$upstream"
+  local clone="$BATS_TEST_TMPDIR/clone"
+  git clone -q "$monorepo" "$clone"
+  cd "$clone"
+  git cat-file -e "$(splice_config vendor/a commit)^{commit}"
+  run splice status
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"?? never fetched"* ]]
 }
 
 @test "status: a splice moved with git mv still finds its fetched refs" {
