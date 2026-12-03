@@ -36,7 +36,21 @@ pub(crate) struct RebuildCache {
     file: Option<PathBuf>,
     /// The rebuilt commit of each step.
     steps: HashMap<Key, String>,
+    /// Whole rebuilds made in this run, and their starts: a splice inside
+    /// another is rebuilt at the same commit for each splice around it, and
+    /// for each commit of their walks. Not kept in the file: the steps are,
+    /// and a later run goes on from them.
+    rebuilds: HashMap<RebuildKey, Rebuilt>,
+    /// Each folder tree as its upstream gets it, by splice path, monorepo
+    /// commit and folder tree: each walk of a splice around it asks again.
+    published: HashMap<(String, String, String), (String, bool)>,
 }
+
+/// A whole rebuild: the splice's path, the commit it's rebuilt at, by id, its
+/// path in HEAD, and whether it's rebuilt without its synced commit.
+pub(crate) type RebuildKey = (String, String, String, bool);
+/// A rebuild and its start.
+pub(crate) type Rebuilt = (Option<String>, Option<String>);
 
 /// A full object id, SHA-1 or SHA-256.
 pub(crate) fn is_id(text: &str) -> bool {
@@ -122,11 +136,33 @@ impl RebuildCache {
         Self {
             file: Some(file),
             steps,
+            rebuilds: HashMap::new(),
+            published: HashMap::new(),
         }
     }
 
     pub(crate) fn get(&self, key: &Key) -> Option<&String> {
         self.steps.get(key)
+    }
+
+    pub(crate) fn rebuilt(&self, key: &RebuildKey) -> Option<&Rebuilt> {
+        self.rebuilds.get(key)
+    }
+
+    pub(crate) fn remember_rebuild(&mut self, key: RebuildKey, rebuilt: Rebuilt) {
+        self.rebuilds.insert(key, rebuilt);
+    }
+
+    pub(crate) fn published(&self, key: &(String, String, String)) -> Option<&(String, bool)> {
+        self.published.get(key)
+    }
+
+    pub(crate) fn remember_published(
+        &mut self,
+        key: (String, String, String),
+        tree: (String, bool),
+    ) {
+        self.published.insert(key, tree);
     }
 
     /// Adds the step and writes the file again, whole. Failing to is no
