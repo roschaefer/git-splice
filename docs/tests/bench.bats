@@ -51,3 +51,9 @@ setup() {
   [ -d "$broken/monorepo" ]
   [ ! -e "$broken/complete" ]
 }
+
+@test "bench count: counts a git splice command on the fixture" {
+  run "$BATS_TEST_DIRNAME/../../bench/count.sh" "$ENTRYPOINT" status
+  [ "$status" -eq 0 ]
+  [[ "$output" =~ ^[1-9][0-9]*\ [0-9]+$ ]]
+}

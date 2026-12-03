@@ -10,19 +10,19 @@ lint:
     shellcheck -x docs/07-design/pull-prototype.sh docs/07-design/rebuild-prototype.sh
     shellcheck docs/tests/walkthrough/setup.sh
     shellcheck completions/git-splice.bash
-    shellcheck bench/setup.sh bench/run.sh
+    shellcheck bench/setup.sh bench/run.sh bench/count.sh
     shellcheck -x check-drawing/check-drawing check-drawing/check-export
     shellcheck -x docs/tests/walkthrough/scrut-setup.sh docs/09-scenarios/readme-setup.sh docs/readme/scrut-setup.sh docs/readme/both-sides-move-on.sh docs/05-comparisons/scrut-setup.sh docs/01-getting-started/sandbox.sh
 
 # Format with shfmt and rustfmt
 fmt:
     cargo fmt --all
-    shfmt -w -i 2 -ci docs/07-design/*.sh docs/tests/walkthrough/setup.sh completions/git-splice.bash bench/setup.sh bench/run.sh docs/tests/walkthrough/scrut-setup.sh docs/09-scenarios/readme-setup.sh docs/readme/scrut-setup.sh docs/readme/both-sides-move-on.sh docs/05-comparisons/scrut-setup.sh docs/01-getting-started/sandbox.sh check-drawing/check-drawing check-drawing/check-export
+    shfmt -w -i 2 -ci docs/07-design/*.sh docs/tests/walkthrough/setup.sh completions/git-splice.bash bench/setup.sh bench/run.sh bench/count.sh docs/tests/walkthrough/scrut-setup.sh docs/09-scenarios/readme-setup.sh docs/readme/scrut-setup.sh docs/readme/both-sides-move-on.sh docs/05-comparisons/scrut-setup.sh docs/01-getting-started/sandbox.sh check-drawing/check-drawing check-drawing/check-export
 
 # Check formatting with shfmt and rustfmt
 fmt-check:
     cargo fmt --all --check
-    shfmt -d -i 2 -ci docs/07-design/*.sh docs/tests/walkthrough/setup.sh completions/git-splice.bash bench/setup.sh bench/run.sh docs/tests/walkthrough/scrut-setup.sh docs/09-scenarios/readme-setup.sh docs/readme/scrut-setup.sh docs/readme/both-sides-move-on.sh docs/05-comparisons/scrut-setup.sh docs/01-getting-started/sandbox.sh check-drawing/check-drawing check-drawing/check-export
+    shfmt -d -i 2 -ci docs/07-design/*.sh docs/tests/walkthrough/setup.sh completions/git-splice.bash bench/setup.sh bench/run.sh bench/count.sh docs/tests/walkthrough/scrut-setup.sh docs/09-scenarios/readme-setup.sh docs/readme/scrut-setup.sh docs/readme/both-sides-move-on.sh docs/05-comparisons/scrut-setup.sh docs/01-getting-started/sandbox.sh check-drawing/check-drawing check-drawing/check-export
 
 # Run the Rust tests, then the bats tests
 test: test-rust test-bats
