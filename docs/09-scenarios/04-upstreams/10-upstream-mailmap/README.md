@@ -1,0 +1,83 @@
+# Scenario: upstream-mailmap
+
+> **Limitation.** This page shows behaviour `git-splice` keeps on purpose, and the way out. See [known bugs and limitations](../../99-known-bugs.md#limitations).
+
+Upstream's `.mailmap` maps an author's old address to their name. Git
+reads a `.mailmap` only at the top of a repository, which upstream's is
+in its own repository, but not in a splice's folder. The monorepo's
+history holds only its own commits, so the `.mailmap` would only matter
+for upstream's commits, which the monorepo reaches under `refs/splices/`:
+there, `git log` shows the old address. `mailmap.file` names the
+splice's `.mailmap` for one command.
+
+- **Monorepo, on `main`**: one commit.
+- **Upstream** (`$UPSTREAM`, reached as `https://git.example.com/a.git`):
+  a commit by `ann <ann@old.example.com>`, then a `.mailmap` that maps
+  that address to `Ann Lee <ann@example.com>`.
+
+## Output
+
+<!--
+```scrut {fail_fast: true, output_stream: combined}
+$ source "$TESTDIR/../../readme-setup.sh" && export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.$UPSTREAM.insteadOf" GIT_CONFIG_VALUE_0=https://git.example.com/a.git
+```
+-->
+
+[`setup.bash`](setup.bash) builds this state:
+
+```scrut
+$ build_scenario scenario_upstream_mailmap
+```
+
+In a clone of upstream, `git log` reads its `.mailmap`:
+
+```scrut
+$ git -C .. clone -q https://git.example.com/a.git a-dev && git -C ../a-dev log --format='%aN <%aE>  %s'
+Ann Lee <ann@example.com>  add .mailmap
+Ann Lee <ann@example.com>  one
+```
+
+The monorepo splices it in, and the `.mailmap` comes along in the
+folder:
+
+```scrut
+$ git splice clone https://git.example.com/a.git vendor/a
+===  vendor/a: fetching https://git.example.com/a.git
+ok   vendor/a: cloned 28a491d from main
+```
+
+```scrut
+$ cat vendor/a/.mailmap
+Ann Lee <ann@example.com> <ann@old.example.com>
+```
+
+The monorepo's history holds its own commits, not upstream's:
+
+```scrut
+$ git log --format='%aN <%aE>  %s'
+Test <test@example.com>  splice: clone vendor/a from main at 28a491d
+Test <test@example.com>  initial commit
+```
+
+It reaches upstream's commits under `refs/splices/`:
+
+```scrut
+$ git for-each-ref --format='%(refname)' refs/splices/
+refs/splices/a/heads/main
+```
+
+There, `git log` shows the old address:
+
+```scrut
+$ git log --format='%aN <%aE>  %s' refs/splices/a/heads/main
+Ann Lee <ann@example.com>  add .mailmap
+ann <ann@old.example.com>  one
+```
+
+`mailmap.file` names the splice's `.mailmap`:
+
+```scrut
+$ git -c mailmap.file=vendor/a/.mailmap log --format='%aN <%aE>  %s' refs/splices/a/heads/main
+Ann Lee <ann@example.com>  add .mailmap
+Ann Lee <ann@example.com>  one
+```
