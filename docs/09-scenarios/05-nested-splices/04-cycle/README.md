@@ -1,6 +1,6 @@
 # Scenario: cycle
 
-> **Known bug, [#86](https://github.com/roschaefer/git-splice/issues/86).** This page shows what `git-splice` does today, bug included. See [known bugs and limitations](../../99-known-bugs.md#known-bugs).
+> **Limitation.** This page shows behaviour `git-splice` keeps on purpose, and the way out. See [known bugs and limitations](../../99-known-bugs.md#limitations).
 
 The upstream of `vendor/a/` splices in the monorepo, so the monorepo
 contains a copy of itself, which contains a copy of itself, and so on: a
@@ -16,14 +16,18 @@ a cycle is an endless tree of folders. The repeated
       └─────┘   A's upstream splices M in at i/
 ```
 
-**Not prevented yet.** A recursive pull, and `pull --all`, stops at a
-copy of a splice it's inside, but nothing refuses a cycle
-([#86](https://github.com/roschaefer/git-splice/issues/86)). The plan:
-`clone`, `merge` and `pull` refuse to commit a `.splice` with the id of
-one above it. That comes one level late, since the monorepo has no
-`.splice` of its own: here, `vendor/a/i/` is a copy of the monorepo, but
-nothing above it has its id. An upstream URL that is one of the
-monorepo's own remotes would show it one level earlier.
+**Not refused.** A recursive pull, and `pull --all`, stops at a copy
+of a splice it's inside when it reaches one, but nothing refuses a
+cycle, and a pull that names the copy pulls it. The stop comes
+one level late, since the monorepo has no `.splice` of its own: here,
+`vendor/a/i/` is a copy of the monorepo, but nothing above it has its
+id. Refusing an upstream URL that is one of the monorepo's remotes
+would show it a level earlier, but it would also refuse harmless
+remotes, e.g. one kept from a `git subtree` workflow, and miss the
+same repository under another URL
+([#86](https://github.com/roschaefer/git-splice/issues/86)). The way
+out is in the upstream: [remove the copy there](#the-way-out-remove-the-copy-upstream),
+and undo a push of the copy.
 
 - **Monorepo** (published as `https://git.example.com/m.git`):
   `vendor/a/`, a splice of the upstream below.
@@ -147,3 +151,62 @@ hint: use 'git pull' before pushing again.
 hint: See the 'Note about fast-forwards' in 'git push --help' for details.
 [1]
 ```
+
+### The way out: remove the copy upstream
+
+The copy comes from the upstream of `vendor/a/`, so it goes there:
+
+```scrut
+$ git clone -q "$UPSTREAM" ../a-work &&
+>   git -C ../a-work rm -q -r i &&
+>   git -C ../a-work -c user.name=Test -c user.email=test@example.com commit -q -m "remove i" &&
+>   git -C ../a-work push -q origin main
+```
+
+```scrut
+$ git splice pull vendor/a
+ok   vendor/a fetched (main moved 885fc31..c07f824)
+ok   vendor/a/i fetched
+ok   vendor/a/i/vendor/a fetched (main moved 885fc31..c07f824)
+ok   vendor/a: pulled c07f824
+```
+
+```scrut
+$ git grep 'id = ' -- '*/.splice' | tr '\t' ' '
+vendor/a/.splice: id = 224f2c2563d3b6f7
+```
+
+Only the monorepo's own change in the copy stays, as a plain file:
+
+```scrut
+$ git ls-files vendor/a/i
+vendor/a/i/note.txt
+```
+
+The push of the copy is still on the monorepo's upstream, so the
+monorepo's own push is still rejected. That commit doesn't belong
+there: its tree is the old copy. Put the monorepo's `main` back over
+it, but only over that commit:
+
+```scrut
+$ git fetch -q https://git.example.com/m.git main &&
+>   git log -1 --format=%s FETCH_HEAD
+note in i
+```
+
+```scrut
+$ git push -q --force-with-lease=main:FETCH_HEAD https://git.example.com/m.git main
+```
+
+```scrut
+$ git -C "$UPSTREAM-m" log --format=%s main
+splice: pull vendor/a from main at c07f824
+note in i
+splice: pull vendor/a from main at 885fc31
+add vendor/a
+initial commit
+```
+
+That's the monorepo's own history again. Its `note in i` is the
+monorepo's commit that changed the copy, not the commit the copy's
+push made.
