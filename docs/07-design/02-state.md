@@ -1,7 +1,7 @@
 # State
 
 Shared sync state must survive history rewrites and use by other VCS tools.
-So that versioned state is kept apart from
+That versioned state is kept apart from
 [local upstream data](03-upstreams.md):
 
 <div align="center">
