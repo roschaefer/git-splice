@@ -17,7 +17,8 @@ a cycle is an endless tree of folders. The repeated
 ```
 
 **Not refused.** A recursive pull, and `pull --all`, stops at a copy
-of a splice it's inside, but nothing refuses a cycle. The stop comes
+of a splice it's inside when it reaches one, but nothing refuses a
+cycle, and a pull that names the copy pulls it. The stop comes
 one level late, since the monorepo has no `.splice` of its own: here,
 `vendor/a/i/` is a copy of the monorepo, but nothing above it has its
 id. Refusing an upstream URL that is one of the monorepo's remotes
@@ -25,7 +26,8 @@ would show it a level earlier, but it would also refuse harmless
 remotes, e.g. one kept from a `git subtree` workflow, and miss the
 same repository under another URL
 ([#86](https://github.com/roschaefer/git-splice/issues/86)). The way
-out is in the upstream: [remove the copy there](#the-way-out-remove-the-copy-upstream).
+out is in the upstream: [remove the copy there](#the-way-out-remove-the-copy-upstream),
+and undo a push of the copy.
 
 - **Monorepo** (published as `https://git.example.com/m.git`):
   `vendor/a/`, a splice of the upstream below.
@@ -180,3 +182,31 @@ Only the monorepo's own change in the copy stays, as a plain file:
 $ git ls-files vendor/a/i
 vendor/a/i/note.txt
 ```
+
+The push of the copy is still on the monorepo's upstream, so the
+monorepo's own push is still rejected. That commit doesn't belong
+there: its tree is the old copy. Put the monorepo's `main` back over
+it, but only over that commit:
+
+```scrut
+$ git fetch -q https://git.example.com/m.git main &&
+>   git log -1 --format=%s FETCH_HEAD
+note in i
+```
+
+```scrut
+$ git push -q --force-with-lease=main:FETCH_HEAD https://git.example.com/m.git main
+```
+
+```scrut
+$ git -C "$UPSTREAM-m" log --format=%s main
+splice: pull vendor/a from main at c07f824
+note in i
+splice: pull vendor/a from main at 885fc31
+add vendor/a
+initial commit
+```
+
+That's the monorepo's own history again. Its `note in i` is the
+monorepo's commit that changed the copy, not the commit the copy's
+push made.
