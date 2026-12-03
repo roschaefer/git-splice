@@ -24,7 +24,7 @@ with the outer upstream reached as `https://git.example.com/a.git`:
 $ build_scenario scenario_nested_splices https://git.example.com/b.git https://git.example.com/a.git
 ```
 
-The steps of [a rewrite below pulled from above](rewritten-below-pulled-above.md),
+The steps follow [a rewrite below pulled from above](rewritten-below-pulled-above.md),
 which draws each state: the inner upstream adds *c*, the outer upstream
 pulls it with *q*, and the monorepo with *p*.
 
@@ -94,13 +94,9 @@ more, and the fetch it suggests can't get it:
 
 ```scrut
 $ git splice rebuild vendor/a/b
-!!   b: synced commit 6719655 isn't available locally -- run 'git splice fetch b'
+!!   vendor/a/b: synced commit 6719655 isn't available locally -- run 'git splice fetch vendor/a/b'
 [1]
 ```
-
-The message names `b`, the folder in the outer upstream, not
-`vendor/a/b`; [#641](https://github.com/roschaefer/git-splice/pull/641)
-fixes that.
 
 ```scrut
 $ git splice fetch vendor/a/b
@@ -109,7 +105,7 @@ ok   vendor/a/b fetched
 
 ```scrut
 $ git splice rebuild vendor/a/b
-!!   b: synced commit 6719655 isn't available locally -- run 'git splice fetch b'
+!!   vendor/a/b: synced commit 6719655 isn't available locally -- run 'git splice fetch vendor/a/b'
 [1]
 ```
 
@@ -126,9 +122,11 @@ $ git splice status
 [1]
 ```
 
+That fetch is the one that didn't help above.
+
 ```scrut
 $ git splice push vendor/a/b
-!!   b: synced commit 6719655 isn't available locally -- run 'git splice fetch b'
+!!   vendor/a/b: synced commit 6719655 isn't available locally -- run 'git splice fetch vendor/a/b'
 !!   Failed: vendor/a/b
 [1]
 ```
