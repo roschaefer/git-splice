@@ -3,10 +3,11 @@
 A monorepo with five splices, each in a different state, on the
 monorepo's default branch.
 
-`status` gives every splice a line. Those that need something come first,
-most urgent first: diverged, then behind, then ahead. Those with nothing
-to do come last, after a blank line. A splice names its upstream branch
-only where it differs from the monorepo's, like `theme`'s `master`.
+These splices are independent; [nested splices stay together](../../05-nested-splices/01-nested-splices/02-three-levels/status-order.md).
+`status` gives every splice a line in stable path order. Labels show which
+need attention; quiet rows are dimmed when `color.status` colors the
+output. A splice names its upstream branch only where it differs from the
+monorepo's, like `theme`'s `master`.
 
 The other documents here show the same monorepo
 [on a feature branch](feature-branch.md),
@@ -49,10 +50,9 @@ ok   many-splices.drawio.svg: 17 commits, 20 arrows, 9 boxes, 5 lanes
 $ git splice status
 On branch main
 
-  ahead 1, behind 1  libs/store
+  up to date         libs/cli
   behind 2           libs/http
   ahead 1            libs/parser
-
-  up to date         libs/cli
+  ahead 1, behind 1  libs/store
   up to date         libs/theme -> master
 ```

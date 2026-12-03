@@ -220,7 +220,6 @@ On branch main
   ahead 2     vendor/a
   ahead 2     vendor/a/b
   ahead 1     vendor/a/b/c
-
   up to date  vendor/a/d
   up to date  vendor/a/e
 ```

@@ -59,9 +59,9 @@ ok   vendor/a/b/c fetched
 $ git splice status
 On branch main
 
-  behind 1  vendor/a/b/c -> development  branch inherited from vendor/a/b
   ahead 1   vendor/a -> tags/v1
   ahead 1   vendor/a/b -> development    tracked on main, local
+  behind 1  vendor/a/b/c -> development  branch inherited from vendor/a/b
 ```
 
 The effective branch is `development`, regardless of the unavailable
@@ -84,7 +84,6 @@ On branch main
 
   ahead 2     vendor/a -> tags/v1
   ahead 2     vendor/a/b -> development    tracked on main, local
-
   up to date  vendor/a/b/c -> development  branch inherited from vendor/a/b
 ```
 

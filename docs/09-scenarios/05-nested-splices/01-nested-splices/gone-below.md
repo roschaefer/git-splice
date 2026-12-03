@@ -105,7 +105,6 @@ ok   vendor/a/b fetched
 $ git splice status
 On branch main
 
-  ?? synced commit 95165ad isn't here  vendor/a/b  run 'git splice fetch vendor/a/b', or check that upstream has it
-
   up to date                           vendor/a
+  ?? synced commit 95165ad isn't here  vendor/a/b  run 'git splice fetch vendor/a/b', or check that upstream has it
 ```

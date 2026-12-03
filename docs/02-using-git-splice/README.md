@@ -63,9 +63,8 @@ $ echo "a new option" >>vendor/pkg-b/file.txt &&
 >   git splice status
 On branch feature
 
-  new, ahead 1                   vendor/pkg-b  push attempts to publish the branch
-
   unchanged, no upstream branch  vendor/pkg-a
+  new, ahead 1                   vendor/pkg-b  push attempts to publish the branch
 ```
 
 The monorepo's `feature` branch has moved ahead of `main`. Rebuilding the

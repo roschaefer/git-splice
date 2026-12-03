@@ -158,9 +158,8 @@ $ seed_bare_repo "$UPSTREAM" "upstream change" &&
 >   git splice status
 On branch main
 
-  behind 1    app-b/s
-
   up to date  app-a/s
+  behind 1    app-b/s
 ```
 
 The two folders are independent splices because they have different

@@ -90,8 +90,8 @@ $ echo "copy change" >vendor/a-copy/copy.txt &&
 $ git splice status
 On branch main
 
-  ahead 1, behind 1  vendor/a-copy  files differ from mirror vendor/a
   ahead 1            vendor/a       files differ from mirror vendor/a-copy
+  ahead 1, behind 1  vendor/a-copy  files differ from mirror vendor/a
 ```
 
 ![The tree: the monorepo at c; vendor/a/ at u, then dashed s'; vendor/a-copy/ at seed, then dashed c'](swapped-after-a-pull-before.drawio.svg)
@@ -131,8 +131,8 @@ path's history, which has it:
 $ git splice status
 On branch main
 
-  ahead 2  vendor/a-copy  files differ from mirror vendor/a
   ahead 2  vendor/a       files differ from mirror vendor/a-copy
+  ahead 2  vendor/a-copy  files differ from mirror vendor/a
 ```
 
 ```scrut

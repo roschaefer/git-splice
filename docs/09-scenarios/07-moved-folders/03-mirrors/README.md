@@ -78,8 +78,8 @@ $ git splice status
 On branch main
 
   up to date  third_party/a
-  up to date  vendor/a-copy
   up to date  vendor/a
+  up to date  vendor/a-copy
 ```
 
 You can also get the same id twice without copying anything: when two
@@ -107,8 +107,8 @@ $ git splice status
 On branch main
 
   behind 1    third_party/a
-  behind 1    vendor/a-copy  files differ from mirror vendor/a
   up to date  vendor/a       files differ from mirror vendor/a-copy
+  behind 1    vendor/a-copy  files differ from mirror vendor/a
 ```
 
 `status` says `vendor/a-copy/` is behind, the same as for `third_party/a/`,
@@ -139,9 +139,8 @@ $ git splice status
 On branch main
 
   behind 1    third_party/a
-
-  up to date  vendor/a-copy
   up to date  vendor/a
+  up to date  vendor/a-copy
 ```
 
 ### More than two mirrors
@@ -173,9 +172,9 @@ $ git splice status
 On branch main
 
   behind 2    third_party/a
-  behind 1    vendor/a-copy-2  files differ from mirror vendor/a
-  behind 1    vendor/a-copy    files differ from mirror vendor/a
   up to date  vendor/a         files differ from mirrors vendor/a-copy-2, vendor/a-copy
+  behind 1    vendor/a-copy    files differ from mirror vendor/a
+  behind 1    vendor/a-copy-2  files differ from mirror vendor/a
 ```
 
 `push` gives the same warning:
@@ -200,9 +199,9 @@ $ git splice status
 On branch main
 
   behind 2    third_party/a
-  behind 1    vendor/a-copy-2  files differ from mirrors vendor/a-copy, vendor/a
-  up to date  vendor/a-copy    files differ from mirror vendor/a-copy-2
   up to date  vendor/a         files differ from mirror vendor/a-copy-2
+  up to date  vendor/a-copy    files differ from mirror vendor/a-copy-2
+  behind 1    vendor/a-copy-2  files differ from mirrors vendor/a-copy, vendor/a
 ```
 
 A push doesn't move U(H), so a mirror that pushed a change has an older

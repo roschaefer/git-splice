@@ -103,9 +103,8 @@ ok   elsewhere-cloned-after-a-revert-below.drawio.svg: a tree of 3 rows
 $ git splice status
 On branch main
 
-  ?? synced commit 1a0d40f isn't here  vendor/a/b  run 'git splice fetch vendor/a/b', or check that upstream has it
-
   up to date                           vendor/a
+  ?? synced commit 1a0d40f isn't here  vendor/a/b  run 'git splice fetch vendor/a/b', or check that upstream has it
 ```
 
 The first monorepo still makes *c'*: a push of `vendor/a/b/` from there puts it upstream.

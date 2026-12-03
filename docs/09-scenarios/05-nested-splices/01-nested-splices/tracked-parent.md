@@ -46,7 +46,6 @@ $ git splice status
 On branch feature
 
   ahead 1     vendor/a -> main          tracked on feature, local
-
   up to date  vendor/a/b -> child-main  branch inherited from vendor/a
 ```
 
@@ -75,7 +74,6 @@ $ git splice status
 On branch feature
 
   ahead 1     vendor/a -> development    tracked on feature, local
-
   up to date  vendor/a/b -> development  branch inherited from vendor/a
 ```
 
@@ -99,7 +97,6 @@ $ git splice status
 On branch feature
 
   ahead 1     vendor/a -> development  tracked on feature, local
-
   up to date  vendor/a/b -> review     tracked on feature, local
 ```
 
@@ -118,7 +115,6 @@ $ git splice status
 On branch feature
 
   ahead 1     vendor/a -> development    tracked on feature, local
-
   up to date  vendor/a/b -> development  branch inherited from vendor/a
 ```
 
@@ -138,7 +134,6 @@ $ git splice status
 On branch feature
 
   ahead 1                        vendor/a -> development    tracked on feature, local
-
   unchanged, no upstream branch  vendor/a/b -> development  branch inherited from vendor/a
 ```
 

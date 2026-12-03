@@ -97,7 +97,6 @@ it, so the next push of `vendor/a/b/` brings it back:
 $ git splice status
 On branch main
 
-  ahead 1     vendor/a/b
-
   up to date  vendor/a
+  ahead 1     vendor/a/b
 ```

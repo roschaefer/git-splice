@@ -176,11 +176,10 @@ Now `a/c/` and `b/c/` are behind the library's upstream:
 $ git splice status
 On branch main
 
-  behind 1    a/c
-  behind 1    b/c
-
   up to date  a
+  behind 1    a/c
   up to date  b
+  behind 1    b/c
   up to date  c
 ```
 
@@ -249,9 +248,8 @@ $ git splice status
 On branch main
 
   ahead 1     a
-  ahead 1     b
-
   up to date  a/c
+  ahead 1     b
   up to date  b/c
   up to date  c
 ```

@@ -710,7 +710,9 @@ swap_splice_files() {
 # a's upstream pulls "b change" into b/, and so does the monorepo, with a
 # pull of a. Then b's upstream rewrites main: "b change" gives way to
 # "b change, reworded", and a's upstream records that instead. The next
-# pull of a takes b's record across the rewrite in one commit.
+# pull of a takes b's record across the rewrite in one commit. With an
+# argument, that commit also appends it to b's other.txt: a change of a's
+# upstream's own to b.
 b_rewritten_in_upstream_a() {
   scenario_nested_splices "$monorepo" "$upstream"
   seed_bare_repo "$upstream_b" "b change" main other.txt
@@ -726,6 +728,9 @@ b_rewritten_in_upstream_a() {
   cd "$a_work"
   git fetch -q "$upstream_b" main
   git show FETCH_HEAD:other.txt >b/other.txt
+  if [ $# -gt 0 ]; then
+    echo "$1" >>b/other.txt
+  fi
   git config --file b/.splice splice.commit "$rewritten"
   git commit -q -am "take b's rewritten main"
   git push -q origin main
@@ -740,6 +745,14 @@ b_rewritten_in_upstream_a() {
   run splice rebuild vendor/a/b
   [ "$status" -eq 0 ]
   [ "$output" = "$rewritten" ]
+}
+
+@test "nested: a pull of a that takes b across a rewrite of b's upstream, with a change of a's upstream's own to b, is refused under b's path in the monorepo" {
+  b_rewritten_in_upstream_a "a's own edit"
+  run splice rebuild vendor/a/b
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"!!   vendor/a/b: "*", which the upstream rewrote from "*", and has changes of its own"* ]]
+  [[ "$output" != *"b/.splice can't be read"* ]]
 }
 
 @test "nested: a change to b after a pull of a that took b across a rewrite of b's upstream is pushed on top of the rewritten commit, without the rewritten-away one" {

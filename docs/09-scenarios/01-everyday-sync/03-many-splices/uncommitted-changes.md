@@ -3,7 +3,8 @@
 `status`, like every command, reads the splices from the last commit, and
 `push` only sends what is committed. So uncommitted changes in a splice's
 folder need attention even where the splice itself has nothing
-to do: such a splice moves up, out of the quiet group, with a note.
+to do. A note marks those changes and the row is no longer dimmed, while
+its position in the tree stays the same.
 
 ## Output
 
@@ -31,10 +32,9 @@ $ echo "more work" >> libs/parser/file.txt
 $ git splice status
 On branch main
 
-  ahead 1, behind 1  libs/store
+  up to date         libs/cli     uncommitted changes
   behind 2           libs/http
   ahead 1            libs/parser  uncommitted changes
-  up to date         libs/cli     uncommitted changes
-
+  ahead 1, behind 1  libs/store
   up to date         libs/theme -> master
 ```

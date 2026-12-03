@@ -100,8 +100,8 @@ path still has its own history. Both read as an ordinary push, and
 $ git splice status
 On branch main
 
-  ahead 2  vendor/a-copy  files differ from mirror vendor/a
   ahead 2  vendor/a       files differ from mirror vendor/a-copy
+  ahead 2  vendor/a-copy  files differ from mirror vendor/a
 ```
 
 ```scrut
@@ -152,8 +152,8 @@ around:
 $ git splice status
 On branch main
 
-  ahead 2, behind 2  vendor/a-copy  files differ from mirror vendor/a
   up to date         vendor/a       files differ from mirror vendor/a-copy
+  ahead 2, behind 2  vendor/a-copy  files differ from mirror vendor/a
 ```
 
 ```scrut
