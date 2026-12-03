@@ -1,9 +1,14 @@
 //! Logging, failures and running git.
 
+use std::collections::HashMap;
+use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::process::{Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{LazyLock, Mutex};
+
+use crate::rebuild_cache::is_id;
 
 /// How a step failed, after it printed why.
 #[derive(Debug, Clone, PartialEq)]
@@ -109,6 +114,7 @@ pub struct Git {
     command: Command,
     input: Option<Vec<u8>>,
     quiet: bool,
+    cached: bool,
 }
 
 pub fn git(args: &[&str]) -> Git {
@@ -118,13 +124,56 @@ pub fn git(args: &[&str]) -> Git {
         command,
         input: None,
         quiet: QUIET.load(Ordering::Relaxed),
+        cached: false,
     }
 }
+
+/// A command's arguments, in the directory it ran in.
+type CacheKey = (PathBuf, Vec<OsString>);
+
+/// A command's status and stdout.
+type Answer = (ExitStatus, Vec<u8>);
+
+/// The answer of each successful cached command.
+static CACHE: LazyLock<Mutex<HashMap<CacheKey, Answer>>> = LazyLock::new(Default::default);
 
 impl Git {
     pub fn env(mut self, key: &str, value: impl AsRef<std::ffi::OsStr>) -> Self {
         self.command.env(key, value);
         self
+    }
+
+    /// Answers from an earlier run with the same arguments in the same
+    /// directory, if that succeeded. Only for a command whose answer can't
+    /// change while git-splice runs: one about objects named by their ids,
+    /// not about refs, the index or the worktree. A failure isn't kept: an
+    /// object missing now can be written later.
+    pub fn cached(mut self) -> Self {
+        self.cached = true;
+        self
+    }
+
+    /// [`Git::cached`] if each of <revs> is an object id, or its first parent
+    /// (<id>^1), not a name such as HEAD that can point elsewhere later.
+    pub fn cached_if_ids(self, revs: &[&str]) -> Self {
+        if revs
+            .iter()
+            .all(|rev| is_id(rev.strip_suffix("^1").unwrap_or(rev)))
+        {
+            self.cached()
+        } else {
+            self
+        }
+    }
+
+    fn cache_key(&self) -> Option<CacheKey> {
+        let plain = self.cached && self.input.is_none() && self.command.get_envs().next().is_none();
+        plain.then(|| {
+            (
+                std::env::current_dir().unwrap_or_default(),
+                self.command.get_args().map(OsString::from).collect(),
+            )
+        })
     }
 
     pub fn input(mut self, input: impl Into<Vec<u8>>) -> Self {
@@ -146,7 +195,21 @@ impl Git {
         }
     }
 
-    fn capture(mut self) -> Option<(ExitStatus, Vec<u8>)> {
+    fn capture(self) -> Option<(ExitStatus, Vec<u8>)> {
+        let Some(key) = self.cache_key() else {
+            return self.spawn_and_capture();
+        };
+        if let Some(answer) = CACHE.lock().unwrap().get(&key) {
+            return Some(answer.clone());
+        }
+        let answer = self.spawn_and_capture()?;
+        if answer.0.success() {
+            CACHE.lock().unwrap().insert(key, answer.clone());
+        }
+        Some(answer)
+    }
+
+    fn spawn_and_capture(mut self) -> Option<(ExitStatus, Vec<u8>)> {
         let stderr = self.stderr();
         self.command.stdout(Stdio::piped()).stderr(stderr);
         self.command.stdin(if self.input.is_some() {
@@ -193,6 +256,9 @@ impl Git {
 
     /// Whether it succeeds, its stdout gone.
     pub fn ok(mut self) -> bool {
+        if self.cached {
+            return self.bytes().is_some();
+        }
         let stderr = self.stderr();
         self.command.stdout(Stdio::null()).stderr(stderr);
         self.capture_status().is_some_and(|status| status.success())
@@ -689,5 +755,80 @@ pub(crate) mod test_repo {
             assert!(String::from_utf8_lossy(&output.stderr)
                 .contains("intentional repository assertion failure"));
         }
+    }
+}
+
+#[cfg(test)]
+mod cache_tests {
+    use super::git;
+    use super::test_repo::{git as setup, with_repository};
+
+    #[test]
+    fn a_cached_command_answers_again_without_asking_git() {
+        with_repository(|| {
+            setup(&["config", "splice.test", "before"]);
+            let read = || git(&["config", "--get", "splice.test"]).cached().out();
+            assert_eq!(read().as_deref(), Some("before"));
+            setup(&["config", "splice.test", "after"]);
+            assert_eq!(read().as_deref(), Some("before"));
+        });
+    }
+
+    #[test]
+    fn a_cached_command_that_failed_asks_git_again() {
+        with_repository(|| {
+            std::fs::write("file", "content").unwrap();
+            let object = setup(&["hash-object", "file"]);
+            let exists = || git(&["cat-file", "-e", &object]).cached().q().ok();
+            assert!(!exists());
+            setup(&["hash-object", "-w", "file"]);
+            assert!(exists());
+        });
+    }
+
+    #[test]
+    fn a_command_about_a_name_like_head_is_not_cached() {
+        with_repository(|| {
+            setup(&["commit", "-q", "--allow-empty", "-m", "first"]);
+            let head = || git(&["rev-parse", "HEAD"]).cached_if_ids(&["HEAD"]).out();
+            let first = head();
+            setup(&["commit", "-q", "--allow-empty", "-m", "second"]);
+            assert_ne!(head(), first);
+        });
+    }
+
+    #[test]
+    fn a_command_about_an_object_id_or_its_first_parent_is_cached() {
+        with_repository(|| {
+            setup(&["commit", "-q", "--allow-empty", "-m", "first"]);
+            setup(&["commit", "-q", "--allow-empty", "-m", "second"]);
+            let id = setup(&["rev-parse", "HEAD"]);
+            let parent = format!("{id}^1");
+            let read = || {
+                git(&["config", "--get", "splice.test"])
+                    .cached_if_ids(&[&id, &parent])
+                    .out()
+            };
+            setup(&["config", "splice.test", "before"]);
+            assert_eq!(read().as_deref(), Some("before"));
+            setup(&["config", "splice.test", "after"]);
+            assert_eq!(read().as_deref(), Some("before"));
+        });
+    }
+
+    #[test]
+    fn a_command_with_its_own_environment_is_not_cached() {
+        with_repository(|| {
+            let read = |value: &str| {
+                git(&["config", "--get", "splice.test"])
+                    .env("GIT_CONFIG_COUNT", "1")
+                    .env("GIT_CONFIG_KEY_0", "splice.test")
+                    .env("GIT_CONFIG_VALUE_0", value)
+                    .cached()
+                    .out()
+            };
+            assert_eq!(read("one").as_deref(), Some("one"));
+            assert_eq!(read("two").as_deref(), Some("two"));
+        });
     }
 }

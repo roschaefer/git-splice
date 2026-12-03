@@ -239,6 +239,7 @@ fn read_state_file(
 ) -> Result<StateFile, Unreadable> {
     let blob = format!("{tree}:{file}");
     let Some((status, output)) = git(&["config", "--blob", &blob, "--list", "-z"])
+        .cached_if_ids(&[tree])
         .q()
         .bytes_and_status()
     else {
@@ -401,9 +402,11 @@ fn read_splice(tree: &str, rev: &str, file: &str) -> ReadSplice {
 /// The folder's tree in commit <rev>, if there's a folder there.
 pub fn folder_tree(rev: &str, path: &str) -> Option<String> {
     let object = git(&["rev-parse", "--verify", "--quiet", &format!("{rev}:{path}")])
+        .cached_if_ids(&[rev])
         .q()
         .out()?;
-    (git(&["cat-file", "-t", &object]).out().as_deref() == Some("tree")).then_some(object)
+    let kind = git(&["cat-file", "-t", &object]).cached().out();
+    (kind.as_deref() == Some("tree")).then_some(object)
 }
 
 /// Value <key> of splice <path>'s state file as committed in <rev>, or nothing.
@@ -415,6 +418,7 @@ pub fn splice_config(path: &str, key: &str, rev: &str) -> String {
         "--get",
         &format!("splice.{key}"),
     ])
+    .cached_if_ids(&[rev])
     .q()
     .out()
     .unwrap_or_default()
@@ -437,6 +441,7 @@ pub fn upstream_config_in(rev: &str, path: &str, name: &str, key: &str) -> Strin
         "--get",
         &format!("upstream.{name}.{key}"),
     ])
+    .cached_if_ids(&[rev])
     .q()
     .out()
     .unwrap_or_default()
@@ -449,6 +454,7 @@ pub fn splice_above_in(rev: &str, path: &str) -> Option<String> {
     while let Some((above, _)) = dir.rsplit_once('/') {
         dir = above;
         if git(&["cat-file", "-e", &format!("{rev}:{dir}/{STATE_FILE}")])
+            .cached_if_ids(&[rev])
             .q()
             .ok()
         {
@@ -460,6 +466,7 @@ pub fn splice_above_in(rev: &str, path: &str) -> Option<String> {
 
 pub fn commit_here(commit: &str) -> bool {
     git(&["cat-file", "-e", &format!("{commit}^{{commit}}")])
+        .cached_if_ids(&[commit])
         .q()
         .ok()
 }
@@ -485,11 +492,14 @@ pub fn commit_of(rev: &str) -> Option<String> {
         "--quiet",
         &format!("{rev}^{{commit}}"),
     ])
+    .cached_if_ids(&[rev])
     .out()
 }
 
 pub fn tree_of(rev: &str) -> Option<String> {
-    git(&["rev-parse", &format!("{rev}^{{tree}}")]).out()
+    git(&["rev-parse", &format!("{rev}^{{tree}}")])
+        .cached_if_ids(&[rev])
+        .out()
 }
 
 pub fn ref_exists(reference: &str) -> bool {
@@ -1003,6 +1013,7 @@ impl<'context> Repo<'context> {
             "--",
             &spec,
         ])
+        .cached_if_ids(&[base, commit])
         .q()
         .bytes()?;
         Some(nul_fields(&output))

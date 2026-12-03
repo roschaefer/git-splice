@@ -96,6 +96,7 @@ fn copy_commit(source: &str, tree: &str, parents: &[String]) -> Res<String> {
     // the message comes out byte for byte as split copies it.
     let format = format!("--pretty=format:{COPY_FORMAT}");
     let output = encoded_git(&["log", "-1", "--no-show-signature", &format, source])
+        .cached_if_ids(&[source])
         .bytes()
         .ok_or(Fail::Soft)?;
     let fields: Vec<&[u8]> = output.splitn(7, |&byte| byte == 0).collect();
@@ -142,6 +143,7 @@ fn lower_of(range: &str) -> &str {
 
 pub fn has_parent(rev: &str) -> bool {
     git(&["rev-parse", "--verify", "--quiet", &format!("{rev}^1")])
+        .cached_if_ids(&[rev])
         .q()
         .ok()
 }
@@ -161,6 +163,7 @@ fn splice_last_sync(path: &str, rev: &str) -> String {
         "--",
         &spec,
     ])
+    .cached_if_ids(&[rev])
     .out()
     .unwrap_or_default()
 }
@@ -170,6 +173,7 @@ fn splice_last_sync(path: &str, rev: &str) -> String {
 /// real one into one.
 fn refuse_shallow_start(name: &str, commit: &str) -> Res<()> {
     let shallow = git(&["rev-parse", "--git-path", "shallow"])
+        .cached()
         .out()
         .unwrap_or_default();
     let cut_off =
@@ -229,6 +233,7 @@ fn moved_from(rev: &str, path: &str) -> Moved {
         "--",
         &spec,
     ])
+    .cached_if_ids(&[rev])
     .bytes()
     .unwrap_or_default();
     let mut candidates: Vec<String> = Vec::new();
@@ -360,6 +365,7 @@ fn first_record(path: &str, upper: &str, synced: &str) -> Option<Record> {
             "--",
             &spec,
         ])
+        .cached_if_ids(&[&upper])
         .out()
         .unwrap_or_default();
         let commit = recorded.lines().next()?.to_string();
@@ -1176,6 +1182,7 @@ impl Repo<'_> {
             "--",
             &spec,
         ])
+        .cached_if_ids(&[lower_of(range), upper_of(range)])
         .bytes()
         .ok_or(Fail::Soft)?;
         let fields: Vec<&[u8]> = output.split(|&byte| byte == 0).collect();
@@ -1295,14 +1302,22 @@ fn goes_on_from(child: &str, before: &str, rev: &str) -> bool {
 fn first_parent_reaches(rev: &str, ancestor: &str) -> bool {
     let range = format!("{ancestor}..{rev}");
     let oldest = git(&["rev-list", "--first-parent", "--reverse", &range])
+        .cached_if_ids(&[ancestor, rev])
         .out()
         .unwrap_or_default();
     let Some(oldest) = oldest.lines().next() else {
         return false;
     };
     git(&["rev-parse", "--verify", "--quiet", &format!("{oldest}^1")])
+        .cached_if_ids(&[oldest])
         .out()
-        .is_some_and(|parent| parent == git(&["rev-parse", ancestor]).out().unwrap_or_default())
+        .is_some_and(|parent| {
+            parent
+                == git(&["rev-parse", ancestor])
+                    .cached_if_ids(&[ancestor])
+                    .out()
+                    .unwrap_or_default()
+        })
 }
 
 /// Whether a commit after <before> up to <rev> changed the .splice of a
@@ -1318,7 +1333,10 @@ fn synced_above_between(child: &str, before: &str, rev: &str) -> bool {
     let range = format!("{before}..{rev}");
     let mut args = vec!["rev-list", "--count", &range, "--"];
     args.extend(specs.iter().map(String::as_str));
-    git(&args).out().is_none_or(|count| count != "0")
+    git(&args)
+        .cached_if_ids(&[before, rev])
+        .out()
+        .is_none_or(|count| count != "0")
 }
 
 #[cfg(test)]

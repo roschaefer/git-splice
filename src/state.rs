@@ -200,6 +200,7 @@ pub const REGULAR_FILE: &str = "100644";
 pub fn state_blob_in(path: &str, rev: &str, settings: &[(&str, &str)]) -> Res<String> {
     let file = contained(Temp::new())?;
     let current = git(&["cat-file", "blob", &format!("{rev}:{path}/{STATE_FILE}")])
+        .cached_if_ids(&[rev])
         .q()
         .bytes()
         .unwrap_or_default();
