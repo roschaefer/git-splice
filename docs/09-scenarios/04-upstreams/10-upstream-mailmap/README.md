@@ -3,12 +3,13 @@
 > **Limitation.** This page shows behaviour `git-splice` keeps on purpose, and the way out. See [known bugs and limitations](../../99-known-bugs.md#limitations).
 
 Upstream's `.mailmap` maps an author's old address to their name. Git
-reads a `.mailmap` only at the top of a repository, which upstream's is
-in its own repository, but not in a splice's folder. The monorepo's
+reads a `.mailmap` only at the top of a repository: upstream's sits there
+in its own repository, but in a folder in the monorepo. The monorepo's
 history holds only its own commits, so the `.mailmap` would only matter
-for upstream's commits, which the monorepo reaches under `refs/splices/`:
-there, `git log` shows the old address, and so does `git splice log`.
-`mailmap.blob` names upstream's `.mailmap` for one `git log`.
+for upstream's commits, which the monorepo reaches under `refs/splices/`.
+There, `git log` shows the old address, and `mailmap.blob` names
+upstream's `.mailmap` for one `git log`. `git splice log` shows the old
+address too, and takes no `.mailmap`.
 
 - **Monorepo, on `main`**: one commit.
 - **Upstream** (`$UPSTREAM`, reached as `https://git.example.com/a.git`):
@@ -32,7 +33,8 @@ $ build_scenario scenario_upstream_mailmap
 In a clone of upstream, `git log` reads its `.mailmap`:
 
 ```scrut
-$ git -C .. clone -q https://git.example.com/a.git a-dev && git -C ../a-dev log --format='%aN <%aE>  %s'
+$ git -C .. clone -q https://git.example.com/a.git a-dev &&
+>   git -C ../a-dev log --format='%aN <%aE>  %s'
 Ann Lee <ann@example.com>  add .mailmap
 Ann Lee <ann@example.com>  one
 ```
@@ -85,7 +87,9 @@ Ann Lee <ann@example.com>  one
 Ann commits upstream again from the old address:
 
 ```scrut
-$ echo two >>../a-dev/file.txt && git -C ../a-dev -c user.name=ann -c user.email=ann@old.example.com commit -q -am two && git -C ../a-dev push -q origin main
+$ echo two >>../a-dev/file.txt &&
+>   git -C ../a-dev -c user.name=ann -c user.email=ann@old.example.com commit -q -am two &&
+>   git -C ../a-dev push -q origin main
 ```
 
 ```scrut
