@@ -31,28 +31,22 @@ $ git splice push --help | check-help section description
 In the [walkthrough's repositories](../01-getting-started/02-walkthrough.md), `vendor/pkg-a/` starts
 one commit behind. Pull it to start from an up-to-date splice:
 
-<!-- example: push-pull -->
 ```scrut
 $ git splice pull vendor/pkg-a >/dev/null
 ```
-<!-- /example -->
 
 Then commit a local change:
 
-<!-- example: push-local-fix -->
 ```scrut
 $ echo "a local fix" >>vendor/pkg-a/file.txt && git commit -qam "pkg-a: a local fix"
 ```
-<!-- /example -->
 
 Push it upstream:
 
-<!-- example: push-first -->
 ```scrut
 $ git splice push vendor/pkg-a
 ok   vendor/pkg-a: pushed 2d02eb8 to main
 ```
-<!-- /example -->
 
 The upstream got the commit, with the monorepo commit's message and
 author:
@@ -145,17 +139,14 @@ $ git splice push --help | check-help option --rebuilt-commit
 The next change names an internal ticket in its message, which shouldn't
 go upstream:
 
-<!-- example: push-internal-commit -->
 ```scrut
 $ echo "a parser fix" >>vendor/pkg-a/file.txt && git commit -qam "pkg-a: fix INTERNAL-123"
 ```
-<!-- /example -->
 
 [`rebuild`](10-rebuild.md) prints the commit `push` would send. Check it out
 in a worktree of its own, since it has the upstream's layout, and reword
 it there:
 
-<!-- example: push-edit-worktree -->
 ```scrut
 $ export rebuilt=$(git splice rebuild vendor/pkg-a)
 ```
@@ -179,7 +170,6 @@ $ export edited=$(git rev-parse HEAD)
 ```scrut
 $ cd ../monorepo
 ```
-<!-- /example -->
 
 `--rebuilt-commit` pushes the edited commit instead of the rebuild. It
 refuses a commit whose files differ from the folder's, or that doesn't
@@ -188,7 +178,6 @@ commits the upstream already has. The rest of its history goes upstream
 as it is, as with `git push`. [`log`](03-log.md) lists the commit with
 the ticket before the push, and nothing to publish after it:
 
-<!-- example: push-rebuilt-commit -->
 ```scrut
 $ git splice log vendor/pkg-a
 ===  vendor/pkg-a (main)
@@ -204,7 +193,6 @@ ok   vendor/pkg-a: pushed f3dbe32 to main
 ```scrut
 $ git splice log vendor/pkg-a
 ```
-<!-- /example -->
 
 Like every push, it records no sync point, and the monorepo still has
 the original commit. Pull with `--bump` before the next change to the
@@ -212,7 +200,6 @@ splice, as `push` reminds you: the folder has the pushed commit's files,
 so the pull records it as the synced commit, and later pushes build on
 it:
 
-<!-- example: push-bump -->
 ```scrut
 $ git splice pull --bump vendor/pkg-a
 ok   vendor/pkg-a fetched
@@ -222,7 +209,6 @@ ok   vendor/pkg-a: recorded f3dbe32 as the synced commit -- the folder already h
 ```scrut
 $ git worktree remove ../edited
 ```
-<!-- /example -->
 
 Why pull right away, and what `push` checks:
 [edited-before-push](../09-scenarios/06-rewritten-history/01-edited-before-push/README.md).

@@ -31,7 +31,6 @@ $ git branch before-lib
 The monorepo has 40 commits. Without `--squash`, `add` fetches the
 library and merges it into the monorepo:
 
-<!-- example: subtree-add -->
 ```scrut
 $ git rev-list --count HEAD
 40
@@ -45,12 +44,10 @@ From $COMPARISON/upstream/lib
  * branch            main       -> FETCH_HEAD
 Added dir 'vendor/lib'
 ```
-<!-- /example -->
 
 The merge brings in all of the library's commits. The monorepo had 40,
 now it has 71:
 
-<!-- example: subtree-history -->
 ```scrut
 $ git rev-list --count HEAD
 71
@@ -64,7 +61,6 @@ $ git log --graph --format=%s -4
 | * lib commit 29
 | * lib commit 28
 ```
-<!-- /example -->
 
 The monorepo doesn't need those 30 commits: it uses the library, it
 doesn't develop it.
@@ -113,7 +109,6 @@ $ cd ../monorepo && git switch -q -c squashed before-lib
 `add` merges a single commit with the library's files, so the 40 commits
 become 42, not 71:
 
-<!-- example: subtree-squash -->
 ```scrut
 $ git rev-list --count HEAD
 40
@@ -132,7 +127,6 @@ Added dir 'vendor/lib'
 $ git rev-list --count HEAD
 42
 ```
-<!-- /example -->
 
 It's still a merge: *q* (`Squashed 'vendor/lib/' content from commit
 bafd496`) has the library's files and no parents, and the merge *s*
@@ -155,14 +149,12 @@ ok   git-subtree-squash-add.drawio.svg: 3 commits, 3 arrows, 1 boxes
 
 Two fixes to the library, *c* and *e*, between app commits *b* and *d*:
 
-<!-- example: subtree-fixes -->
 ```scrut
 $ echo "app commit 41" >>app/main.txt && git commit -q -a -m "app commit 41" &&
 >   echo "lib fix 1" >>vendor/lib/src/parse.txt && git commit -q -a -m "lib fix 1" &&
 >   echo "app commit 42" >>app/main.txt && git commit -q -a -m "app commit 42" &&
 >   echo "lib fix 2" >>vendor/lib/src/parse.txt && git commit -q -a -m "lib fix 2"
 ```
-<!-- /example -->
 
 <div align="center">
 
@@ -221,7 +213,6 @@ back.
 starting point for the next `split`. The merge's message names the
 monorepo commit it starts from, `lib fix 2`, as `git-subtree-mainline:`:
 
-<!-- example: subtree-rejoin -->
 ```scrut
 $ git subtree split --rejoin --squash --prefix=vendor/lib
 Merge made by the 'ort' strategy.
@@ -240,7 +231,6 @@ git-subtree-split: 48108daa0f798109c3e672ed47a7de6204cf4e02
 $ git log --oneline -1 HEAD^
 9d3cc60 lib fix 2
 ```
-<!-- /example -->
 
 `48108da` is the library commit with the two fixes, the same one
 `git splice push` makes [below](#with-git-splice-the-walk-starts-at-b). It comes

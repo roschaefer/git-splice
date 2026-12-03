@@ -82,7 +82,6 @@ In the drawing, R and T meet at *k*. R adds *b'* and *d'*, which a push
 would send, and T adds *l*, *m* and *n*, which a pull would bring in.
 [`log`](../06-command-reference/03-log.md) lists them:
 
-<!-- example: sync-status -->
 ```scrut
 $ git splice status
 On branch main
@@ -99,7 +98,6 @@ $ git splice log lib
 > d34c417 m  (Test <test@example.com>)
 > 5ba0fc7 l  (Test <test@example.com>)
 ```
-<!-- /example -->
 
 U(H) and T may be missing: right after `init`, there's no U(H) yet, and R
 starts as a root commit. T is missing when no upstream branch is recorded
@@ -156,13 +154,11 @@ tree without `.splice` and keeps the original author, dates and message.
 
 Pulling the upstream creates commit *e* in the next diagram:
 
-<!-- example: sync-pull -->
 ```scrut
 $ git splice pull -m e lib
 ok   lib fetched
 ok   lib: pulled df79a48
 ```
-<!-- /example -->
 
 <div align="center">
 
@@ -178,7 +174,6 @@ The rebuild preserves both histories: *e'* merges the unpushed changes
 ending at *d'* with the pulled history ending at *n*. R now contains T,
 so there's nothing left to pull, and three commits to push:
 
-<!-- example: sync-pull-log -->
 ```scrut
 $ git splice log lib
 ===  lib (main)
@@ -186,7 +181,6 @@ $ git splice log lib
 < d4da194 d  (Test <test@example.com>)
 < 9ec734f b  (Test <test@example.com>)
 ```
-<!-- /example -->
 
 The [scenario](../09-scenarios/01-everyday-sync/01-sync-model/01-after-pull/README.md)
 builds this state.
@@ -197,7 +191,6 @@ A push sends *b'*, *d'* and *e'*. B and U(B) stay where they are until
 [`git splice pull --bump`](../04-advanced-workflows/03-bump.md) records *e'* as U(H),
 in a new commit *f*:
 
-<!-- example: sync-push-bump -->
 ```scrut
 $ git splice push lib
 ok   lib: pushed 8430dba to main
@@ -215,7 +208,6 @@ On branch main
 
   up to date  lib
 ```
-<!-- /example -->
 
 <div align="center">
 

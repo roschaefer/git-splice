@@ -31,24 +31,20 @@ In the [walkthrough's repositories](../01-getting-started/02-walkthrough.md), pu
 then add a local commit. The rebuild puts that commit on the upstream's
 history:
 
-<!-- example: rebuild-local-fix -->
 ```scrut
 $ git splice pull vendor/pkg-a >/dev/null &&
 >   echo "a local fix" >>vendor/pkg-a/file.txt &&
 >   git commit -qam "pkg-a: a local fix"
 ```
-<!-- /example -->
 
 `rebuild` returns that upstream-shaped history:
 
-<!-- example: rebuild-log -->
 ```scrut
 $ git log --oneline "$(git splice rebuild vendor/pkg-a)"
 2d02eb8 pkg-a: a local fix
 703b936 pkg-a: a second commit, after the clone
 9bb866a pkg-a: seed
 ```
-<!-- /example -->
 
 ## Using the rebuild
 

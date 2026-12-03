@@ -23,7 +23,6 @@ $ source "$TESTDIR/../scrut-setup.sh"
 Adding the submodule clones the library into `vendor/lib`. The commit
 creates two entries: `.gitmodules`, and `vendor/lib` with mode `160000`:
 
-<!-- example: submodule-add -->
 ```scrut
 $ git submodule add \
 >   https://git.example.com/lib.git vendor/lib
@@ -38,13 +37,11 @@ $ git commit -m "add lib as a submodule"
  create mode 100644 .gitmodules
  create mode 160000 vendor/lib
 ```
-<!-- /example -->
 
 The commit's tree has files for `.gitmodules` and the app, but at
 `vendor/lib` only the library's commit. `.gitmodules` maps that path to
 the library's URL:
 
-<!-- example: submodule-gitlink -->
 ```scrut
 $ git ls-tree -r --abbrev=7 HEAD
 100644 blob 02c4ddb	.gitmodules
@@ -58,7 +55,6 @@ $ cat .gitmodules
 	path = vendor/lib
 	url = https://git.example.com/lib.git
 ```
-<!-- /example -->
 
 ## Where a submodule keeps its state
 
@@ -132,7 +128,6 @@ Each worktree adds its own index, pointer file and repository, see
 You fix the library and use the fix in the app, in one go. `status` names
 the changed app file, but only the submodule, not the file in it:
 
-<!-- example: submodule-status -->
 ```scrut
 $ echo "fix" >>vendor/lib/src/parse.txt
 ```
@@ -146,17 +141,14 @@ $ git status --short
  M app/main.txt
  m vendor/lib
 ```
-<!-- /example -->
 
 Committing takes two commits, in two repositories. The monorepo's commit
 records only that the gitlink moved:
 
-<!-- example: submodule-commit -->
 ```scrut
 $ git -C vendor/lib commit -q -a -m "fix parse()" &&
 >   git commit -q -a -m "app: call parse()"
 ```
-<!-- /example -->
 
 ```scrut
 $ git show --stat --format=%s
@@ -182,7 +174,6 @@ library's own repository has one. Other commands stop at the folder too:
 `grep` counts the app's 40 lines, and the library's 30 only with
 `--recurse-submodules`, and `blame` doesn't know the file:
 
-<!-- example: submodule-log -->
 ```scrut
 $ git log --oneline -- vendor/lib/src/parse.txt
 ```
@@ -208,7 +199,6 @@ $ git blame vendor/lib/src/parse.txt
 fatal: no such path 'vendor/lib/src/parse.txt' in HEAD
 [128]
 ```
-<!-- /example -->
 
 `ls-files` lists only the folder:
 
@@ -283,7 +273,6 @@ The monorepo's commit points at a library commit that only exists in this
 clone. Push the monorepo first, and colleagues get a commit they can't
 check out:
 
-<!-- example: submodule-clone -->
 ```scrut
 $ git init -q --bare ../origin.git && git push -q ../origin.git main
 ```
@@ -294,11 +283,9 @@ fatal: remote error: upload-pack: not our ref a6152f5cee8b2bfd6b5dfc7bbb2bf5d8a7
 fatal: Fetched in submodule path 'vendor/lib', but it did not contain a6152f5cee8b2bfd6b5dfc7bbb2bf5d8a7562325. Direct fetching of that commit failed.
 [128]
 ```
-<!-- /example -->
 
 The library's commit has to be pushed first:
 
-<!-- example: submodule-push-first -->
 ```scrut
 $ git -C vendor/lib push -q &&
 >   rm -rf ../colleague &&
@@ -306,7 +293,6 @@ $ git -C vendor/lib push -q &&
 >   echo cloned
 cloned
 ```
-<!-- /example -->
 
 Here the submodule was on `main`, because `git submodule add` cloned it.
 In the colleague's clone, `git submodule update` checked out the
@@ -331,7 +317,6 @@ submodule stays empty there, and each worktree initializes its submodules
 on its own, with its own clone of the library, under
 `.git/worktrees/<name>/modules/`:
 
-<!-- example: submodule-worktree -->
 ```scrut
 $ git worktree add -q ../feature -b feature && ls -A ../feature/vendor/lib
 ```
@@ -345,7 +330,6 @@ $ cd ../feature && git submodule status
 $ git submodule update -q --init && cat vendor/lib/.git
 gitdir: ../../../monorepo/.git/worktrees/feature/modules/vendor/lib
 ```
-<!-- /example -->
 
 The submodule's own repository, with its own `.git/config`, is separate
 in each worktree. But the monorepo's settings for the submodule,
@@ -353,7 +337,6 @@ in each worktree. But the monorepo's settings for the submodule,
 which all worktrees share. A change in one worktree changes the others.
 And Git refuses to remove a worktree that has submodules:
 
-<!-- example: submodule-worktree-shared -->
 ```scrut
 $ cd ../feature &&
 >   git config submodule.vendor/lib.url \
@@ -370,7 +353,6 @@ $ git worktree remove ../feature
 fatal: working trees containing submodules cannot be moved or removed
 [128]
 ```
-<!-- /example -->
 
 It refuses to move it too, and removes it only with `--force`:
 
