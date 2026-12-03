@@ -78,8 +78,9 @@ and status changes leave the tree in the same order.
 $ git splice status --help | check-help section output
     Every splice gets a line in stable tree order, parents before children.
     By default, paths are alphabetical; explicit paths keep their given
-    order within each level. Status changes do not reorder the tree.
-    "!!" and "??" mark problems, and quiet rows are dimmed in a terminal.
+    order among siblings. Status changes do not reorder the tree. "!!"
+    and "??" mark problems, and quiet rows are dimmed when color.status
+    colors the output.
 
     Like 'git status' against its upstream branch, it counts commits:
     "ahead" is how many 'git splice push' would publish, "behind" how many

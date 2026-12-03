@@ -5,9 +5,9 @@ monorepo's default branch.
 
 These splices are independent; [nested splices stay together](../../05-nested-splices/01-nested-splices/02-three-levels/status-order.md).
 `status` gives every splice a line in stable path order. Labels show which
-need attention; quiet rows are dimmed in a terminal. A splice names its
-upstream branch only where it differs from the monorepo's, like `theme`'s
-`master`.
+need attention; quiet rows are dimmed when `color.status` colors the
+output. A splice names its upstream branch only where it differs from the
+monorepo's, like `theme`'s `master`.
 
 The other documents here show the same monorepo
 [on a feature branch](feature-branch.md),
