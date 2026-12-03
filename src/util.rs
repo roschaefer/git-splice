@@ -8,7 +8,7 @@ use std::process::{Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{LazyLock, Mutex};
 
-use crate::rebuild_cache::is_id;
+use crate::fixed::{commits_altered, is_fixed};
 
 /// How a step failed, after it printed why.
 #[derive(Debug, Clone, PartialEq)]
@@ -147,19 +147,17 @@ impl Git {
     /// directory, if that succeeded. Only for a command whose answer can't
     /// change while git-splice runs: one about objects named by their ids,
     /// not about refs, the index or the worktree. A failure isn't kept: an
-    /// object missing now can be written later.
+    /// object missing now can be written later. Nothing is kept where Git
+    /// reads commits other than as they were made; see [`crate::fixed`].
     pub fn cached(mut self) -> Self {
         self.cached = true;
         self
     }
 
-    /// [`Git::cached`] if each of <revs> is an object id, or its first parent
-    /// (<id>^1), not a name such as HEAD that can point elsewhere later.
+    /// [`Git::cached`] if each of <revs> is fixed: an object id, or its first
+    /// parent (<id>^1), not a name such as HEAD that can point elsewhere later.
     pub fn cached_if_ids(self, revs: &[&str]) -> Self {
-        if revs
-            .iter()
-            .all(|rev| is_id(rev.strip_suffix("^1").unwrap_or(rev)))
-        {
+        if revs.iter().all(|rev| is_fixed(rev)) {
             self.cached()
         } else {
             self
@@ -168,7 +166,7 @@ impl Git {
 
     fn cache_key(&self) -> Option<CacheKey> {
         let plain = self.cached && self.input.is_none() && self.command.get_envs().next().is_none();
-        plain.then(|| {
+        (plain && !commits_altered()).then(|| {
             (
                 std::env::current_dir().unwrap_or_default(),
                 self.command.get_args().map(OsString::from).collect(),
@@ -771,6 +769,20 @@ mod cache_tests {
             assert_eq!(read().as_deref(), Some("before"));
             setup(&["config", "splice.test", "after"]);
             assert_eq!(read().as_deref(), Some("before"));
+        });
+    }
+
+    #[test]
+    fn nothing_is_cached_where_replace_refs_make_git_read_commits_otherwise() {
+        with_repository(|| {
+            setup(&["commit", "-q", "--allow-empty", "-m", "first"]);
+            setup(&["commit", "-q", "--allow-empty", "-m", "second"]);
+            setup(&["replace", "HEAD", "HEAD^1"]);
+            setup(&["config", "splice.test", "before"]);
+            let read = || git(&["config", "--get", "splice.test"]).cached().out();
+            assert_eq!(read().as_deref(), Some("before"));
+            setup(&["config", "splice.test", "after"]);
+            assert_eq!(read().as_deref(), Some("after"));
         });
     }
 

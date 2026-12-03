@@ -13,6 +13,7 @@
 //! kept, which a later walk on the same branch goes on from. Losing the file
 //! costs time only: each step is computed again.
 
+use crate::fixed::commits_altered;
 use crate::util::*;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -38,20 +39,6 @@ pub(crate) struct RebuildCache {
     steps: HashMap<Key, String>,
 }
 
-/// A full object id, SHA-1 or SHA-256.
-pub(crate) fn is_id(text: &str) -> bool {
-    (text.len() == 40 || text.len() == 64)
-        && text
-            .bytes()
-            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
-}
-
-/// A walk's range starts after a commit named by an id, or by its first
-/// parent; or it has no start. Anything else could name another commit later.
-pub(crate) fn is_fixed_lower(lower: &str) -> bool {
-    lower.is_empty() || is_id(lower.strip_suffix("^1").unwrap_or(lower))
-}
-
 /// The file, in JSON: each step as a pair of its key and its rebuilt commit,
 /// since a JSON object's keys are strings.
 #[derive(Serialize, Deserialize)]
@@ -74,31 +61,6 @@ fn write(steps: &HashMap<Key, String>) -> Option<Vec<u8>> {
         steps,
     })
     .ok()
-}
-
-/// Whether Git may read a commit other than as it was made under its id:
-/// through replace refs, grafts, or a shallow clone's cut-off parents.
-/// Unsure counts as yes.
-fn commits_altered() -> bool {
-    let replaced = git(&["replace", "--list"])
-        .q()
-        .out()
-        .is_none_or(|refs| !refs.is_empty());
-    // --git-path gives GIT_GRAFT_FILE where it's set.
-    let grafts = git(&[
-        "rev-parse",
-        "--path-format=absolute",
-        "--git-path",
-        "info/grafts",
-    ])
-    .q()
-    .bytes()
-    .and_then(|path| path_from_output(path).ok());
-    let shallow = git(&["rev-parse", "--is-shallow-repository"])
-        .q()
-        .out()
-        .is_none_or(|shallow| shallow != "false");
-    replaced || shallow || grafts.is_none_or(|file| file.exists())
 }
 
 impl RebuildCache {
@@ -182,15 +144,5 @@ mod tests {
             .replace(&format!("\"version\":{VERSION}"), "\"version\":2");
         assert!(parse(other.as_bytes()).is_none());
         assert!(parse(b"git-splice rebuilds 2\n").is_none());
-    }
-
-    #[test]
-    fn only_ids_and_their_first_parents_are_fixed_lowers() {
-        assert!(is_fixed_lower(""));
-        assert!(is_fixed_lower(A));
-        assert!(is_fixed_lower(&format!("{A}^1")));
-        assert!(!is_fixed_lower("HEAD"));
-        assert!(!is_fixed_lower(&format!("{A}^2")));
-        assert!(!is_fixed_lower(&A[..7]));
     }
 }

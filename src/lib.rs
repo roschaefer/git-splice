@@ -7,6 +7,7 @@ pub mod context;
 pub mod diff;
 pub mod execution;
 pub mod fetch;
+pub(crate) mod fixed;
 pub mod help;
 pub mod init;
 pub mod key;

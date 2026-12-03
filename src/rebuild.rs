@@ -4,7 +4,8 @@
 //! branch without remembering anything about earlier pushes. See
 //! docs/07-design/README.md.
 
-use crate::rebuild_cache::{is_fixed_lower, is_id, Key};
+use crate::fixed::{is_fixed_lower, is_id};
+use crate::rebuild_cache::Key;
 use crate::repo::*;
 use crate::state::{state_blob_in, tree_with};
 use crate::util::*;
