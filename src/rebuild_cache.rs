@@ -145,6 +145,17 @@ impl RebuildCache {
         self.steps.get(key)
     }
 
+    /// Forgets the results kept for the command before: it may have fetched.
+    pub(crate) fn start_command(&mut self) {
+        self.rebuilds.clear();
+        self.published.clear();
+    }
+
+    #[cfg(test)]
+    pub(crate) fn rebuilds_kept(&self) -> usize {
+        self.rebuilds.len()
+    }
+
     pub(crate) fn rebuilt(&self, key: &RebuildKey) -> Option<&Rebuilt> {
         self.rebuilds.get(key)
     }
