@@ -386,8 +386,52 @@ ok   git-subtree-rejoin-three.drawio.svg: 21 commits, 27 arrows, 1 boxes
 ```
 -->
 
-None of these merges says anything about the app. They're there so that
-`split` stays fast.
+`--rejoin` isn't what braids it. `pull --squash` does the same: it puts
+each new squashed commit on top of the sub-repository's previous one and
+merges it in. Say the sub-repositories' branches `round-1` and `round-2`
+hold two rounds of their own work, pulled in after an app commit each:
+
+<!--
+```scrut
+$ for r in x y z; do
+>   for round in 1 2; do
+>     echo "fix $round" >>"../$r-work/README" &&
+>       command git -C "../$r-work" commit -q -a -m "$r fix $round" &&
+>       command git -C "../$r-work" push -q "../upstream/$r.git" "HEAD:round-$round" || break 2
+>   done
+> done
+```
+-->
+
+```scrut
+$ git switch -q -c pulled three~8 &&
+>   for round in 1 2; do
+>     echo "app $round" >>app/main.txt &&
+>       git commit -q -a -m "app: change $round" &&
+>       for r in x y z; do
+>         git subtree pull -q --squash --prefix="vendor/$r" \
+>           "https://git.example.com/$r.git" "round-$round" >/dev/null || break 2
+>       done
+>   done
+```
+
+That's the same drawing, commit for commit:
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/git-subtree-rejoin-three.drawio.svg" --alias HEAD=H \
+>   a=before-lib sX=HEAD~10 sY=HEAD~9 sZ=HEAD~8 b=HEAD~7 \
+>   jX1=HEAD~6 jY1=HEAD~5 jZ1=HEAD~4 c=HEAD~3 jX2=HEAD~2 jY2=HEAD~1 jZ2=HEAD \
+>   qX=HEAD~10^2 qY=HEAD~9^2 qZ=HEAD~8^2 rX1=HEAD~6^2 rY1=HEAD~5^2 rZ1=HEAD~4^2 \
+>   rX2=HEAD~2^2 rY2=HEAD~1^2 rZ2=HEAD^2
+ok   git-subtree-rejoin-three.drawio.svg: 21 commits, 27 arrows, 1 boxes
+```
+-->
+
+So any monorepo that pulls several squashed subtrees regularly braids its
+history, even if it never pushes. None of these merges says anything
+about the app: the pulls' merges are there to find the next pull's base,
+the rejoins' so that `split` stays fast.
 
 ### With `git-splice`: the walk starts at B
 
