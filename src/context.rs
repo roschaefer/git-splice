@@ -42,9 +42,12 @@ impl ExecutionContext {
     }
 
     /// Starts a command: what an earlier one left out is no longer its
-    /// concern.
+    /// concern, and its rebuilds may differ now, e.g. after a fetch.
     pub(crate) fn start_command(&mut self) {
         self.left_out.clear();
+        if let Some(cache) = &mut self.rebuild_cache {
+            cache.start_command();
+        }
     }
 
     pub(crate) fn leave_out(&mut self, path: &str) {
@@ -134,6 +137,56 @@ mod tests {
         let mut repo = Repo::new(context, Default::default());
         repo.open().unwrap();
         repo.rebuild_splice("vendor/a", "HEAD").unwrap().unwrap()
+    }
+
+    fn mount_splice() -> String {
+        std::fs::create_dir_all("vendor/a").unwrap();
+        std::fs::write(
+            "vendor/a/.splice",
+            "[splice]\n id = test\n[upstream \"origin\"]\n url = ../upstream.git\n",
+        )
+        .unwrap();
+        std::fs::write("vendor/a/file", "one").unwrap();
+        git(&["add", "."]);
+        git(&["commit", "-qm", "mount"]);
+        git(&["rev-parse", "HEAD"])
+    }
+
+    #[test]
+    fn a_rebuild_at_a_commit_id_is_kept_for_the_rest_of_the_command() {
+        with_repository(|| {
+            let commit = mount_splice();
+            let mut context = ExecutionContext::new();
+            let mut repo = Repo::new(&mut context, Default::default());
+            repo.open().unwrap();
+            let first = repo.rebuild_splice("vendor/a", &commit).unwrap();
+            assert_eq!(repo.context.rebuild_cache().rebuilds_kept(), 1);
+            assert_eq!(repo.rebuild_splice("vendor/a", &commit).unwrap(), first);
+            assert_eq!(repo.context.rebuild_cache().rebuilds_kept(), 1);
+        });
+    }
+
+    #[test]
+    fn a_rebuild_at_a_name_such_as_head_is_not_kept() {
+        with_repository(|| {
+            mount_splice();
+            let mut context = ExecutionContext::new();
+            rebuilt(&mut context);
+            assert_eq!(context.rebuild_cache().rebuilds_kept(), 0);
+        });
+    }
+
+    #[test]
+    fn a_new_command_on_a_reused_context_keeps_no_rebuild_of_the_one_before() {
+        with_repository(|| {
+            let commit = mount_splice();
+            let mut context = ExecutionContext::new();
+            let mut repo = Repo::new(&mut context, Default::default());
+            repo.open().unwrap();
+            repo.rebuild_splice("vendor/a", &commit).unwrap();
+            Repo::new(&mut context, Default::default());
+            assert_eq!(context.rebuild_cache().rebuilds_kept(), 0);
+        });
     }
 
     #[test]
