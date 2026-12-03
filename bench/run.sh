@@ -98,7 +98,7 @@ for cmd in status diff log fetch; do
   hyperfine "${args[@]}" >/dev/null
   printf '\n### git splice %s\n\n' "$cmd"
   cat "$table"
-  printf '\n| Command | git processes | with the same arguments as an earlier one |\n|:---|---:|---:|\n'
+  printf '\n| Command | git processes | same arguments |\n|:---|---:|---:|\n'
   count_row this "$head_entrypoint" "$cmd"
   if [[ -n "$compare_entrypoint" ]]; then
     count_row compared "$compare_entrypoint" "$cmd"
