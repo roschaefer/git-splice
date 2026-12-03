@@ -677,6 +677,21 @@ impl Repo<'_> {
     /// at the synced commit the monorepo recorded: what its upstream gets
     /// with the same push. Also whether there are splices inside it.
     fn record_children(&mut self, path: &str, rev: &str, tree: &str) -> Res<(String, bool)> {
+        if !is_id(rev) {
+            return self.make_record_children(path, rev, tree);
+        }
+        let key = (path.to_string(), rev.to_string(), tree.to_string());
+        if let Some(recorded) = self.context.rebuild_cache().published(&key) {
+            return Ok(recorded.clone());
+        }
+        let recorded = self.make_record_children(path, rev, tree)?;
+        self.context
+            .rebuild_cache()
+            .remember_published(key, recorded.clone());
+        Ok(recorded)
+    }
+
+    fn make_record_children(&mut self, path: &str, rev: &str, tree: &str) -> Res<(String, bool)> {
         let dirs = self.nested_splices(tree);
         // The splices right inside this one: the ones deeper are inside them,
         // and their rebuilds record those.
@@ -964,6 +979,32 @@ impl Repo<'_> {
     /// <name> is the splice's path in HEAD, for its upstreams and messages,
     /// where step 2 rebuilds it at the path it had before a move.
     fn rebuild_with_start(
+        &mut self,
+        path: &str,
+        rev: &str,
+        name: &str,
+    ) -> Res<(Option<String>, Option<String>)> {
+        // A name such as HEAD can move, as a pull commits.
+        if !is_fixed_lower(rev) || rev.is_empty() {
+            return self.make_rebuild_with_start(path, rev, name);
+        }
+        let key = (
+            path.to_string(),
+            rev.to_string(),
+            name.to_string(),
+            self.rebuild_without_synced,
+        );
+        if let Some(rebuilt) = self.context.rebuild_cache().rebuilt(&key) {
+            return Ok(rebuilt.clone());
+        }
+        let rebuilt = self.make_rebuild_with_start(path, rev, name)?;
+        self.context
+            .rebuild_cache()
+            .remember_rebuild(key, rebuilt.clone());
+        Ok(rebuilt)
+    }
+
+    fn make_rebuild_with_start(
         &mut self,
         path: &str,
         rev: &str,
