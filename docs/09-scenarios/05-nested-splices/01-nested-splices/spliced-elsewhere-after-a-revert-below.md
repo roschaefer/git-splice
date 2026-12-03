@@ -1,6 +1,6 @@
 # Scenario: nested-splices, spliced elsewhere after a revert below
 
-> **Known bug, [#467](https://github.com/roschaefer/git-splice/issues/467).** This page shows what `git-splice` does today, bug included. See [known bugs and limitations](../../99-known-bugs.md#known-bugs).
+> **Limitation.** This page shows behaviour `git-splice` keeps on purpose, and the way out. See [known bugs and limitations](../../99-known-bugs.md#limitations).
 
 As in [spliced elsewhere before the push below](spliced-elsewhere-before-the-push-below.md),
 the monorepo pushes only `vendor/a/`, and another monorepo clones the
@@ -107,4 +107,28 @@ On branch main
   ?? synced commit 1a0d40f isn't here  vendor/a/b  run 'git splice fetch vendor/a/b', or check that upstream has it
 ```
 
-The first monorepo still makes *c'*: a push of `vendor/a/b/` from there puts it upstream.
+## The way out: push `vendor/a/b/` from the first monorepo
+
+The first monorepo still makes *c'*, so a push of `vendor/a/b/` from
+there puts it upstream:
+
+```scrut
+$ cd ../monorepo && git splice push vendor/a/b
+ok   vendor/a/b: pushed 1a0d40f to main
+```
+
+The other monorepo can now fetch it:
+
+```scrut
+$ cd ../other && git splice fetch
+ok   vendor/a fetched
+ok   vendor/a/b fetched (main moved 1879be4..1a0d40f)
+```
+
+```scrut
+$ git splice status
+On branch main
+
+  up to date  vendor/a
+  up to date  vendor/a/b
+```
