@@ -10,10 +10,10 @@ use std::process::Stdio;
 
 pub const USAGE: &str = include_str!("usage/log.txt");
 
-const LOG_FORMAT: &str = "%m %h %s  (%an <%ae>)";
+const LOG_FORMAT: &str = "%m %h %s  (%aN <%aE>)";
 /// For --graph: the graph's nodes are the marks, and the full hash between \x01
 /// and \x02 tells which commit a line is.
-const GRAPH_FORMAT: &str = "%x01%H%x02%h %s  (%an <%ae>)";
+const GRAPH_FORMAT: &str = "%x01%H%x02%h %s  (%aN <%aE>)";
 
 /// Puts the labels (R) and (T) on the lines of the rebuild and the upstream
 /// branch, and drops the full hash.
@@ -46,9 +46,13 @@ fn splice_git_log(
     target: &str,
     rest: &[&str],
 ) -> Res<()> {
+    let mailmap = format!(
+        "mailmap.blob={}:.mailmap",
+        if target.is_empty() { rebuilt } else { target }
+    );
     let code = if graph {
         let format = format!("--format={GRAPH_FORMAT}");
-        let mut args = vec!["log", "--graph", "--boundary", &format];
+        let mut args = vec!["-c", &mailmap, "log", "--graph", "--boundary", &format];
         args.extend_from_slice(rest);
         let mut command = git(&args).into_command();
         let mut child = command
@@ -78,7 +82,7 @@ fn splice_git_log(
         }
     } else {
         let format = format!("--format={format}");
-        let mut args = vec!["log", &format];
+        let mut args = vec!["-c", &mailmap, "log", &format];
         args.extend_from_slice(rest);
         git(&args).run()
     };

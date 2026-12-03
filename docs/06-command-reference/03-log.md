@@ -92,7 +92,8 @@ $ git splice log --help | check-help section output
       >  a commit 'git splice pull' would bring in
       =  the same change on both sides, e.g. cherry-picked upstream
 
-    Each line shows the author, who is published along with the commit.
+    Each line shows the author, who is published along with the commit,
+    with names and addresses mapped by upstream's .mailmap.
 ```
 
 `<` marks `9cdfdbb` above as a commit `push` would publish, `>` marks

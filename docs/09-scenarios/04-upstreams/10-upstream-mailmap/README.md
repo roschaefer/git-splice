@@ -7,8 +7,8 @@ reads a `.mailmap` only at the top of a repository, which upstream's is
 in its own repository, but not in a splice's folder. The monorepo's
 history holds only its own commits, so the `.mailmap` would only matter
 for upstream's commits, which the monorepo reaches under `refs/splices/`:
-there, `git log` shows the old address, and so does `git splice log`.
-`mailmap.blob` names upstream's `.mailmap` for one `git log`.
+there, `git log` shows the old address. `mailmap.blob` names upstream's
+`.mailmap` for one `git log`, as `git splice log` does on its own.
 
 - **Monorepo, on `main`**: one commit.
 - **Upstream** (`$UPSTREAM`, reached as `https://git.example.com/a.git`):
@@ -93,10 +93,10 @@ $ git splice fetch vendor/a
 ok   vendor/a fetched (main moved 28a491d..4462bfc)
 ```
 
-`git splice log` shows that commit with the old address:
+`git splice log` maps the old address by upstream's `.mailmap`:
 
 ```scrut
 $ git splice log
 ===  vendor/a (main)
-> 4462bfc two  (ann <ann@old.example.com>)
+> 4462bfc two  (Ann Lee <ann@example.com>)
 ```
