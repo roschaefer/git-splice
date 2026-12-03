@@ -337,12 +337,12 @@ $ git worktree add -q ../feature -b feature && ls -A ../feature/vendor/lib
 ```
 
 ```scrut
-$ git -C ../feature submodule status
+$ cd ../feature && git submodule status
 -a6152f5cee8b2bfd6b5dfc7bbb2bf5d8a7562325 vendor/lib
 ```
 
 ```scrut
-$ git -C ../feature submodule update -q --init && cat ../feature/vendor/lib/.git
+$ git submodule update -q --init && cat vendor/lib/.git
 gitdir: ../../../monorepo/.git/worktrees/feature/modules/vendor/lib
 ```
 <!-- /example -->
@@ -355,12 +355,13 @@ And Git refuses to remove a worktree that has submodules:
 
 <!-- example: submodule-worktree-shared -->
 ```scrut
-$ git -C ../feature config submodule.vendor/lib.url \
+$ cd ../feature &&
+>   git config submodule.vendor/lib.url \
 >   https://git.example.com/lib-fork.git
 ```
 
 ```scrut
-$ git config submodule.vendor/lib.url
+$ cd ../monorepo && git config submodule.vendor/lib.url
 https://git.example.com/lib-fork.git
 ```
 
