@@ -55,6 +55,7 @@ $ cd ../fresh &&
 ```scrut
 $ git splice fetch vendor/a
 ok   vendor/a fetched
+??   vendor/a: could not fetch commit bde4164 from upstream
 ```
 
 ```scrut
@@ -69,6 +70,7 @@ folder already has its files:
 ```scrut
 $ git splice pull --bump -m "p: record the force push" vendor/a
 ok   vendor/a fetched
+??   vendor/a: could not fetch commit bde4164 from upstream
 ok   vendor/a: recorded 8b786b7 as the synced commit -- the folder already has its files
 ```
 
