@@ -1,8 +1,10 @@
 # Scenario: status-order
 
-A child needing a pull should stay beside the parent splices that explain
-its context. Stable tree order keeps each splice in the same place across
-successive status calls, even when its urgency changes.
+A child's status depends on its enclosing splices: their contents and
+tracking choices explain what it will pull or push. So `status` keeps each
+subtree together, parents first. Sorting by urgency would move rows
+between successive calls; stable tree order keeps each splice in the same
+place while its state changes.
 
 <!--
 ```scrut {fail_fast: true, output_stream: combined}
@@ -38,8 +40,8 @@ On branch main
 ```
 
 The quiet middle splice stays between its parent and child. Status labels
-still show which splice needs a pull, and quiet rows are dimmed in a
-terminal. There is no blank line inside the subtree.
+still show which splice needs a pull, and quiet rows are dimmed when
+`color.status` colors the output. There is no blank line inside the subtree.
 
 Add an independent splice that also needs a pull:
 
@@ -88,7 +90,7 @@ On branch main
 The diverged splice stays at `vendor/z/` below the same parents and child.
 Its status label signals the problem without moving the row.
 
-Explicit paths keep their given order within each level. Parents still
+Explicit paths keep their given order among siblings. Parents still
 precede children, even when the arguments name children first:
 
 ```scrut
