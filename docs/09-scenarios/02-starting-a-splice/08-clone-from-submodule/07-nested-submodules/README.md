@@ -56,7 +56,6 @@ $ git splice status
 On branch main
 
   ahead 1     vendor/a
-
   up to date  vendor/a/libs/inner -> 84c4dba
 ```
 

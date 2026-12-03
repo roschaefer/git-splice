@@ -46,10 +46,9 @@ ok   libs/theme fetched
 $ git splice status
 On branch main
 
-  ahead 1, behind 1  libs/store
+  up to date         libs/cli
   behind 2           libs/http
   ahead 1            libs/parser
-
-  up to date         libs/cli
+  ahead 1, behind 1  libs/store
   up to date         libs/theme -> master
 ```

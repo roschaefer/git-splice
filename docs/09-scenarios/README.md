@@ -143,7 +143,7 @@ ok 04-upstreams/08-lfs-upstream/01-cloned-by-hand/01-retrained-upstream (1 docum
 ok 04-upstreams/09-encrypted-upstream (2 documents)
 ok 05-nested-splices/01-nested-splices (17 documents)
 ok 05-nested-splices/01-nested-splices/01-outer-fork (3 documents)
-ok 05-nested-splices/01-nested-splices/02-three-levels (7 documents)
+ok 05-nested-splices/01-nested-splices/02-three-levels (8 documents)
 ok 05-nested-splices/02-nested-default-branch (1 document)
 ok 05-nested-splices/03-diamond (1 document)
 ok 05-nested-splices/04-cycle (1 document)

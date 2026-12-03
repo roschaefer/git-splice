@@ -7,21 +7,10 @@ use crate::util::*;
 
 pub const USAGE: &str = include_str!("usage/status.txt");
 
-/// Ranks, most urgent first. Splices ranked QUIET_RANK or higher need nothing
-/// from the user; they come last, after a blank line. Rank 6 is a quiet splice
-/// with uncommitted changes.
-const QUIET_RANK: u8 = 7;
-const PROBLEM: u8 = 0;
-const WARNING: u8 = 1;
-const DIVERGED: u8 = 2;
-const PULL: u8 = 3;
-const PUSH: u8 = 4;
-const NEW: u8 = 5;
-const UP_TO_DATE: u8 = 7;
-const UNCHANGED: u8 = 8;
-
 struct Row {
-    rank: u8,
+    splice: String,
+    /// Needs nothing from the user: printed dimmed.
+    quiet: bool,
     label: String,
     path: String,
     hint: String,
@@ -44,14 +33,14 @@ fn classify_row(repo: &mut Repo, path: &str, branch: &str) -> Res<Row> {
     };
     let fetch_hint =
         format!("run 'git splice fetch {option}{path}', or check that upstream has it");
-    let (mut rank, label, mut hint) = match c.state {
+    let (mut quiet, label, mut hint) = match c.state {
         State::NoLocalBranches if repo.key_of(path).is_empty() => (
-            WARNING,
+            false,
             "?? never fetched".to_string(),
             format!("run 'git splice fetch {option}{path}'"),
         ),
         State::NoLocalBranches => (
-            WARNING,
+            false,
             "?? no upstream branches recorded".to_string(),
             "push can attempt publication from available commits".to_string(),
         ),
@@ -71,7 +60,7 @@ fn classify_row(repo: &mut Repo, path: &str, branch: &str) -> Res<Row> {
                     } else {
                         format!("could not compare with upstream's '{}'", default_branch)
                     };
-                    (WARNING, "?? no upstream branch".to_string(), hint)
+                    (false, "?? no upstream branch".to_string(), hint)
                 }
                 Ok(d) if d.no_changes => {
                     let label = if d.behind_commits == "0" {
@@ -82,7 +71,7 @@ fn classify_row(repo: &mut Repo, path: &str, branch: &str) -> Res<Row> {
                             d.behind_commits, d.default_branch
                         )
                     };
-                    (UNCHANGED, label, String::new())
+                    (true, label, String::new())
                 }
                 Ok(d) => {
                     let mut label = format!("new, ahead {}", d.new_commits);
@@ -93,7 +82,7 @@ fn classify_row(repo: &mut Repo, path: &str, branch: &str) -> Res<Row> {
                         ));
                     }
                     (
-                        NEW,
+                        false,
                         label,
                         "push attempts to publish the branch".to_string(),
                     )
@@ -101,16 +90,16 @@ fn classify_row(repo: &mut Repo, path: &str, branch: &str) -> Res<Row> {
             }
         }
         State::MissingSynced => (
-            WARNING,
+            false,
             format!("?? synced commit {} isn't here", short(&c.synced)),
             fetch_hint,
         ),
         State::MissingPin => (
-            PROBLEM,
+            false,
             format!("!! {} isn't here", c.target.description()),
             fetch_hint,
         ),
-        State::UpToDate => (UP_TO_DATE, "up to date".to_string(), String::new()),
+        State::UpToDate => (true, "up to date".to_string(), String::new()),
         State::Push | State::Pull | State::Diverged => {
             // Ahead: commits of the rebuild R the upstream branch T lacks,
             // which push publishes. Behind: commits of T that R lacks, which
@@ -141,15 +130,10 @@ fn classify_row(repo: &mut Repo, path: &str, branch: &str) -> Res<Row> {
                 }
                 .to_string()
             };
-            let rank = match c.state {
-                State::Push => PUSH,
-                State::Pull => PULL,
-                _ => DIVERGED,
-            };
-            (rank, label, String::new())
+            (false, label, String::new())
         }
         State::UnrelatedHistory => (
-            PROBLEM,
+            false,
             "!! unrelated history".to_string(),
             format!("see 'git splice merge {option}{path}' for options"),
         ),
@@ -176,15 +160,16 @@ fn classify_row(repo: &mut Repo, path: &str, branch: &str) -> Res<Row> {
     if !mirrors.is_empty() {
         add_hint(&mut hint, &mirrors);
         // Mirrors that differ need the user even where the splice doesn't.
-        rank = rank.min(QUIET_RANK - 1);
+        quiet = false;
     }
     if !uncommitted.is_empty() {
         add_hint(&mut hint, uncommitted);
         // Uncommitted changes need the user even where the splice doesn't.
-        rank = rank.min(QUIET_RANK - 1);
+        quiet = false;
     }
     Ok(Row {
-        rank,
+        splice: path.to_string(),
+        quiet,
         label,
         path: column,
         hint,
@@ -228,6 +213,53 @@ fn default_branch_lacking(repo: &mut Repo, path: &str, c: &Classified) -> Option
     ))
 }
 
+/// Byte order of the paths, as Git sorts them.
+fn sort_by_path(rows: &mut [Row]) {
+    rows.sort_by(|left, right| left.splice.cmp(&right.splice));
+}
+
+fn tree_rows(rows: &[Row]) -> Vec<&Row> {
+    let mut children = vec![Vec::new(); rows.len()];
+    let mut roots = Vec::new();
+    let by_path: std::collections::HashMap<_, _> = rows
+        .iter()
+        .enumerate()
+        .map(|(index, row)| (row.splice.as_str(), index))
+        .collect();
+    for (index, row) in rows.iter().enumerate() {
+        let mut ancestor = row.splice.as_str();
+        let mut parent = None;
+        while let Some((above, _)) = ancestor.rsplit_once('/') {
+            if let Some(&index) = by_path.get(above) {
+                parent = Some(index);
+                break;
+            }
+            ancestor = above;
+        }
+        if let Some(parent) = parent {
+            children[parent].push(index);
+        } else {
+            roots.push(index);
+        }
+    }
+    fn collect<'a>(
+        index: usize,
+        rows: &'a [Row],
+        children: &[Vec<usize>],
+        ordered: &mut Vec<&'a Row>,
+    ) {
+        ordered.push(&rows[index]);
+        for &child in &children[index] {
+            collect(child, rows, children, ordered);
+        }
+    }
+    let mut ordered = Vec::with_capacity(rows.len());
+    for root in roots {
+        collect(root, rows, &children, &mut ordered);
+    }
+    ordered
+}
+
 fn print_rows(rows: &[Row]) {
     let tty = crate::pager::stdout_is_terminal();
     let colorbool = git(&[
@@ -250,26 +282,19 @@ fn print_rows(rows: &[Row]) {
         .map(|r| width(&r.path))
         .max()
         .unwrap_or(0);
-    let mut shown_rank = None;
-    for rank in 0..=8 {
-        for row in rows.iter().filter(|row| row.rank == rank) {
-            if shown_rank.is_some_and(|shown| shown < QUIET_RANK) && rank >= QUIET_RANK {
-                say("");
-            }
-            shown_rank = Some(rank);
-            let line = if row.hint.is_empty() {
-                format!("  {:label_width$}  {}", row.label, row.path)
-            } else {
-                format!(
-                    "  {:label_width$}  {:path_width$}  {}",
-                    row.label, row.path, row.hint
-                )
-            };
-            if rank >= QUIET_RANK {
-                say(format!("{dim}{line}{reset}"));
-            } else {
-                say(line);
-            }
+    for row in tree_rows(rows) {
+        let line = if row.hint.is_empty() {
+            format!("  {:label_width$}  {}", row.label, row.path)
+        } else {
+            format!(
+                "  {:label_width$}  {:path_width$}  {}",
+                row.label, row.path, row.hint
+            )
+        };
+        if row.quiet {
+            say(format!("{dim}{line}{reset}"));
+        } else {
+            say(line);
         }
     }
 }
@@ -294,7 +319,8 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
             continue;
         };
         rows.push(Row {
-            rank: PROBLEM,
+            splice: path.clone(),
+            quiet: false,
             label: format!("!! can't use {STATE_FILE}"),
             path: path.clone(),
             hint: if unreadable == path {
@@ -303,6 +329,9 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
                 in_tree_of(unreadable)
             },
         });
+    }
+    if repo.args.paths.is_empty() {
+        sort_by_path(&mut rows);
     }
     say(format!("On branch {branch}\n"));
     print_rows(&rows);
@@ -313,6 +342,45 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
 mod tests {
     use super::*;
     use crate::util::test_repo::{git, with_repository};
+
+    fn rows(splices: &[&str]) -> Vec<Row> {
+        splices
+            .iter()
+            .map(|splice| Row {
+                splice: splice.to_string(),
+                quiet: false,
+                label: String::new(),
+                path: splice.to_string(),
+                hint: String::new(),
+            })
+            .collect()
+    }
+
+    fn order(rows: &[Row]) -> Vec<&str> {
+        tree_rows(rows)
+            .into_iter()
+            .map(|row| row.splice.as_str())
+            .collect()
+    }
+
+    #[test]
+    fn default_order_sorts_paths_as_git_does_and_puts_parents_before_children() {
+        let mut rows = rows(&["lib/ab", "lib/a/b", "lib/a", "quiet", "lib/Z", "lib/a/c"]);
+        sort_by_path(&mut rows);
+        assert_eq!(
+            order(&rows),
+            ["lib/Z", "lib/a", "lib/a/b", "lib/a/c", "lib/ab", "quiet"]
+        );
+    }
+
+    #[test]
+    fn given_order_holds_among_siblings_and_parents_still_come_first() {
+        let rows = rows(&["lib/ab", "lib/a/b", "lib/a", "quiet", "lib/z", "lib/a/c"]);
+        assert_eq!(
+            order(&rows),
+            ["lib/ab", "lib/a", "lib/a/b", "lib/a/c", "quiet", "lib/z"]
+        );
+    }
 
     #[test]
     fn status_on_a_reused_context_skips_a_splice_an_earlier_operation_left_out_for_another_reason()

@@ -36,7 +36,6 @@ $ echo "only in b" >>vendor/b/file.txt && git commit -q -am "change b"
 $ git splice status
 On branch main
 
-  ahead 1     vendor/b
-
   up to date  vendor/a
+  ahead 1     vendor/b
 ```
