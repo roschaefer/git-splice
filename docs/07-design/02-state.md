@@ -1,8 +1,14 @@
 # State
 
 Shared sync state must survive history rewrites and use by other VCS tools.
-The [architecture](README.md#architecture) separates that versioned state
-from [local upstream data](03-upstreams.md).
+That versioned state is kept apart from
+[local upstream data](03-upstreams.md):
+
+<div align="center">
+
+![Committed folder contents and .splice are separate from local fetched refs and configuration. The rebuild and sync state are derived from history and fetched commits; fetch, pull and push connect them to the upstream repository.](architecture.drawio.svg)
+
+</div>
 
 ## Derive state instead of storing redundant records
 

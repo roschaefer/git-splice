@@ -34,7 +34,7 @@ Available recipes:
 ```
 
 [Writing the docs](02-writing.md) has the markup the documentation uses
-for what, and [the design](../07-design/README.md#architecture) where the state
+for what, and [the design](../07-design/02-state.md) where the state
 lives.
 
 Releases come from [release-please](https://github.com/googleapis/release-please):
