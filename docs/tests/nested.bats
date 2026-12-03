@@ -29,19 +29,21 @@ b_changed_in_upstream_a() {
 }
 
 # Makes git fail to write the .splice it writes anew from the one in
-# <rev>:<folder>, the <nth> time it reads that one for it (the first by
-# default), as on a full disk.
+# <rev>:<folder>: the <nth> write (the first by default) since git-splice
+# first read that one, as on a full disk. Counts writes, not reads: a
+# second read of the same blob can come from git-splice's cache.
 fail_writing_splice_from() {
-  local spec="$1/.splice" nth="${2:-1}" reads="$BATS_TEST_TMPDIR/splice-reads"
+  local spec="$1/.splice" nth="${2:-1}" writes="$BATS_TEST_TMPDIR/splice-writes"
   stub_git "$(printf '%s\n' \
-    "if [[ \$1 == cat-file && \$2 == blob && \$3 == $(printf %q "$spec") ]]; then" \
-    "  echo >>$(printf %q "$reads")" \
-    "  [[ \$(wc -l <$(printf %q "$reads")) -eq $nth ]] && touch $(printf %q "$reads.armed")" \
+    "if [[ \$1 == cat-file && \$2 == blob && \$3 == $(printf %q "$spec") && ! -e $(printf %q "$writes") ]]; then" \
+    "  touch $(printf %q "$writes")" \
     "fi" \
-    "if [[ \$1 == hash-object && -e $(printf %q "$reads.armed") ]]; then" \
-    "  rm $(printf %q "$reads.armed")" \
-    "  echo 'error: unable to write the object' >&2" \
-    "  exit 1" \
+    "if [[ \$1 == hash-object && -e $(printf %q "$writes") ]]; then" \
+    "  echo >>$(printf %q "$writes")" \
+    "  if [[ \$(wc -l <$(printf %q "$writes")) -eq $nth ]]; then" \
+    "    echo 'error: unable to write the object' >&2" \
+    "    exit 1" \
+    "  fi" \
     "fi")"
 }
 
