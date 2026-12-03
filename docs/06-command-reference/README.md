@@ -77,10 +77,10 @@ and status changes leave the tree in the same order.
 ```scrut
 $ git splice status --help | check-help section output
     Every splice gets a line in stable tree order, parents before children.
-    By default, paths are alphabetical; explicit paths keep their given
-    order among siblings. Status changes do not reorder the tree. "!!"
-    and "??" mark problems, and quiet rows are dimmed when color.status
-    colors the output.
+    By default, paths are sorted as Git sorts them; explicit paths keep
+    their given order among siblings. Status changes do not reorder the
+    tree. "!!" and "??" mark problems, and quiet rows are dimmed when
+    color.status colors the output.
 
     Like 'git status' against its upstream branch, it counts commits:
     "ahead" is how many 'git splice push' would publish, "behind" how many
