@@ -7,8 +7,8 @@ reads a `.mailmap` only at the top of a repository, which upstream's is
 in its own repository, but not in a splice's folder. The monorepo's
 history holds only its own commits, so the `.mailmap` would only matter
 for upstream's commits, which the monorepo reaches under `refs/splices/`:
-there, `git log` shows the old address. `mailmap.file` names the
-splice's `.mailmap` for one command.
+there, `git log` shows the old address, and so does `git splice log`.
+`mailmap.blob` names upstream's `.mailmap` for one `git log`.
 
 - **Monorepo, on `main`**: one commit.
 - **Upstream** (`$UPSTREAM`, reached as `https://git.example.com/a.git`):
@@ -74,10 +74,29 @@ Ann Lee <ann@example.com>  add .mailmap
 ann <ann@old.example.com>  one
 ```
 
-`mailmap.file` names the splice's `.mailmap`:
+`mailmap.blob` names the `.mailmap` in upstream's commit:
 
 ```scrut
-$ git -c mailmap.file=vendor/a/.mailmap log --format='%aN <%aE>  %s' refs/splices/a/heads/main
+$ git -c mailmap.blob=refs/splices/a/heads/main:.mailmap log --format='%aN <%aE>  %s' refs/splices/a/heads/main
 Ann Lee <ann@example.com>  add .mailmap
 Ann Lee <ann@example.com>  one
+```
+
+Ann commits upstream again from the old address:
+
+```scrut
+$ echo two >>../a-dev/file.txt && git -C ../a-dev -c user.name=ann -c user.email=ann@old.example.com commit -q -am two && git -C ../a-dev push -q origin main
+```
+
+```scrut
+$ git splice fetch vendor/a
+ok   vendor/a fetched (main moved 28a491d..4462bfc)
+```
+
+`git splice log` shows that commit with the old address:
+
+```scrut
+$ git splice log
+===  vendor/a (main)
+> 4462bfc two  (ann <ann@old.example.com>)
 ```
