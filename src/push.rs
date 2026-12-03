@@ -67,6 +67,16 @@ impl Repo<'_> {
             }
             State::UpToDate => {
                 log_ok(format!("{path}: nothing to push"));
+                // A retry of push --force: the earlier push may have gone
+                // through without its reminder.
+                if !self.context.supplied_rebuilds.contains_key(path)
+                    && !c.synced.is_empty()
+                    && !commit_here(&c.synced)
+                {
+                    let head = commit_of(&c.target_ref).unwrap_or_default();
+                    remind_bump(path, &selection, &head);
+                    return Ok(None);
+                }
                 self.remind_pull(path, &selection)?;
                 return Ok(None);
             }

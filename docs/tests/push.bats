@@ -215,6 +215,32 @@ setup() {
   [ "$(git -C "$upstream" rev-parse main^)" = "$pushed" ]
 }
 
+# A splice whose synced commit the upstream lost: the upstream has only
+# unrelated history, and the monorepo has neither the synced commit nor a
+# fetch marker for it.
+lose_synced_commit() {
+  local path="$1"
+  rm -rf "$upstream"
+  make_bare_repo "$upstream"
+  seed_bare_repo "$upstream" "brand new unrelated history"
+  cd "$monorepo"
+  git for-each-ref --format='delete %(refname)' refs/splices/ | git update-ref --stdin
+  git reflog expire --expire=now --all && git gc -q --prune=now
+  fetch_splice "$monorepo" "$upstream" "$path"
+}
+
+@test "push --force: says again to record the pushed commit with pull --bump when a retry finds it upstream already" {
+  scenario_push_ahead "$monorepo" "$upstream"
+  lose_synced_commit vendor/a
+  run splice push --force vendor/a
+  [ "$status" -eq 0 ]
+  local pushed
+  pushed="$(git -C "$upstream" rev-parse main)"
+  run splice push --force vendor/a
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(printf '%s\n' "ok   vendor/a: nothing to push" "??   vendor/a: run 'git splice pull --bump vendor/a' before the next change to it -- that records ${pushed:0:7} as the synced commit")" ]
+}
+
 @test "push --force: says nothing about pull --bump when the rebuild builds on the synced commit, which the monorepo's record still names" {
   scenario_diverged_unrelated_history "$monorepo" "$upstream"
   cd "$monorepo"
