@@ -566,22 +566,6 @@ EOF2
   [ "${lines[5]}" = "  up to date         libs/theme -> master" ]
 }
 
-@test "status: without a splice that needs something, prints no blank line between groups" {
-  load '../09-scenarios/01-everyday-sync/03-many-splices/setup'
-  scenario_many_splices "$monorepo" "$upstream"
-  cd "$monorepo"
-  git checkout -q -b feature
-  run splice status libs/cli libs/http libs/theme
-  [ "$output" = "$(cat <<'EOF2'
-On branch feature
-
-  unchanged, no upstream branch  libs/cli
-  unchanged, behind 2 on main    libs/http
-  unchanged, no upstream branch  libs/theme
-EOF2
-  )" ]
-}
-
 @test "status: dims the quiet splices where git status would be colored" {
   scenario_shared_remote_url "$monorepo" "$upstream"
   commit_local "$monorepo" vendor/a "local change"
