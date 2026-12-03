@@ -7,20 +7,10 @@ use crate::util::*;
 
 pub const USAGE: &str = include_str!("usage/status.txt");
 
-/// Quiet rows are dimmed. Rank 6 is a quiet splice with uncommitted changes.
-const QUIET_RANK: u8 = 7;
-const PROBLEM: u8 = 0;
-const WARNING: u8 = 1;
-const DIVERGED: u8 = 2;
-const PULL: u8 = 3;
-const PUSH: u8 = 4;
-const NEW: u8 = 5;
-const UP_TO_DATE: u8 = 7;
-const UNCHANGED: u8 = 8;
-
 struct Row {
     splice: String,
-    rank: u8,
+    /// Needs nothing from the user: printed dimmed.
+    quiet: bool,
     label: String,
     path: String,
     hint: String,
@@ -43,14 +33,14 @@ fn classify_row(repo: &mut Repo, path: &str, branch: &str) -> Res<Row> {
     };
     let fetch_hint =
         format!("run 'git splice fetch {option}{path}', or check that upstream has it");
-    let (mut rank, label, mut hint) = match c.state {
+    let (mut quiet, label, mut hint) = match c.state {
         State::NoLocalBranches if repo.key_of(path).is_empty() => (
-            WARNING,
+            false,
             "?? never fetched".to_string(),
             format!("run 'git splice fetch {option}{path}'"),
         ),
         State::NoLocalBranches => (
-            WARNING,
+            false,
             "?? no upstream branches recorded".to_string(),
             "push can attempt publication from available commits".to_string(),
         ),
@@ -70,7 +60,7 @@ fn classify_row(repo: &mut Repo, path: &str, branch: &str) -> Res<Row> {
                     } else {
                         format!("could not compare with upstream's '{}'", default_branch)
                     };
-                    (WARNING, "?? no upstream branch".to_string(), hint)
+                    (false, "?? no upstream branch".to_string(), hint)
                 }
                 Ok(d) if d.no_changes => {
                     let label = if d.behind_commits == "0" {
@@ -81,7 +71,7 @@ fn classify_row(repo: &mut Repo, path: &str, branch: &str) -> Res<Row> {
                             d.behind_commits, d.default_branch
                         )
                     };
-                    (UNCHANGED, label, String::new())
+                    (true, label, String::new())
                 }
                 Ok(d) => {
                     let mut label = format!("new, ahead {}", d.new_commits);
@@ -92,7 +82,7 @@ fn classify_row(repo: &mut Repo, path: &str, branch: &str) -> Res<Row> {
                         ));
                     }
                     (
-                        NEW,
+                        false,
                         label,
                         "push attempts to publish the branch".to_string(),
                     )
@@ -100,16 +90,16 @@ fn classify_row(repo: &mut Repo, path: &str, branch: &str) -> Res<Row> {
             }
         }
         State::MissingSynced => (
-            WARNING,
+            false,
             format!("?? synced commit {} isn't here", short(&c.synced)),
             fetch_hint,
         ),
         State::MissingPin => (
-            PROBLEM,
+            false,
             format!("!! {} isn't here", c.target.description()),
             fetch_hint,
         ),
-        State::UpToDate => (UP_TO_DATE, "up to date".to_string(), String::new()),
+        State::UpToDate => (true, "up to date".to_string(), String::new()),
         State::Push | State::Pull | State::Diverged => {
             // Ahead: commits of the rebuild R the upstream branch T lacks,
             // which push publishes. Behind: commits of T that R lacks, which
@@ -140,15 +130,10 @@ fn classify_row(repo: &mut Repo, path: &str, branch: &str) -> Res<Row> {
                 }
                 .to_string()
             };
-            let rank = match c.state {
-                State::Push => PUSH,
-                State::Pull => PULL,
-                _ => DIVERGED,
-            };
-            (rank, label, String::new())
+            (false, label, String::new())
         }
         State::UnrelatedHistory => (
-            PROBLEM,
+            false,
             "!! unrelated history".to_string(),
             format!("see 'git splice merge {option}{path}' for options"),
         ),
@@ -175,16 +160,16 @@ fn classify_row(repo: &mut Repo, path: &str, branch: &str) -> Res<Row> {
     if !mirrors.is_empty() {
         add_hint(&mut hint, &mirrors);
         // Mirrors that differ need the user even where the splice doesn't.
-        rank = rank.min(QUIET_RANK - 1);
+        quiet = false;
     }
     if !uncommitted.is_empty() {
         add_hint(&mut hint, uncommitted);
         // Uncommitted changes need the user even where the splice doesn't.
-        rank = rank.min(QUIET_RANK - 1);
+        quiet = false;
     }
     Ok(Row {
         splice: path.to_string(),
-        rank,
+        quiet,
         label,
         path: column,
         hint,
@@ -226,6 +211,11 @@ fn default_branch_lacking(repo: &mut Repo, path: &str, c: &Classified) -> Option
         commits(&n),
         default.label()
     ))
+}
+
+/// Byte order of the paths, as Git sorts them.
+fn sort_by_path(rows: &mut [Row]) {
+    rows.sort_by(|left, right| left.splice.cmp(&right.splice));
 }
 
 fn tree_rows(rows: &[Row]) -> Vec<&Row> {
@@ -301,7 +291,7 @@ fn print_rows(rows: &[Row]) {
                 row.label, row.path, row.hint
             )
         };
-        if row.rank >= QUIET_RANK {
+        if row.quiet {
             say(format!("{dim}{line}{reset}"));
         } else {
             say(line);
@@ -330,7 +320,7 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
         };
         rows.push(Row {
             splice: path.clone(),
-            rank: PROBLEM,
+            quiet: false,
             label: format!("!! can't use {STATE_FILE}"),
             path: path.clone(),
             hint: if unreadable == path {
@@ -341,7 +331,7 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
         });
     }
     if repo.args.paths.is_empty() {
-        rows.sort_by(|left, right| left.splice.cmp(&right.splice));
+        sort_by_path(&mut rows);
     }
     say(format!("On branch {branch}\n"));
     print_rows(&rows);
@@ -353,30 +343,43 @@ mod tests {
     use super::*;
     use crate::util::test_repo::{git, with_repository};
 
-    #[test]
-    fn tree_order_uses_real_paths_and_stays_fixed_when_statuses_change() {
-        let mut rows: Vec<_> = ["lib/ab", "lib/a/b", "lib/a", "quiet", "lib/z", "lib/a/c"]
-            .into_iter()
+    fn rows(splices: &[&str]) -> Vec<Row> {
+        splices
+            .iter()
             .map(|splice| Row {
                 splice: splice.to_string(),
-                rank: UP_TO_DATE,
+                quiet: false,
                 label: String::new(),
-                path: format!("{splice} -> development"),
+                path: splice.to_string(),
                 hint: String::new(),
             })
-            .collect();
-        for changed in 0..rows.len() {
-            rows[changed].rank = PROBLEM;
-            let ordered: Vec<_> = tree_rows(&rows)
-                .into_iter()
-                .map(|row| row.splice.as_str())
-                .collect();
-            assert_eq!(
-                ordered,
-                ["lib/ab", "lib/a", "lib/a/b", "lib/a/c", "quiet", "lib/z"]
-            );
-            rows[changed].rank = UP_TO_DATE;
-        }
+            .collect()
+    }
+
+    fn order(rows: &[Row]) -> Vec<&str> {
+        tree_rows(rows)
+            .into_iter()
+            .map(|row| row.splice.as_str())
+            .collect()
+    }
+
+    #[test]
+    fn default_order_sorts_paths_as_git_does_and_puts_parents_before_children() {
+        let mut rows = rows(&["lib/ab", "lib/a/b", "lib/a", "quiet", "lib/Z", "lib/a/c"]);
+        sort_by_path(&mut rows);
+        assert_eq!(
+            order(&rows),
+            ["lib/Z", "lib/a", "lib/a/b", "lib/a/c", "lib/ab", "quiet"]
+        );
+    }
+
+    #[test]
+    fn given_order_holds_among_siblings_and_parents_still_come_first() {
+        let rows = rows(&["lib/ab", "lib/a/b", "lib/a", "quiet", "lib/z", "lib/a/c"]);
+        assert_eq!(
+            order(&rows),
+            ["lib/ab", "lib/a", "lib/a/b", "lib/a/c", "quiet", "lib/z"]
+        );
     }
 
     #[test]
