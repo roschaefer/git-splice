@@ -51,3 +51,33 @@ setup() {
   [ -d "$broken/monorepo" ]
   [ ! -e "$broken/complete" ]
 }
+
+# A stand-in for git-splice that runs the given shell code.
+fake_entrypoint() {
+  local entrypoint="$BATS_TEST_TMPDIR/fake-git-splice"
+  printf '#!/usr/bin/env bash\n%s\n' "$1" >"$entrypoint"
+  chmod +x "$entrypoint"
+  printf '%s' "$entrypoint"
+}
+
+@test "bench count: counts each git process of one run, and those with the same arguments as an earlier one" {
+  local entrypoint
+  entrypoint="$(fake_entrypoint 'git rev-parse HEAD; git rev-parse HEAD; git rev-parse --git-dir')"
+  run "$BATS_TEST_DIRNAME/../../bench/count.sh" "$entrypoint" status
+  [ "$status" -eq 0 ]
+  [ "$output" = "3 1" ]
+}
+
+@test "bench count: fails, and prints no counts, when the command fails" {
+  local entrypoint
+  entrypoint="$(fake_entrypoint 'git rev-parse HEAD; exit 3')"
+  run "$BATS_TEST_DIRNAME/../../bench/count.sh" "$entrypoint" status
+  [ "$status" -ne 0 ]
+  [ -z "$output" ]
+}
+
+@test "bench count: counts a git splice command on the fixture" {
+  run "$BATS_TEST_DIRNAME/../../bench/count.sh" "$ENTRYPOINT" status
+  [ "$status" -eq 0 ]
+  [[ "$output" =~ ^[1-9][0-9]*\ [0-9]+$ ]]
+}

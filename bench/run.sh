@@ -8,8 +8,9 @@ usage: bench/run.sh [--compare <git-splice>] [--runs <n>]
 Times git splice commands with hyperfine on the fixture bench/setup.sh
 builds, and prints the results as Markdown tables, one per command. A
 second table per command counts the git processes one run starts, and how
-many of them repeat an earlier one with the same arguments: unlike the
-timings, these counts don't vary between machines.
+many of them have the same arguments as an earlier one; see
+bench/count.sh --help. Unlike the timings, these counts don't vary
+between machines.
 
 The commands run with this checkout's git-splice. With --compare, each
 table also has a row for <git-splice> -- another checkout's entry point,
@@ -81,19 +82,13 @@ printf '%d splices, %d more nested in one of them, each with %d commits since it
   "$(git --version)" "${BASH_VERSION%%(*}"
 
 table="$(mktemp)"
-trace="$(mktemp)"
-trap 'rm -f "$table" "$trace"' EXIT
+trap 'rm -f "$table"' EXIT
 
-# Prints a Markdown table row: the git processes one run of <entrypoint>
-# <cmd> starts, and how many repeat an earlier one's arguments.
-count_git_processes() {
-  local name="$1" entrypoint="$2" cmd="$3"
-  : >"$trace"
-  GIT_TRACE2_EVENT="$trace" "$entrypoint" "$cmd" >/dev/null 2>&1 || true
-  jq -rs --arg name "$name" '
-    [.[] | select(.event == "start") | .argv[1:]]
-    | "| `\($name)` | \(length) | \(length - (unique | length)) |"
-  ' "$trace"
+# Prints a Markdown table row with bench/count.sh's two numbers.
+count_row() {
+  local name="$1" entrypoint="$2" cmd="$3" processes same
+  read -r processes same < <("$here/count.sh" "$entrypoint" "$cmd")
+  printf "| \`%s\` | %s | %s |\n" "$name" "$processes" "$same"
 }
 for cmd in status diff log fetch; do
   # hyperfine runs each command through a shell, so the paths are quoted.
@@ -103,9 +98,9 @@ for cmd in status diff log fetch; do
   hyperfine "${args[@]}" >/dev/null
   printf '\n### git splice %s\n\n' "$cmd"
   cat "$table"
-  printf '\n| Command | git processes | repeated |\n|:---|---:|---:|\n'
-  count_git_processes this "$head_entrypoint" "$cmd"
+  printf '\n| Command | git processes | with the same arguments as an earlier one |\n|:---|---:|---:|\n'
+  count_row this "$head_entrypoint" "$cmd"
   if [[ -n "$compare_entrypoint" ]]; then
-    count_git_processes compared "$compare_entrypoint" "$cmd"
+    count_row compared "$compare_entrypoint" "$cmd"
   fi
 done
