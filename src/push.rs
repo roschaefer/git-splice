@@ -18,6 +18,10 @@ struct PreparedPush {
     fetched_ref: String,
 }
 
+/// The start of the reflog message of the splice ref a push moves; the
+/// monorepo commit it was pushed from follows. A fetch's entries differ.
+const PUSH_REFLOG_MESSAGE: &str = "git splice push from ";
+
 impl Repo<'_> {
     fn prepare_push(&mut self, path: &str, branch: &str, force: bool) -> Res<Option<PreparedPush>> {
         match self.has_uncommitted_changes(path) {
@@ -171,9 +175,23 @@ impl Repo<'_> {
         if git(&args).run() != 0 {
             return fail(format!("{path}: push failed"));
         }
-        // Pushing to a URL updates no ref here, so record what upstream has now.
+        // Pushing to a URL updates no ref here, so record what upstream has
+        // now, and in the reflog which monorepo commit it came from.
         let fetched = &prepared.fetched_ref;
-        if !git(&["update-ref", "--create-reflog", fetched, rebuilt]).ok() {
+        let message = format!(
+            "{PUSH_REFLOG_MESSAGE}{}",
+            commit_of("HEAD").unwrap_or_default()
+        );
+        if !git(&[
+            "update-ref",
+            "--create-reflog",
+            "-m",
+            &message,
+            fetched,
+            rebuilt,
+        ])
+        .ok()
+        {
             return fail(format!(
                 "{path}: pushed, but couldn't record it in {fetched} -- run 'git splice fetch {option}{}'",
                 shell_path(path)
