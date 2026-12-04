@@ -891,3 +891,12 @@ rebuilt_commit_shape() {
   [ "$output" = "!!   vendor/a: this shallow clone may cut off where its rebuild starts, at $(git rev-parse --short=7 HEAD) -- run 'git fetch --unshallow'" ]
   [ "$(git -C "$upstream" rev-parse main)" = "$before" ]
 }
+
+@test "push: the splice ref's reflog names the monorepo commit each push came from" {
+  scenario_push_ahead "$monorepo" "$upstream"
+  cd "$monorepo"
+  splice push vendor/a >/dev/null
+  local key
+  key="$(splice key vendor/a)"
+  [ "$(git reflog show -1 --format=%gs "refs/splices/$key/heads/main")" = "git splice push from $(git rev-parse HEAD)" ]
+}
