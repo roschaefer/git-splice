@@ -3,6 +3,7 @@
 use crate::args::parse_args;
 use crate::context::ExecutionContext;
 use crate::execution::{Execution, ExecutionEvent, ExecutionOutcome, Operation};
+use crate::lfs::upstream_lfs_endpoint;
 use crate::merge::EqualTree;
 use crate::repo::*;
 use crate::util::*;
@@ -163,7 +164,9 @@ impl Repo<'_> {
         let option = self.upstream_option(path);
         let selection = self.selection_options(path);
         let refspec = format!("{rebuilt}:refs/heads/{}", prepared.branch);
-        let mut args = vec!["push"];
+        // Git LFS's pre-push hook uploads the content of the pushed files.
+        let lfs_url = format!("lfs.url={}", upstream_lfs_endpoint(url, rebuilt));
+        let mut args = vec!["-c", &lfs_url, "push"];
         if force {
             args.push("--force");
         }
