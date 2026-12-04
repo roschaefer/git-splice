@@ -21,7 +21,7 @@
 //!   rebuild rather than at the synced commit the monorepo recorded.
 
 use crate::rebuild_cache::{
-    is_fixed, is_fixed_lower, is_id, PublishedTreeKey, RebuildKey, StepKey,
+    is_fixed, is_fixed_lower, is_id, LastNestedRebuild, PublishedTreeKey, RebuildKey, StepKey,
 };
 use crate::repo::*;
 use crate::state::{state_blob_in, tree_with};
@@ -768,14 +768,23 @@ impl Repo<'_> {
         // The rebuilds are kept by commit: a name such as HEAD can move.
         let rev = &commit_of(rev).ok_or(Fail::Soft)?;
         let last_sync = splice_last_sync(child, rev);
+        let without_synced = self.rebuild_without_synced;
         let mut made = None;
-        if let Some((sync, before, previous)) = self.child_rebuilds.get(child).cloned() {
-            if sync == last_sync && (before == *rev || goes_on_from(child, &before, rev)) {
-                made = Some(if before == *rev {
-                    Ok(previous)
+        if let Some(last) = self
+            .context
+            .rebuild_cache()
+            .last_nested_rebuild(child)
+            .cloned()
+        {
+            if last.last_sync == last_sync
+                && last.without_synced == without_synced
+                && (last.at == *rev || goes_on_from(child, &last.at, rev))
+            {
+                made = Some(if last.at == *rev {
+                    Ok(last.rebuilt)
                 } else {
-                    let range = format!("{before}..{rev}");
-                    quietly(|| self.rebuild_walk(child, previous, &range, false))
+                    let range = format!("{}..{rev}", last.at);
+                    quietly(|| self.rebuild_walk(child, last.rebuilt, &range, false))
                 });
             }
         }
@@ -800,9 +809,14 @@ impl Repo<'_> {
                 return Err(Fail::Said(message));
             }
         };
-        self.child_rebuilds.insert(
+        self.context.rebuild_cache().remember_nested_rebuild(
             child.to_string(),
-            (last_sync, rev.to_string(), made.clone()),
+            LastNestedRebuild {
+                last_sync,
+                at: rev.to_string(),
+                without_synced,
+                rebuilt: made.clone(),
+            },
         );
         Ok(made)
     }
@@ -1396,7 +1410,39 @@ fn synced_above_between(child: &str, before: &str, rev: &str) -> bool {
 mod tests {
     use super::*;
     use crate::context::ExecutionContext;
-    use crate::test_support::{git, mount_splice, with_repository};
+    use crate::rebuild_cache::diagram::assert_cache_diagram;
+    use crate::test_support::{git, mount_nested_splices, mount_splice, with_repository};
+
+    #[test]
+    fn a_nested_rebuild_without_the_synced_commit_isnt_walked_on_from() {
+        with_repository(|| {
+            mount_nested_splices();
+            let mount = git(&["rev-parse", "HEAD^"]);
+            let change = git(&["rev-parse", "HEAD"]);
+            let mut context = ExecutionContext::new();
+            let mut repo = Repo::new(&mut context, Default::default());
+            repo.open().unwrap();
+            repo.rebuild_without_synced = true;
+            repo.child_rebuild("vendor/a/b", &mount).unwrap();
+            repo.rebuild_without_synced = false;
+            repo.child_rebuild("vendor/a/b", &change).unwrap();
+            assert_cache_diagram(
+                repo.context,
+                "b rebuilt as usual after a rebuild without its synced commit",
+                r#"walks' last steps, in the file:
+  vendor/a/b at "change b", walking the commits after - onto - -> B(change b)
+  vendor/a/b at "mount", walking the commits after - onto - -> B(mount)
+rebuilds, in memory:
+  vendor/a/b at "change b" -> B(change b), from "mount"
+  vendor/a/b at "mount" without synced -> B(mount), from "mount"
+published trees, in memory:
+  vendor/a/b at "change b": {file: two} -> {file: two}
+  vendor/a/b at "mount" without synced: {file: one} -> {file: one}
+last nested rebuilds, in memory:
+  vendor/a/b at "change b", last synced at "mount" -> B(change b)"#,
+            );
+        });
+    }
 
     #[test]
     fn a_published_tree_without_the_synced_commit_is_kept_apart() {
