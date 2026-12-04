@@ -62,14 +62,24 @@ On branch main
   up to date  vendor/a/b
 ```
 
-A change in `vendor/a/b/` is a change in `vendor/a/` too:
+The monorepo's commit *n* changes `vendor/a/b/`. That's a change in
+`vendor/a/` too, so both splices are ahead:
 
 ```scrut
-$ echo "b local" >>vendor/a/b/file.txt && git commit -q -a -m "b local"
+$ echo "b local" >>vendor/a/b/file.txt &&
+>   git commit -q -a -m "n: b local"
 ```
 
-As a tree: the monorepo's commit, *n*, is on top of each splice's synced
-commit, as the copy *n'*, dashed: no upstream has it yet.
+```scrut
+$ git splice status
+On branch main
+
+  ahead 1  vendor/a
+  ahead 1  vendor/a/b
+```
+
+As a tree: *n* is on top of each splice's synced commit, as the copy
+*n'*, dashed: no upstream has it yet.
 
 ![The tree: the monorepo at n; vendor/a/ at l, then dashed n'; b/ at m, then the same](nested-changed.drawio.svg)
 
@@ -80,20 +90,12 @@ ok   nested-changed.drawio.svg: a tree of 3 rows
 ```
 -->
 
-```scrut
-$ git splice status
-On branch main
-
-  ahead 1  vendor/a
-  ahead 1  vendor/a/b
-```
-
 Each push sends its own folder, bottom-up. A hook stops the push once
 the inner upstream has its copy:
 
 ```scrut
 $ git splice push vendor/a/b vendor/a --exec 'test "$GIT_SPLICE_EVENT" != after-push'
-ok   vendor/a/b: pushed 701ab17 to main
+ok   vendor/a/b: pushed 8ba29ca to main
 !!   --exec stopped push at after-push of vendor/a/b, what it did so far stays -- re-run push to go on
 [1]
 ```
@@ -115,7 +117,7 @@ Run again, the outer upstream gets its copy too:
 ```scrut
 $ git splice push vendor/a/b vendor/a
 ok   vendor/a/b: nothing to push
-ok   vendor/a: pushed f3a4007 to main
+ok   vendor/a: pushed 7d86ca5 to main
 ```
 
 Both copies are solid:
@@ -175,7 +177,7 @@ $ git clone -q "$UPSTREAM" ../a-work &&
 >   git -C ../a-work -c user.name=Test -c user.email=test@example.com splice pull b &&
 >   git -C ../a-work push -q origin main
 ok   b fetched
-ok   b: pulled 527b1a2
+ok   b: pulled 00d06b4
 ```
 
 Meanwhile, the monorepo has a new commit in `vendor/a/b/`:
@@ -190,9 +192,9 @@ too, so that commit is there:
 
 ```scrut
 $ git splice pull vendor/a
-ok   vendor/a fetched (main moved f3a4007..7d70548)
-ok   vendor/a/b fetched (main moved 701ab17..527b1a2)
-ok   vendor/a: pulled 7d70548
+ok   vendor/a fetched (main moved 7d86ca5..d4d8d07)
+ok   vendor/a/b fetched (main moved 8ba29ca..00d06b4)
+ok   vendor/a: pulled d4d8d07
 ```
 
 The pull records the inner splice's new synced commit. Its unpushed
@@ -209,17 +211,17 @@ On branch main
 
 ```scrut
 $ git splice push vendor/a/b
-ok   vendor/a/b: pushed c317b8c to main
+ok   vendor/a/b: pushed 789eb59 to main
 ```
 
 ```scrut
 $ git -C "$UPSTREAM-b.git" log --graph --format=%s main
-*   splice: pull vendor/a from main at 7d70548
+*   splice: pull vendor/a from main at d4d8d07
 |\  
 | * b upstream change
 * | b local 2
 |/  
-* b local
+* n: b local
 * b seed
 ```
 
