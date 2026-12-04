@@ -1030,6 +1030,20 @@ order_of() {
   [ "$(git log -1 --format=%s)" = "break vendor/a/b" ]
 }
 
+@test "nested: pull --branch that skips the splice above names the same branch in its merge hint, and the hint's merge takes that branch" {
+  scenario_nested_splices "$monorepo" "$upstream"
+  seed_bare_repo "$upstream" "dev change" dev dev.txt
+  cd "$monorepo"
+  git config --file vendor/a/b/.splice upstream.origin.url "$BATS_TEST_TMPDIR/nowhere.git"
+  git commit -q -am "break vendor/a/b"
+  run splice pull --branch dev vendor/a
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"vendor/a: not pulled, since vendor/a/b below it wasn't fetched -- 'git splice merge --branch dev vendor/a' merges what was fetched anyway"* ]]
+  run splice merge --branch dev vendor/a
+  [ "$status" -eq 0 ]
+  [ -f vendor/a/dev.txt ]
+}
+
 @test "nested: pull skips the splice below when the fetch of the one above fails" {
   scenario_nested_splices "$monorepo" "$upstream"
   seed_bare_repo "$upstream_b" "b change" main other.txt
