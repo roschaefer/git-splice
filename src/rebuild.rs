@@ -4,7 +4,7 @@
 //! branch without remembering anything about earlier pushes. See
 //! docs/07-design/README.md.
 
-use crate::rebuild_cache::{is_fixed, is_fixed_lower, is_id, Key, PublishedKey, RebuildKey};
+use crate::rebuild_cache::{is_fixed, is_fixed_lower, is_id, Key, RebuildKey, RecordKey};
 use crate::repo::*;
 use crate::state::{state_blob_in, tree_with};
 use crate::util::*;
@@ -680,19 +680,19 @@ impl Repo<'_> {
         if !is_fixed(rev) {
             return self.make_record_children(path, rev, tree);
         }
-        let key = PublishedKey {
+        let key = RecordKey {
             path: path.to_string(),
             rev: rev.to_string(),
             tree: tree.to_string(),
             without_synced: self.rebuild_without_synced,
         };
-        if let Some(recorded) = self.context.rebuild_cache().published(&key) {
+        if let Some(recorded) = self.context.rebuild_cache().recorded(&key) {
             return Ok(recorded.clone());
         }
         let recorded = self.make_record_children(path, rev, tree)?;
         self.context
             .rebuild_cache()
-            .remember_published(key, recorded.clone());
+            .remember_recorded(key, recorded.clone());
         Ok(recorded)
     }
 
@@ -1372,20 +1372,12 @@ fn synced_above_between(child: &str, before: &str, rev: &str) -> bool {
 mod tests {
     use super::*;
     use crate::context::ExecutionContext;
-    use crate::util::test_repo::{git, with_repository};
+    use crate::util::test_repo::{git, mount_splice, with_repository};
 
     #[test]
     fn a_folder_tree_recorded_without_the_synced_commit_is_kept_apart() {
         with_repository(|| {
-            std::fs::create_dir_all("vendor/a").unwrap();
-            std::fs::write(
-                "vendor/a/.splice",
-                "[splice]\n id = test\n[upstream \"origin\"]\n url = ../upstream.git\n",
-            )
-            .unwrap();
-            git(&["add", "."]);
-            git(&["commit", "-qm", "mount"]);
-            let commit = git(&["rev-parse", "HEAD"]);
+            let commit = mount_splice();
             let tree = git(&["rev-parse", "HEAD:vendor/a"]);
             let mut context = ExecutionContext::new();
             let mut repo = Repo::new(&mut context, Default::default());
@@ -1393,7 +1385,7 @@ mod tests {
             repo.record_children("vendor/a", &commit, &tree).unwrap();
             repo.rebuild_without_synced = true;
             repo.record_children("vendor/a", &commit, &tree).unwrap();
-            assert_eq!(repo.context.rebuild_cache().published_kept(), 2);
+            assert_eq!(repo.context.rebuild_cache().records_kept(), 2);
         });
     }
 
