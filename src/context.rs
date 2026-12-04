@@ -45,8 +45,13 @@ impl ExecutionContext {
     /// concern, and its rebuilds may differ now, e.g. after a fetch.
     pub(crate) fn start_command(&mut self) {
         self.left_out.clear();
+        self.forget_rebuilds();
+    }
+
+    /// Forgets the rebuilds kept so far: a fetch or push can change them.
+    pub(crate) fn forget_rebuilds(&mut self) {
         if let Some(cache) = &mut self.rebuild_cache {
-            cache.start_command();
+            cache.forget_rebuilds();
         }
     }
 
@@ -131,25 +136,12 @@ impl ExecutionContext {
 mod tests {
     use super::*;
     use crate::repo::{Repo, Uncommitted};
-    use crate::util::test_repo::{git, with_repository};
+    use crate::util::test_repo::{git, mount_splice, with_repository};
 
     fn rebuilt(context: &mut ExecutionContext) -> String {
         let mut repo = Repo::new(context, Default::default());
         repo.open().unwrap();
         repo.rebuild_splice("vendor/a", "HEAD").unwrap().unwrap()
-    }
-
-    fn mount_splice() -> String {
-        std::fs::create_dir_all("vendor/a").unwrap();
-        std::fs::write(
-            "vendor/a/.splice",
-            "[splice]\n id = test\n[upstream \"origin\"]\n url = ../upstream.git\n",
-        )
-        .unwrap();
-        std::fs::write("vendor/a/file", "one").unwrap();
-        git(&["add", "."]);
-        git(&["commit", "-qm", "mount"]);
-        git(&["rev-parse", "HEAD"])
     }
 
     #[test]
