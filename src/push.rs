@@ -308,7 +308,7 @@ impl Repo<'_> {
 fn remind_bump(path: &str, selection: &str, pushed: &str) {
     log_warn(format!(
         "{path}: run 'git splice pull --bump {selection}{}' before the next change to it -- that records {} as the synced commit",
-        shell_quote(path),
+        shell_path(path),
         short(pushed)
     ));
 }
