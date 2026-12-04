@@ -67,8 +67,9 @@ impl Repo<'_> {
             }
             State::UpToDate => {
                 log_ok(format!("{path}: nothing to push"));
-                // A retry of push --force: the earlier push may have gone
-                // through without its reminder.
+                // The upstream has the folder's files but not the synced
+                // commit, e.g. after an earlier push --force: say again what
+                // to record, in case that push's reminder was missed.
                 if !self.context.supplied_rebuilds.contains_key(path)
                     && !c.synced.is_empty()
                     && !commit_here(&c.synced)

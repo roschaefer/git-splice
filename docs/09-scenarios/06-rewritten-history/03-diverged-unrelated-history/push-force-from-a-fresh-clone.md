@@ -52,6 +52,9 @@ $ cd ../fresh &&
 >   git config user.email test@example.com
 ```
 
+`fetch` asks the upstream for *k* as well, and warns that it can't get
+it:
+
 ```scrut
 $ git splice fetch vendor/a
 ok   vendor/a fetched
@@ -64,8 +67,9 @@ ok   vendor/a: pushed 8b786b7 to main
 ??   vendor/a: run 'git splice pull --bump vendor/a' before the next change to it -- that records 8b786b7 as the synced commit
 ```
 
-`pull --bump` records the pushed commit as the synced commit, since the
-folder already has its files:
+`pull --bump` fetches first, still asking for *k*, then records the
+pushed commit as the synced commit, since the folder already has its
+files:
 
 ```scrut
 $ git splice pull --bump -m "p: record the force push" vendor/a
