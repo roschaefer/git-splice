@@ -68,9 +68,8 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
     };
     if refs.iter().any(|name| name.starts_with("refs/heads/")) {
         return die(format!(
-            "{url} has commits already -- to combine them with {path}, use 'git splice clone --merge {} {}'",
-            shell_quote(&url),
-            shell_quote(&path)
+            "{url} has commits already -- to combine them with {path}, use 'git splice clone --merge {}'",
+            shell_args(&[&url, &path])
         ));
     }
     if !refs.is_empty() {
@@ -176,7 +175,7 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
     }
     log_ok(format!(
         "{path}: initialized -- 'git splice push {}' publishes it",
-        shell_quote(&path)
+        shell_path(&path)
     ));
     for (inner, name, branch) in &kept {
         log_ok(format!(

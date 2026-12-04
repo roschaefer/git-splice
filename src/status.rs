@@ -31,13 +31,15 @@ fn classify_row(repo: &mut Repo, path: &str, branch: &str) -> Res<Row> {
     } else {
         format!("{path} -> {}", c.upstream_label)
     };
-    let fetch_hint =
-        format!("run 'git splice fetch {option}{path}', or check that upstream has it");
+    let fetch_hint = format!(
+        "run 'git splice fetch {option}{}', or check that upstream has it",
+        shell_path(path)
+    );
     let (mut quiet, label, mut hint) = match c.state {
         State::NoLocalBranches if repo.key_of(path).is_empty() => (
             false,
             "?? never fetched".to_string(),
-            format!("run 'git splice fetch {option}{path}'"),
+            format!("run 'git splice fetch {option}{}'", shell_path(path)),
         ),
         State::NoLocalBranches => (
             false,
@@ -135,7 +137,10 @@ fn classify_row(repo: &mut Repo, path: &str, branch: &str) -> Res<Row> {
         State::UnrelatedHistory => (
             false,
             "!! unrelated history".to_string(),
-            format!("see 'git splice merge {option}{path}' for options"),
+            format!(
+                "see 'git splice merge {option}{}' for options",
+                shell_path(path)
+            ),
         ),
     };
     if matches!(

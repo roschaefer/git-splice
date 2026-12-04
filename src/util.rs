@@ -321,6 +321,23 @@ pub fn shell_quote(word: &str) -> String {
     }
 }
 
+/// A path as a command's last argument: quoted for the shell, after `--`
+/// when it would read as an option.
+pub fn shell_path(path: &str) -> String {
+    shell_args(&[path])
+}
+
+/// A command's last arguments: quoted for the shell, after `--` when one
+/// of them would read as an option.
+pub fn shell_args(args: &[&str]) -> String {
+    let quoted: Vec<String> = args.iter().map(|arg| shell_quote(arg)).collect();
+    if args.iter().any(|arg| arg.starts_with('-')) {
+        format!("-- {}", quoted.join(" "))
+    } else {
+        quoted.join(" ")
+    }
+}
+
 /// Names for a message: 'a', 'a' and 'b', or 'a', 'b' and 'c'.
 pub fn join_names(names: &[String]) -> String {
     let mut out = String::new();
@@ -424,6 +441,21 @@ mod tests {
         std::fs::write(&temp.path, "content").unwrap();
         drop(temp);
         assert!(!folder.exists());
+    }
+
+    #[test]
+    fn shell_path_quotes_the_path_and_puts_dash_dash_before_one_that_reads_as_an_option() {
+        assert_eq!(shell_path("vendor/a"), "vendor/a");
+        assert_eq!(shell_path("vendor/a;b"), "'vendor/a;b'");
+        assert_eq!(shell_path("-a"), "-- -a");
+        assert_eq!(shell_path("-a b"), "-- '-a b'");
+    }
+
+    #[test]
+    fn shell_args_puts_dash_dash_before_all_of_them_when_any_reads_as_an_option() {
+        assert_eq!(shell_args(&["url", "vendor/a"]), "url vendor/a");
+        assert_eq!(shell_args(&["url", "-a"]), "-- url -a");
+        assert_eq!(shell_args(&["-a", "url b"]), "-- -a 'url b'");
     }
 
     #[test]

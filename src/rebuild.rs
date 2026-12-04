@@ -746,7 +746,7 @@ impl Repo<'_> {
                     Fail::Said(message) => message,
                     Fail::Unfetched => format!(
                         "{child}: can't be rebuilt here, and the rebuild of the splice around it records it -- 'git splice fetch {}' fetches what it needs",
-                        shell_quote(child)
+                        shell_path(child)
                     ),
                     _ => format!(
                         "{child}: can't be rebuilt here, and the rebuild of the splice around it records it"
@@ -982,8 +982,9 @@ impl Repo<'_> {
             // the monorepo's side replaces its history anyway.
             if !self.rebuild_without_synced {
                 log_err(format!(
-                    "{name}: synced commit {} isn't available locally -- run 'git splice fetch {name}'",
-                    short(&lineage.synced)
+                    "{name}: synced commit {} isn't available locally -- run 'git splice fetch {}'",
+                    short(&lineage.synced),
+                    shell_path(name)
                 ));
                 return Err(Fail::Unfetched);
             }

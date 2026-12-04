@@ -161,9 +161,10 @@ impl Repo<'_> {
     /// unless upstream lacks it.
     pub fn missing_synced_message(&self, path: &str, synced: &str) -> String {
         format!(
-            "synced commit {} isn't here -- run 'git splice fetch {}{path}', or check that upstream has it",
+            "synced commit {} isn't here -- run 'git splice fetch {}{}', or check that upstream has it",
             short(synced),
-            self.upstream_option(path)
+            self.upstream_option(path),
+            shell_path(path)
         )
     }
 

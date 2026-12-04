@@ -119,9 +119,8 @@ impl Repo<'_> {
                 return die(no_branches_but(url, &refs));
             }
             return die(format!(
-                "{url} has no branches yet -- to publish {path} there, use 'git splice init {} {}'",
-                shell_quote(path),
-                shell_quote(url)
+                "{url} has no branches yet -- to publish {path} there, use 'git splice init {}'",
+                shell_args(&[path, url])
             ));
         }
         let symref = git(&["ls-remote", "--symref", "--", url, "HEAD"])
@@ -586,7 +585,7 @@ fn clone_url(repo: &mut Repo, merge: bool) -> Res<i32> {
     if is_submodule("HEAD", &path) {
         return die(format!(
             "{path} is a submodule -- 'git splice clone --from-submodule {}' turns it into a splice",
-            shell_quote(&path)
+            shell_path(&path)
         ));
     }
     if git(&["cat-file", "-e", &format!("HEAD:{path}")]).q().ok()
@@ -924,7 +923,7 @@ fn clone_from_submodule(repo: &mut Repo, path: &str, recursive: bool) -> Res<i32
         log_step(format!(
             "{above}: upstream still has {} as a submodule -- 'git splice push {}' turns it into a splice there too",
             path.strip_prefix(&format!("{above}/")).unwrap_or(&path),
-            shell_quote(above)
+            shell_path(above)
         ));
     }
     if !recursive {
@@ -970,7 +969,7 @@ fn clone_from_submodule(repo: &mut Repo, path: &str, recursive: bool) -> Res<i32
         };
         return die(format!(
             "{sub}: not converted -- {path} and what was converted before stay; fix the above, then run 'git splice clone --from-submodule --recursive {template}{}'",
-            shell_quote(sub)
+            shell_path(sub)
         ));
     }
     Ok(0)
