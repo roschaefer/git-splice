@@ -302,9 +302,8 @@ impl Repo<'_> {
     }
 }
 
-/// The monorepo's record names another commit than <pushed>, the rebuild
-/// builds on that record, and a push writes nothing to the monorepo: the
-/// bump records <pushed>.
+/// The monorepo's record names another commit than <pushed>, and a push
+/// writes nothing to the monorepo: the bump records <pushed>.
 fn remind_bump(path: &str, selection: &str, pushed: &str) {
     log_warn(format!(
         "{path}: run 'git splice pull --bump {selection}{}' before the next change to it -- that records {} as the synced commit",

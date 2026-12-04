@@ -6,8 +6,8 @@ with `git splice push --force`. The clone doesn't have the synced
 commit, so the rebuild starts from nothing: the upstream gets the
 folder's whole history, without the synced commit. A push writes
 nothing to the monorepo, so `.splice` still names the synced commit,
-which no repository has any more. The push says how to record the
-pushed commit instead.
+which neither the upstream nor the clone has any more. The push says
+how to record the pushed commit instead.
 
 ## Output
 
