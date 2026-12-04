@@ -535,6 +535,21 @@ pub(crate) mod test_repo {
     const CHILD_TEST: &str = "GIT_SPLICE_REPOSITORY_TEST";
     const PARENT_PID: &str = "GIT_SPLICE_TEST_PARENT_PID";
 
+    /// Mounts splice vendor/a, with a file, in a commit of its own, and
+    /// returns that commit.
+    pub fn mount_splice() -> String {
+        std::fs::create_dir_all("vendor/a").unwrap();
+        std::fs::write(
+            "vendor/a/.splice",
+            "[splice]\n id = test\n[upstream \"origin\"]\n url = ../upstream.git\n",
+        )
+        .unwrap();
+        std::fs::write("vendor/a/file", "one").unwrap();
+        git(&["add", "."]);
+        git(&["commit", "-qm", "mount"]);
+        git(&["rev-parse", "HEAD"])
+    }
+
     fn isolated_test(name: &str) -> Output {
         let directory = Temp::new().unwrap();
         let home = directory.path.join("home");
