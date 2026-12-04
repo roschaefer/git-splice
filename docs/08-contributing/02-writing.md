@@ -167,8 +167,9 @@ $ git clone -q https://git.example.com/lib.git ../lib-dev &&
   to name each commit's subject. A setup shared by pages that label its
   commits differently can't follow this yet
   ([#667](https://github.com/roschaefer/git-splice/issues/667)).
-  `<label>=<rev>` is for the rest: a rebased or copied commit, which keeps another one's
-  message, and a commit on a branch other than `HEAD`.
+  `<label>=<rev>` is for the rest: a rebased or copied commit, which
+  keeps another one's message, and a commit on a branch other than
+  `HEAD`.
 
 ## Reading the drawings
 
