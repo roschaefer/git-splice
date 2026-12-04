@@ -21,5 +21,7 @@ mod rebuild_cache;
 pub mod repo;
 pub mod state;
 pub mod status;
+#[cfg(test)]
+mod test_support;
 pub mod tree;
 pub mod util;

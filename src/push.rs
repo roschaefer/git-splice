@@ -475,7 +475,7 @@ impl Operation for PushProgress {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::util::test_repo::{git, with_repository};
+    use crate::test_support::{git, with_repository};
 
     struct SpliceFixture {
         path: &'static str,

@@ -512,7 +512,7 @@ mod tests {
 
     #[test]
     fn initial_state_blob_holds_only_the_keys_it_has_values_for() {
-        use crate::util::test_repo::{git, with_repository};
+        use crate::test_support::{git, with_repository};
         with_repository(|| {
             git(&["commit", "-q", "--allow-empty", "-m", "start"]);
             let state = InitialState {

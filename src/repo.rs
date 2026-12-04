@@ -2220,7 +2220,7 @@ mod tests {
 
     #[test]
     fn syntax_error_names_requested_revision_even_after_head_moves() {
-        use crate::util::test_repo::{git, with_repository};
+        use crate::test_support::{git, with_repository};
         with_repository(|| {
             std::fs::create_dir_all("vendor/a").unwrap();
             std::fs::write("vendor/a/.splice", "[broken\n").unwrap();
@@ -2241,7 +2241,7 @@ mod tests {
 
     #[test]
     fn refuse_unreadable_state_files_stops_when_the_history_lacks_the_commit_to_compare_with() {
-        use crate::util::test_repo::{git, with_repository};
+        use crate::test_support::{git, with_repository};
         with_repository(|| {
             std::fs::create_dir_all("extra").unwrap();
             std::fs::write("extra/.splice", "not a config line\n").unwrap();
@@ -2264,7 +2264,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn read_splices_refuses_lossy_paths_instead_of_reading_another_paths_blob() {
-        use crate::util::test_repo::{git, with_repository};
+        use crate::test_support::{git, with_repository};
         use std::os::unix::ffi::OsStringExt;
         with_repository(|| {
             let valid = "[splice]\n id = test\n[upstream \"origin\"]\n url = ../upstream.git\n";
@@ -2294,7 +2294,7 @@ mod tests {
 
     #[test]
     fn read_splices_reads_the_given_tree_and_keeps_errors_and_warnings_for_the_caller() {
-        use crate::util::test_repo::{git, with_repository};
+        use crate::test_support::{git, with_repository};
         with_repository(|| {
             let valid = "[splice]\n id = test\n[upstream \"origin\"]\n url = ../upstream.git\n";
             for path in ["vendor/a", "vendor/a/b", "vendor/c"] {

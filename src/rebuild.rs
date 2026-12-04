@@ -1372,7 +1372,7 @@ fn synced_above_between(child: &str, before: &str, rev: &str) -> bool {
 mod tests {
     use super::*;
     use crate::context::ExecutionContext;
-    use crate::util::test_repo::{git, mount_splice, with_repository};
+    use crate::test_support::{git, mount_splice, with_repository};
 
     #[test]
     fn a_folder_tree_recorded_without_the_synced_commit_is_kept_apart() {
