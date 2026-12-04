@@ -6,9 +6,13 @@ setup() {
   git lfs install --skip-repo >/dev/null
   export GIT_AUTHOR_NAME=Test GIT_AUTHOR_EMAIL=test@example.com
   export GIT_COMMITTER_NAME=Test GIT_COMMITTER_EMAIL=test@example.com
-  load '../09-scenarios/04-upstreams/08-lfs-upstream/01-cloned-by-hand/setup'
   monorepo="$BATS_TEST_TMPDIR/monorepo"
   upstream="$BATS_TEST_TMPDIR/upstream"
+}
+
+# The monorepo of the cloned-by-hand scenario, with a new file in Git LFS.
+lfs_splice_with_a_new_file() {
+  load '../09-scenarios/04-upstreams/08-lfs-upstream/01-cloned-by-hand/setup'
   scenario_cloned_by_hand "$monorepo" "$upstream"
   cd "$monorepo"
   echo "rules, version 1" >vendor/a/rules.bin
@@ -23,21 +27,64 @@ has_lfs_content() {
   [ -f "$1/objects/${oid:0:2}/${oid:2:2}/$oid" ]
 }
 
-@test "push: uploads to the upstream's LFS server, not the one the monorepo's lfs.url names" {
+@test "push: refuses where the monorepo's .lfsconfig names its own LFS server" {
+  lfs_splice_with_a_new_file
   git config --file .lfsconfig lfs.url https://lfs.example.invalid/monorepo
   git add .lfsconfig
   git commit -q -m "keep the LFS content on a server of its own"
+  local before
+  before="$(git -C "$upstream" rev-parse main)"
   run splice push vendor/a
-  [ "$status" -eq 0 ]
-  has_lfs_content "$upstream/lfs" HEAD vendor/a/rules.bin
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"vendor/a: the monorepo sets lfs.url in .lfsconfig, so Git LFS would upload"* ]]
+  [ "$(git -C "$upstream" rev-parse main)" = "$before" ]
 }
 
-@test "push: uploads to the LFS server the upstream's .lfsconfig names" {
+@test "push: refuses where the monorepo's Git config names its own LFS push server" {
+  lfs_splice_with_a_new_file
+  git config lfs.pushurl https://lfs.example.invalid/monorepo
+  run splice push vendor/a
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"vendor/a: the monorepo sets lfs.pushurl, so Git LFS would upload"* ]]
+}
+
+@test "push: a monorepo's own LFS server doesn't matter to a splice without Git LFS" {
+  load '../09-scenarios/01-everyday-sync/02-up-to-date/setup'
+  scenario_up_to_date "$monorepo" "$upstream"
+  cd "$monorepo"
+  git config lfs.url https://lfs.example.invalid/monorepo
+  echo change >vendor/a/new.txt
+  git add vendor/a/new.txt
+  git commit -q -m "change below"
+  run splice push vendor/a
+  [ "$status" -eq 0 ]
+}
+
+@test "push: uploads to the LFS push server the upstream's .lfsconfig names" {
+  lfs_splice_with_a_new_file
   git config --file vendor/a/.lfsconfig lfs.url https://lfs.example.invalid/upstream
+  git config --file vendor/a/.lfsconfig lfs.pushurl https://push.example.invalid/upstream
   git add vendor/a/.lfsconfig
   git commit -q -m "keep the upstream's LFS content on a server of its own"
   run splice push vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"https://lfs.example.invalid/upstream/objects/batch"* ]]
+  [[ "$output" == *"https://push.example.invalid/upstream/objects/batch"* ]]
   ! has_lfs_content "$upstream/lfs" HEAD vendor/a/rules.bin
+}
+
+@test "push: refuses an upstream .lfsconfig Git can't read" {
+  lfs_splice_with_a_new_file
+  printf '[lfs\n' >vendor/a/.lfsconfig
+  git add vendor/a/.lfsconfig
+  git commit -q -m "break the upstream's .lfsconfig"
+  run splice push vendor/a
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"vendor/a: Git can't read the .lfsconfig of "* ]]
+}
+
+@test "push: uploads to the upstream's LFS server where nothing names another" {
+  lfs_splice_with_a_new_file
+  run splice push vendor/a
+  [ "$status" -eq 0 ]
+  has_lfs_content "$upstream/lfs" HEAD vendor/a/rules.bin
 }

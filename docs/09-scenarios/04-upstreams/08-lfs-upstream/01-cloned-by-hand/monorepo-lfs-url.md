@@ -1,10 +1,13 @@
 # cloned-by-hand: the monorepo's own LFS server
 
+> **Limitation.** This page shows behaviour `git-splice` keeps on purpose, and the way out. See [known bugs and limitations](../../../99-known-bugs.md#limitations).
+
 A team may keep the monorepo's Git LFS content on a server of its own,
-named by `lfs.url` in the monorepo's `.lfsconfig`. Git LFS's `pre-push`
-hook would then upload a splice's content there, not to the upstream's
-LFS server, and the upstream would get commits whose content nobody can
-download. `push` hands Git LFS the upstream's LFS server instead.
+named by `lfs.url` or `lfs.pushurl` in the monorepo's `.lfsconfig` or Git
+config. Git LFS picks its server in the repository it runs in, so on the
+`git push` that `git splice push` runs it would upload a splice's content
+to the monorepo's server. The upstream would get commits whose content
+nobody can download. `push` refuses such a splice instead.
 
 ## Output
 
@@ -38,15 +41,35 @@ A new `.bin` file in the splice is stored in Git LFS:
 $ echo "rules, version 1" >vendor/a/rules.bin && git add vendor/a/rules.bin && git commit -q -m "add the rules"
 ```
 
-`push` uploads its content to the upstream's LFS server, not to
-`lfs.example.com`:
+`push` refuses:
+
+```scrut
+$ git splice push vendor/a
+!!   vendor/a: the monorepo sets lfs.url in .lfsconfig, so Git LFS would upload the content of 59a22e3's files to the monorepo's LFS server, not to the upstream's
+!!   Failed: vendor/a
+[1]
+```
+
+## Way out
+
+Without `lfs.url` in the working tree's `.lfsconfig`, Git LFS uploads to
+the server it derives from the upstream's URL. Take it out for the push,
+and put it back:
+
+```scrut
+$ git config --file .lfsconfig --unset lfs.url
+```
 
 ```scrut
 $ git splice push vendor/a
 ok   vendor/a: pushed 59a22e3 to main
 ```
 
-and a clone of the upstream gets the file:
+```scrut
+$ git checkout -- .lfsconfig
+```
+
+A clone of the upstream gets the file:
 
 ```scrut
 $ git clone -q "file://$UPSTREAM" ../upstream-clone && cat ../upstream-clone/rules.bin
