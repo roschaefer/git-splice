@@ -6,8 +6,8 @@ use crate::test_support::git;
 
 impl RebuildCache {
     /// What the cache holds, a line per entry, with each id as <name> has
-    /// it: the file's steps, then the whole rebuilds and folder trees kept in
-    /// memory.
+    /// it: the walks' steps kept in the file, then the rebuilds and published
+    /// trees kept in memory.
     pub(crate) fn diagram(&self, name: impl Fn(&str) -> String) -> String {
         let name = |id: &str| {
             if id.is_empty() {
@@ -28,11 +28,11 @@ impl RebuildCache {
             .iter()
             .map(|(key, rebuilt)| {
                 format!(
-                    "  {}: onto {}, commits after {}, up to {} -> {}",
+                    "  {} at {}, walking the commits after {} onto {} -> {}",
                     key.path,
-                    name(&key.start),
-                    name(&key.lower),
-                    name(&key.commit),
+                    name(&key.at),
+                    name(&key.after),
+                    name(&key.onto),
                     name(rebuilt)
                 )
             })
@@ -44,23 +44,23 @@ impl RebuildCache {
                 format!(
                     "  {} at {}{} -> {}, from {}",
                     key.path,
-                    name(&key.rev),
+                    name(&key.at),
                     without(key.without_synced),
                     name(rebuilt.as_deref().unwrap_or_default()),
                     name(start.as_deref().unwrap_or_default())
                 )
             })
             .collect();
-        let records: Vec<String> = self
-            .records
+        let published_trees: Vec<String> = self
+            .published_trees
             .iter()
             .map(|(key, (tree, inside))| {
                 format!(
                     "  {} at {}{}: {} -> {}{}",
                     key.path,
-                    name(&key.rev),
+                    name(&key.at),
                     without(key.without_synced),
-                    name(&key.tree),
+                    name(&key.folder_tree),
                     name(tree),
                     if *inside { ", splices inside" } else { "" }
                 )
@@ -75,8 +75,8 @@ impl RebuildCache {
         };
         [
             section("walks' last steps, in the file:", steps),
-            section("whole rebuilds, in memory:", rebuilds),
-            section("folder trees, in memory:", records),
+            section("rebuilds, in memory:", rebuilds),
+            section("published trees, in memory:", published_trees),
         ]
         .join("\n")
     }
@@ -85,8 +85,8 @@ impl RebuildCache {
         self.rebuilds.len()
     }
 
-    pub(crate) fn records_kept(&self) -> usize {
-        self.records.len()
+    pub(crate) fn published_trees_kept(&self) -> usize {
+        self.published_trees.len()
     }
 }
 
