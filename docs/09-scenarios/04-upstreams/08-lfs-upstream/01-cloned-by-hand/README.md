@@ -2,7 +2,8 @@
 
 `push` of a splice that stores files in Git LFS works: Git LFS's own
 `pre-push` hook runs on the `git push` that `git splice push` runs, and
-uploads the content to the upstream's LFS server.
+uploads the content to the upstream's LFS server. Where the monorepo
+names an LFS server of its own, `push` [refuses](monorepo-lfs-url.md).
 
 - **Monorepo (`vendor/a/`)**: [cloned by hand](../clone-by-hand.md)
   from an upstream that stores `model.bin` in Git LFS, and pushed to its
@@ -44,8 +45,7 @@ $ git splice push vendor/a
 ok   vendor/a: pushed 59a22e3 to main
 ```
 
-and a clone of the upstream gets the file. It goes to the upstream's LFS
-server also where the monorepo [names its own](monorepo-lfs-url.md):
+and a clone of the upstream gets the file:
 
 ```scrut
 $ git clone -q "file://$UPSTREAM" ../upstream-clone && cat ../upstream-clone/rules.bin

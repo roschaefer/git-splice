@@ -3,7 +3,7 @@
 use crate::args::parse_args;
 use crate::context::ExecutionContext;
 use crate::execution::{Execution, ExecutionEvent, ExecutionOutcome, Operation};
-use crate::lfs::upstream_lfs_endpoint;
+use crate::lfs::{monorepo_lfs_server, upstream_lfs_servers, uses_lfs};
 use crate::merge::EqualTree;
 use crate::repo::*;
 use crate::util::*;
@@ -164,9 +164,30 @@ impl Repo<'_> {
         let option = self.upstream_option(path);
         let selection = self.selection_options(path);
         let refspec = format!("{rebuilt}:refs/heads/{}", prepared.branch);
-        // Git LFS's pre-push hook uploads the content of the pushed files.
-        let lfs_url = format!("lfs.url={}", upstream_lfs_endpoint(url, rebuilt));
-        let mut args = vec!["-c", &lfs_url, "push"];
+        // Git LFS's pre-push hook uploads the content of the pushed files,
+        // to the server it picks in the monorepo.
+        let mut lfs_settings = Vec::new();
+        if uses_lfs(rebuilt) {
+            if let Some(setting) = monorepo_lfs_server() {
+                return fail(format!(
+                    "{path}: the monorepo sets {setting}, so Git LFS would upload the content of {}'s files to the monorepo's LFS server, not to the upstream's",
+                    short(rebuilt)
+                ));
+            }
+            let servers = match upstream_lfs_servers(rebuilt) {
+                Ok(servers) => servers,
+                Err(problem) => return fail(format!("{path}: {problem}")),
+            };
+            lfs_settings = servers
+                .iter()
+                .map(|(key, value)| format!("{key}={value}"))
+                .collect();
+        }
+        let mut args = Vec::new();
+        for setting in &lfs_settings {
+            args.extend_from_slice(&["-c", setting.as_str()]);
+        }
+        args.push("push");
         if force {
             args.push("--force");
         }
