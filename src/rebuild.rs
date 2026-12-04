@@ -4,7 +4,7 @@
 //! branch without remembering anything about earlier pushes. See
 //! docs/07-design/README.md.
 
-use crate::rebuild_cache::{is_fixed_lower, is_id, Key};
+use crate::rebuild_cache::{is_fixed, is_fixed_lower, is_id, Key, PublishedKey, RebuildKey};
 use crate::repo::*;
 use crate::state::{state_blob_in, tree_with};
 use crate::util::*;
@@ -677,10 +677,15 @@ impl Repo<'_> {
     /// at the synced commit the monorepo recorded: what its upstream gets
     /// with the same push. Also whether there are splices inside it.
     fn record_children(&mut self, path: &str, rev: &str, tree: &str) -> Res<(String, bool)> {
-        if !is_id(rev) {
+        if !is_fixed(rev) {
             return self.make_record_children(path, rev, tree);
         }
-        let key = (path.to_string(), rev.to_string(), tree.to_string());
+        let key = PublishedKey {
+            path: path.to_string(),
+            rev: rev.to_string(),
+            tree: tree.to_string(),
+            without_synced: self.rebuild_without_synced,
+        };
         if let Some(recorded) = self.context.rebuild_cache().published(&key) {
             return Ok(recorded.clone());
         }
@@ -985,15 +990,15 @@ impl Repo<'_> {
         name: &str,
     ) -> Res<(Option<String>, Option<String>)> {
         // A name such as HEAD can move, as a pull commits.
-        if !is_fixed_lower(rev) || rev.is_empty() {
+        if !is_fixed(rev) {
             return self.make_rebuild_with_start(path, rev, name);
         }
-        let key = (
-            path.to_string(),
-            rev.to_string(),
-            name.to_string(),
-            self.rebuild_without_synced,
-        );
+        let key = RebuildKey {
+            path: path.to_string(),
+            rev: rev.to_string(),
+            name: name.to_string(),
+            without_synced: self.rebuild_without_synced,
+        };
         if let Some(rebuilt) = self.context.rebuild_cache().rebuilt(&key) {
             return Ok(rebuilt.clone());
         }
@@ -1366,6 +1371,31 @@ fn synced_above_between(child: &str, before: &str, rev: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::context::ExecutionContext;
+    use crate::util::test_repo::{git, with_repository};
+
+    #[test]
+    fn a_folder_tree_recorded_without_the_synced_commit_is_kept_apart() {
+        with_repository(|| {
+            std::fs::create_dir_all("vendor/a").unwrap();
+            std::fs::write(
+                "vendor/a/.splice",
+                "[splice]\n id = test\n[upstream \"origin\"]\n url = ../upstream.git\n",
+            )
+            .unwrap();
+            git(&["add", "."]);
+            git(&["commit", "-qm", "mount"]);
+            let commit = git(&["rev-parse", "HEAD"]);
+            let tree = git(&["rev-parse", "HEAD:vendor/a"]);
+            let mut context = ExecutionContext::new();
+            let mut repo = Repo::new(&mut context, Default::default());
+            repo.open().unwrap();
+            repo.record_children("vendor/a", &commit, &tree).unwrap();
+            repo.rebuild_without_synced = true;
+            repo.record_children("vendor/a", &commit, &tree).unwrap();
+            assert_eq!(repo.context.rebuild_cache().published_kept(), 2);
+        });
+    }
 
     fn not_asked() -> Res<Option<String>> {
         panic!("asked whether the upstream rewrote its branch")

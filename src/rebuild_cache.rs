@@ -12,6 +12,10 @@
 //! doesn't use its commit-graph file then either. Only a walk's last step is
 //! kept, which a later walk on the same branch goes on from. Losing the file
 //! costs time only: each step is computed again.
+//!
+//! Whole rebuilds and recorded folder trees are kept too, in memory and for
+//! one command only, even where Git reads commits as others: a command sees
+//! the same replace refs throughout, but the next may have fetched.
 
 use crate::util::*;
 use serde::{Deserialize, Serialize};
@@ -41,16 +45,38 @@ pub(crate) struct RebuildCache {
     /// for each commit of their walks. Not kept in the file: the steps are,
     /// and a later run goes on from them.
     rebuilds: HashMap<RebuildKey, Rebuilt>,
-    /// Each folder tree as its upstream gets it, by splice path, monorepo
-    /// commit and folder tree: each walk of a splice around it asks again.
-    published: HashMap<(String, String, String), (String, bool)>,
+    /// Each folder tree as its upstream gets it: each walk of a splice
+    /// around it asks again.
+    published: HashMap<PublishedKey, Published>,
 }
 
-/// A whole rebuild: the splice's path, the commit it's rebuilt at, by id, its
-/// path in HEAD, and whether it's rebuilt without its synced commit.
-pub(crate) type RebuildKey = (String, String, String, bool);
+/// A whole rebuild of a splice at a commit.
+#[derive(Hash, PartialEq, Eq)]
+pub(crate) struct RebuildKey {
+    pub path: String,
+    /// A fixed revision, see [`is_fixed`].
+    pub rev: String,
+    /// The splice's name in HEAD, for messages.
+    pub name: String,
+    pub without_synced: bool,
+}
+
 /// A rebuild and its start.
 pub(crate) type Rebuilt = (Option<String>, Option<String>);
+
+/// A splice's folder tree at a monorepo commit, with the splices inside it
+/// recorded at their rebuilds, which depend on `without_synced` too.
+#[derive(Hash, PartialEq, Eq)]
+pub(crate) struct PublishedKey {
+    pub path: String,
+    /// A fixed revision, see [`is_fixed`].
+    pub rev: String,
+    pub tree: String,
+    pub without_synced: bool,
+}
+
+/// The tree its upstream gets, and whether there are splices inside it.
+pub(crate) type Published = (String, bool);
 
 /// A full object id, SHA-1 or SHA-256.
 pub(crate) fn is_id(text: &str) -> bool {
@@ -60,10 +86,15 @@ pub(crate) fn is_id(text: &str) -> bool {
             .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// A walk's range starts after a commit named by an id, or by its first
-/// parent; or it has no start. Anything else could name another commit later.
+/// A commit named by an id, or by its first parent. Anything else, such as
+/// HEAD, could name another commit later.
+pub(crate) fn is_fixed(rev: &str) -> bool {
+    is_id(rev.strip_suffix("^1").unwrap_or(rev))
+}
+
+/// A walk's range starts after a fixed commit, or it has no start.
 pub(crate) fn is_fixed_lower(lower: &str) -> bool {
-    lower.is_empty() || is_id(lower.strip_suffix("^1").unwrap_or(lower))
+    lower.is_empty() || is_fixed(lower)
 }
 
 /// The file, in JSON: each step as a pair of its key and its rebuilt commit,
@@ -164,16 +195,17 @@ impl RebuildCache {
         self.rebuilds.insert(key, rebuilt);
     }
 
-    pub(crate) fn published(&self, key: &(String, String, String)) -> Option<&(String, bool)> {
+    #[cfg(test)]
+    pub(crate) fn published_kept(&self) -> usize {
+        self.published.len()
+    }
+
+    pub(crate) fn published(&self, key: &PublishedKey) -> Option<&Published> {
         self.published.get(key)
     }
 
-    pub(crate) fn remember_published(
-        &mut self,
-        key: (String, String, String),
-        tree: (String, bool),
-    ) {
-        self.published.insert(key, tree);
+    pub(crate) fn remember_published(&mut self, key: PublishedKey, published: Published) {
+        self.published.insert(key, published);
     }
 
     /// Adds the step and writes the file again, whole. Failing to is no
@@ -234,6 +266,7 @@ mod tests {
     #[test]
     fn only_ids_and_their_first_parents_are_fixed_lowers() {
         assert!(is_fixed_lower(""));
+        assert!(!is_fixed(""));
         assert!(is_fixed_lower(A));
         assert!(is_fixed_lower(&format!("{A}^1")));
         assert!(!is_fixed_lower("HEAD"));
