@@ -135,82 +135,14 @@ impl ExecutionContext {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::rebuild_cache::diagram::assert_cache_diagram;
     use crate::repo::{Kind, Repo, Uncommitted};
-    use crate::util::test_repo::{git, mount_splice, with_repository};
+    use crate::test_support::{git, mount_nested_splices, mount_splice, with_repository};
 
     fn rebuilt(context: &mut ExecutionContext) -> String {
         let mut repo = Repo::new(context, Default::default());
         repo.open().unwrap();
         repo.rebuild_splice("vendor/a", "HEAD").unwrap().unwrap()
-    }
-
-    /// Splice vendor/a with vendor/a/b inside, both mounted in commit
-    /// "mount"; then "change b" changes b.
-    fn mount_nested_splices() {
-        for (dir, id) in [("vendor/a", "a"), ("vendor/a/b", "b")] {
-            std::fs::create_dir_all(dir).unwrap();
-            std::fs::write(
-                format!("{dir}/.splice"),
-                format!("[splice]\n id = {id}\n[upstream \"origin\"]\n url = ../{id}.git\n"),
-            )
-            .unwrap();
-            std::fs::write(format!("{dir}/file"), "one").unwrap();
-        }
-        git(&["add", "."]);
-        git(&["commit", "-qm", "mount"]);
-        std::fs::write("vendor/a/b/file", "two").unwrap();
-        git(&["commit", "-qam", "change b"]);
-    }
-
-    /// An id as the diagram names it: a monorepo commit by its message, a
-    /// rebuilt one as A(message) or B(message), by its splice, and a tree by
-    /// its files, with the commit each .splice records.
-    fn name(id: &str) -> String {
-        let object = id.trim_end_matches("^1");
-        let parent = &id[object.len()..];
-        if git(&["cat-file", "-t", object]) == "tree" {
-            let files = git(&["ls-tree", "-r", "--format=%(path) %(objectname)", object]);
-            let files: Vec<String> = files
-                .lines()
-                .map(|line| {
-                    let (path, blob) = line.split_once(' ').unwrap();
-                    let text = git(&["cat-file", "blob", blob]);
-                    if !path.ends_with(".splice") {
-                        return format!("{path}: {text}");
-                    }
-                    let commit = text
-                        .lines()
-                        .find_map(|line| line.trim().strip_prefix("commit = "))
-                        .map_or("-".to_string(), name);
-                    format!("{path}: records {commit}")
-                })
-                .collect();
-            return format!("{{{}}}", files.join(", "));
-        }
-        let message = git(&["log", "-1", "--format=%s", object]);
-        let in_monorepo = std::process::Command::new("git")
-            .args(["merge-base", "--is-ancestor", object, "HEAD"])
-            .status()
-            .unwrap()
-            .success();
-        if in_monorepo {
-            return format!("{message:?}{parent}");
-        }
-        let splice = if git(&["ls-tree", "--name-only", object, "b"]).is_empty() {
-            "B"
-        } else {
-            "A"
-        };
-        format!("{splice}({message}){parent}")
-    }
-
-    fn assert_cache_diagram(context: &mut ExecutionContext, checkpoint: &str, expected: &str) {
-        let diagram = context.rebuild_cache().diagram(name);
-        println!("\n{checkpoint}\n{diagram}\n");
-        assert_eq!(
-            diagram, expected,
-            "{checkpoint}: observed cache:\n{diagram}"
-        );
     }
 
     #[test]
