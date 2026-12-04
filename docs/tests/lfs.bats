@@ -58,6 +58,52 @@ lfs_oid() {
   [[ "$output" == *"ok   vendor/a fetched from fork"* ]]
 }
 
+@test "fetch: downloads from the upstream's LFS server, not the one the monorepo's lfs.url names" {
+  scenario_retrained_upstream "$monorepo" "$upstream"
+  cd "$monorepo"
+  git config --file .lfsconfig lfs.url https://lfs.example.invalid/monorepo
+  git add .lfsconfig
+  git commit -q -m "keep the LFS content on a server of its own"
+  run splice fetch vendor/a
+  [ "$status" -eq 0 ]
+  local oid
+  oid="$(lfs_oid "$(upstream_refs "file://$upstream")main" model.bin)"
+  [ -f "$(lfs_object .git/lfs "$oid")" ]
+}
+
+@test "fetch: a failed Git LFS download still says the branch moved" {
+  scenario_retrained_upstream "$monorepo" "$upstream"
+  cd "$monorepo"
+  local oid
+  oid="$(git -C "$upstream" show main:model.bin | sed -n 's/^oid sha256://p')"
+  rm "$(lfs_object "$upstream/lfs" "$oid")"
+  run splice fetch vendor/a
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"!!   vendor/a fetch failed (main moved "*")"* ]]
+}
+
+@test "clone: downloads from the LFS server the upstream's .lfsconfig names" {
+  local lfs_server="$BATS_TEST_TMPDIR/upstream-lfs.git" tmp="$BATS_TEST_TMPDIR/work"
+  make_bare_repo "$lfs_server"
+  make_bare_repo "$upstream"
+  git clone -q "file://$upstream" "$tmp" 2>/dev/null
+  (
+    cd "$tmp"
+    git config --file .lfsconfig lfs.url "file://$lfs_server"
+    git lfs track '*.bin' >/dev/null
+    echo "weights, version 1" >model.bin
+    git add .lfsconfig .gitattributes model.bin
+    git commit -q -m "add the model, its content on a server of its own"
+    git push -q origin HEAD:main
+  )
+  [ ! -d "$upstream/lfs" ]
+  scenario_lfs_upstream "$monorepo" "$BATS_TEST_TMPDIR/unused"
+  cd "$monorepo"
+  run splice clone "file://$upstream" vendor/a
+  [ "$status" -eq 0 ]
+  [ "$(cat vendor/a/model.bin)" = "weights, version 1" ]
+}
+
 @test "clone: downloads the Git LFS content of an upstream given as a path" {
   scenario_lfs_upstream "$monorepo" "$upstream"
   cd "$monorepo"

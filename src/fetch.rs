@@ -103,6 +103,40 @@ fn lfs_url(url: &str, current_dir: &str) -> String {
     }
 }
 
+/// The LFS server Git LFS derives from <url>, a URL as lfs_url gives it:
+/// <url>[.git]/info/lfs for HTTP, else <url> itself.
+fn lfs_endpoint(url: &str) -> String {
+    let lower = url.to_ascii_lowercase();
+    if !lower.starts_with("http://") && !lower.starts_with("https://") {
+        return url.to_string();
+    }
+    let url = url.trim_end_matches('/');
+    if url.ends_with(".git") {
+        format!("{url}/info/lfs")
+    } else {
+        format!("{url}.git/info/lfs")
+    }
+}
+
+/// The LFS server of upstream <url> at <commit>: the lfs.url of its
+/// .lfsconfig, else the one Git LFS derives from <url>.
+fn upstream_lfs_endpoint(url: &str, commit: &str) -> String {
+    git(&[
+        "config",
+        "--blob",
+        &format!("{commit}:.lfsconfig"),
+        "--get",
+        "lfs.url",
+    ])
+    .q()
+    .out()
+    .filter(|endpoint| !endpoint.is_empty())
+    .unwrap_or_else(|| {
+        let current_dir = std::env::current_dir().unwrap_or_default();
+        lfs_endpoint(&lfs_url(url, &current_dir.to_string_lossy()))
+    })
+}
+
 /// Whether a .gitattributes in <commit> stores files in Git LFS.
 fn uses_lfs(commit: &str) -> bool {
     git(&[
@@ -135,12 +169,16 @@ pub fn download_lfs(url: &str, commit: &str) -> Result<Option<String>, String> {
             short(commit)
         )));
     }
-    let current_dir = std::env::current_dir().unwrap_or_default();
-    let url = lfs_url(url, &current_dir.to_string_lossy());
+    // The monorepo's own lfs.url would win over the server Git LFS derives
+    // from <url>; for a file:// server, Git LFS reads the objects from the
+    // URL it's given, not from lfs.url.
+    let endpoint = upstream_lfs_endpoint(url, commit);
     // lfs.fetchinclude and lfs.fetchexclude name the monorepo's paths, not the
     // upstream's; lfs.fetchrecentalways would also fetch the monorepo's recent
     // branches, from the upstream.
     let (ok, output) = git_merged_output(&[
+        "-c",
+        &format!("lfs.url={endpoint}"),
         "-c",
         "lfs.fetchrecentalways=false",
         "lfs",
@@ -148,7 +186,7 @@ pub fn download_lfs(url: &str, commit: &str) -> Result<Option<String>, String> {
         "--include=",
         "--exclude=",
         "--",
-        &url,
+        &endpoint,
         commit,
     ]);
     if ok {
@@ -173,26 +211,15 @@ pub fn lfs_content_missing(base: &str, target: &str) -> Result<Option<String>, S
         return Ok(None);
     }
     let unreadable = |what: &str| format!("can't read {what} of {}", short(target));
+    // NUL-separated, so that a file's name comes unquoted.
     let listing = if base.is_empty() {
-        git(&["ls-tree", "-r", target]).out()
+        git(&["ls-tree", "-r", "-z", target]).bytes()
     } else {
-        git(&["diff-tree", "-r", "--no-renames", base, target]).out()
+        git(&["diff-tree", "-r", "-z", "--no-renames", base, target]).bytes()
     }
+    .map(|bytes| nul_fields(&bytes))
     .ok_or_else(|| unreadable("the files"))?;
-    // (blob, file) of each regular file a checkout writes.
-    let files: Vec<(&str, &str)> = listing
-        .lines()
-        .filter_map(|line| {
-            let (fields, file) = line.split_once('\t')?;
-            let fields: Vec<&str> = fields.trim_start_matches(':').split(' ').collect();
-            let (mode, blob) = if base.is_empty() {
-                (*fields.first()?, *fields.get(2)?)
-            } else {
-                (*fields.get(1)?, *fields.get(3)?)
-            };
-            matches!(mode, "100644" | "100755").then_some((blob, file))
-        })
-        .collect();
+    let files = checked_out_files(&listing, base.is_empty());
     if files.is_empty() {
         return Ok(None);
     }
@@ -241,6 +268,38 @@ pub fn lfs_content_missing(base: &str, target: &str) -> Result<Option<String>, S
         }
     }
     Ok(None)
+}
+
+/// (blob, file) of each regular file a checkout writes, from the NUL fields
+/// of `git ls-tree -r -z` (<whole_tree>) or else of `git diff-tree -r -z`.
+fn checked_out_files(fields: &[String], whole_tree: bool) -> Vec<(&str, &str)> {
+    let mut fields = fields.iter();
+    let mut files = Vec::new();
+    while let Some(entry) = fields.next() {
+        // ls-tree: "<mode> <type> <blob>\t<file>"; diff-tree:
+        // ":<old mode> <new mode> <old blob> <new blob> <status>", then <file>.
+        let (info, file) = if whole_tree {
+            match entry.split_once('\t') {
+                Some(split) => split,
+                None => continue,
+            }
+        } else {
+            match fields.next() {
+                Some(file) => (entry.as_str(), file.as_str()),
+                None => break,
+            }
+        };
+        let info: Vec<&str> = info.trim_start_matches(':').split(' ').collect();
+        let (mode, blob) = if whole_tree {
+            (info.first(), info.get(2))
+        } else {
+            (info.get(1), info.get(3))
+        };
+        if let (Some(&("100644" | "100755")), Some(&blob)) = (mode, blob) {
+            files.push((blob, file));
+        }
+    }
+    files
 }
 
 /// The content of the next object in `git cat-file --batch` output, which
@@ -408,6 +467,17 @@ fn fetch_shared_upstream(
                 }
             }
         };
+        // Said on failure too: the branch moved all the same, and the next
+        // fetch won't see it move.
+        let moved = match (&member.old_sha, &new_sha) {
+            (Some(old), Some(new)) if old != new => format!(
+                " ({} moved {}..{})",
+                member.upstream_branch,
+                short(old),
+                short(new)
+            ),
+            _ => String::new(),
+        };
         let warning = match download {
             Ok(warning) => warning,
             Err(output) => {
@@ -415,23 +485,14 @@ fn fetch_shared_upstream(
                     member.index,
                     Report {
                         out: String::new(),
-                        err: failure(&output, &member.failed_label),
+                        err: failure(&output, &format!("{}{moved}", member.failed_label)),
                         failed: true,
                     },
                 ));
                 continue;
             }
         };
-        let out = match (&member.old_sha, &new_sha) {
-            (Some(old), Some(new)) if old != new => format!(
-                "ok   {} ({} moved {}..{})",
-                member.label,
-                member.upstream_branch,
-                short(old),
-                short(new)
-            ),
-            _ => format!("ok   {}", member.label),
-        };
+        let out = format!("ok   {}{moved}", member.label);
         let mut err_lines = Vec::new();
         // What git printed on success, e.g. an SSH warning, shown once.
         if i == 0 && !output.is_empty() {
@@ -783,6 +844,53 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
 mod tests {
     use super::*;
     use crate::util::test_repo::{git, with_repository};
+
+    #[test]
+    fn lists_the_regular_files_a_checkout_writes_with_unquoted_names() {
+        let tree = nul_fields(
+            "100644 blob aaa\tm\u{f6}del.bin\x00120000 blob bbb\tlink\x00100755 blob ccc\trun\x00"
+                .as_bytes(),
+        );
+        assert_eq!(
+            checked_out_files(&tree, true),
+            vec![("aaa", "m\u{f6}del.bin"), ("ccc", "run")]
+        );
+        let diff = nul_fields(
+            ":100644 100644 aaa bbb M\x00a b.bin\x00:100644 000000 ccc 000 D\x00gone\x00"
+                .as_bytes(),
+        );
+        assert_eq!(checked_out_files(&diff, false), vec![("bbb", "a b.bin")]);
+    }
+
+    #[test]
+    fn derives_the_lfs_server_as_git_lfs_does() {
+        for (url, expected) in [
+            (
+                "https://example.com/up.git",
+                "https://example.com/up.git/info/lfs",
+            ),
+            (
+                "https://example.com/up.git/",
+                "https://example.com/up.git/info/lfs",
+            ),
+            (
+                "https://example.com/up",
+                "https://example.com/up.git/info/lfs",
+            ),
+            (
+                "HTTP://example.com/up",
+                "HTTP://example.com/up.git/info/lfs",
+            ),
+            (
+                "ssh://git@example.com/up.git",
+                "ssh://git@example.com/up.git",
+            ),
+            ("git@example.com:up.git", "git@example.com:up.git"),
+            ("file:///srv/up.git", "file:///srv/up.git"),
+        ] {
+            assert_eq!(lfs_endpoint(url), expected, "{url:?}");
+        }
+    }
 
     #[test]
     fn gives_git_lfs_a_local_path_as_a_file_url() {
