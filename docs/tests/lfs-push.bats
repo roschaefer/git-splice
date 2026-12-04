@@ -10,10 +10,10 @@ setup() {
   upstream="$BATS_TEST_TMPDIR/upstream"
 }
 
-# The monorepo of the cloned-by-hand scenario, with a new file in Git LFS.
+# The monorepo of the cloned scenario, with a new file in Git LFS.
 lfs_splice_with_a_new_file() {
-  load '../09-scenarios/04-upstreams/08-lfs-upstream/01-cloned-by-hand/setup'
-  scenario_cloned_by_hand "$monorepo" "$upstream"
+  load '../09-scenarios/04-upstreams/08-lfs-upstream/01-cloned/setup'
+  scenario_cloned "$monorepo" "$upstream"
   cd "$monorepo"
   echo "rules, version 1" >vendor/a/rules.bin
   git add vendor/a/rules.bin

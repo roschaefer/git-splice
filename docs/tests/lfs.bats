@@ -58,7 +58,7 @@ lfs_oid() {
   [[ "$output" == *"ok   vendor/a fetched from fork"* ]]
 }
 
-@test "fetch: downloads from the upstream's LFS server, not the one the monorepo's lfs.url names" {
+@test "fetch: downloads nothing where the monorepo names its own LFS server, and says so" {
   scenario_retrained_upstream "$monorepo" "$upstream"
   cd "$monorepo"
   git config --file .lfsconfig lfs.url https://lfs.example.invalid/monorepo
@@ -66,20 +66,23 @@ lfs_oid() {
   git commit -q -m "keep the LFS content on a server of its own"
   run splice fetch vendor/a
   [ "$status" -eq 0 ]
+  [[ "$output" == *"the monorepo sets lfs.url in .lfsconfig, so Git LFS would download the content of "*"'s files from the monorepo's LFS server, not from the upstream's"* ]]
+  [[ "$output" == *"??   vendor/a: the Git LFS content of "*" isn't downloaded"* ]]
   local oid
   oid="$(lfs_oid "$(upstream_refs "file://$upstream")main" model.bin)"
-  [ -f "$(lfs_object .git/lfs "$oid")" ]
+  [ ! -f "$(lfs_object .git/lfs "$oid")" ]
 }
 
-@test "fetch: a failed Git LFS download still says the branch moved" {
+@test "fetch: a failed Git LFS download warns, and the fetch goes through" {
   scenario_retrained_upstream "$monorepo" "$upstream"
   cd "$monorepo"
   local oid
   oid="$(git -C "$upstream" show main:model.bin | sed -n 's/^oid sha256://p')"
   rm "$(lfs_object "$upstream/lfs" "$oid")"
   run splice fetch vendor/a
-  [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   vendor/a fetch failed (main moved "*")"* ]]
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"ok   vendor/a fetched (main moved "*")"* ]]
+  [[ "$output" == *"??   vendor/a: the Git LFS content of "*" isn't downloaded"* ]]
 }
 
 @test "clone: downloads from the LFS server the upstream's .lfsconfig names" {
@@ -123,7 +126,7 @@ lfs_oid() {
   [[ "$output" != *"ran git lfs"* ]]
 }
 
-@test "pull: a failed Git LFS download stops before the merge" {
+@test "pull: a failed Git LFS download stops at the merge, before the checkout" {
   scenario_retrained_upstream "$monorepo" "$upstream"
   cd "$monorepo"
   local oid before
@@ -132,7 +135,7 @@ lfs_oid() {
   before="$(git rev-parse HEAD)"
   run splice pull vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   vendor/a fetch failed"* ]]
+  [[ "$output" == *"!!   vendor/a: the Git LFS content of vendor/a/model.bin in "*" isn't here"* ]]
   [[ "$output" != *"pulled"* ]]
   [ "$(git rev-parse HEAD)" = "$before" ]
   [ -z "$(git status --porcelain)" ]
@@ -215,6 +218,24 @@ lfs_oid() {
   [[ "$output" == *"!!   vendor/a: can't read model.bin of "*", so can't tell whether its Git LFS content is here"* ]]
   [ "$(git rev-parse HEAD)" = "$before" ]
   [ -z "$(git status --porcelain)" ]
+}
+
+@test "merge --branch: the refusal's fetch names the branch" {
+  scenario_cloned "$monorepo" "$upstream"
+  local tmp="$BATS_TEST_TMPDIR/work"
+  git clone -q "file://$upstream" "$tmp" 2>/dev/null
+  (
+    cd "$tmp"
+    git switch -q -c feature
+    echo "weights, feature" >model.bin
+    git commit -q -am "train the model on the feature branch"
+    git push -q origin feature
+  )
+  cd "$monorepo"
+  GIT_LFS_SKIP_SMUDGE=1 splice fetch --branch feature vendor/a
+  run splice merge --branch feature vendor/a
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"'git splice fetch --branch feature vendor/a' downloads it"* ]]
 }
 
 @test "merge --rebase: refuses before the rebase when the Git LFS content isn't here" {

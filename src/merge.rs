@@ -510,8 +510,8 @@ impl Repo<'_> {
         fail(format!(
             "{path}: the Git LFS content of {path}/{file} in {} isn't here -- 'git splice fetch {}{}' downloads it",
             short(target),
-            self.upstream_option(path),
-            shell_quote(path)
+            self.selection_options(path),
+            shell_path(path)
         ))
     }
 

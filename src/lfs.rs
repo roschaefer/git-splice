@@ -23,6 +23,36 @@ pub fn uses_lfs(commit: &str) -> bool {
     .ok()
 }
 
+/// <url> as Git LFS takes it: Git LFS reads a local path as the name of a
+/// remote, so a path becomes a file:// URL, relative to <current_dir>. A
+/// path is what Git takes for one: no scheme, and no colon before the first
+/// slash unless it's a drive letter, which Git knows only on <windows>.
+pub fn lfs_url(url: &str, current_dir: &str, windows: bool) -> String {
+    let drive = windows
+        && url.len() >= 2
+        && url.as_bytes()[0].is_ascii_alphabetic()
+        && url.as_bytes()[1] == b':';
+    let colon = url.find(':');
+    let slash = url.find(['/', '\\']);
+    let local = !url.contains("://")
+        && (drive || colon.is_none() || slash.is_some_and(|slash| slash < colon.unwrap()));
+    if !local {
+        return url.to_string();
+    }
+    let absolute = url.starts_with('/') || drive || url.starts_with('\\');
+    let path = if absolute {
+        url.to_string()
+    } else {
+        format!("{}/{url}", current_dir.trim_end_matches(['/', '\\']))
+    }
+    .replace('\\', "/");
+    if path.starts_with('/') {
+        format!("file://{path}")
+    } else {
+        format!("file:///{path}")
+    }
+}
+
 /// The (key, value) settings of SERVER_KEYS in `git config -z` output.
 fn server_settings(listing: &[u8]) -> Vec<(String, String)> {
     nul_fields(listing)
@@ -86,6 +116,43 @@ pub fn upstream_lfs_servers(commit: &str) -> Result<Vec<(String, String)>, Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gives_git_lfs_a_local_path_as_a_file_url() {
+        for (url, windows, expected) in [
+            ("../upstream", false, "file:///work/mono/../upstream"),
+            ("upstream", false, "file:///work/mono/upstream"),
+            ("/srv/upstream.git", false, "file:///srv/upstream.git"),
+            ("./a:b", false, "file:///work/mono/./a:b"),
+            ("C:\\repos\\upstream", true, "file:///C:/repos/upstream"),
+            ("C:/repos/upstream", true, "file:///C:/repos/upstream"),
+            ("g:team/up.git", true, "file:///g:team/up.git"),
+            ("g:team/up.git", false, "g:team/up.git"),
+            (
+                "file:///srv/upstream.git",
+                false,
+                "file:///srv/upstream.git",
+            ),
+            (
+                "https://example.com/up.git",
+                true,
+                "https://example.com/up.git",
+            ),
+            (
+                "ssh://git@example.com/up.git",
+                true,
+                "ssh://git@example.com/up.git",
+            ),
+            ("git@example.com:up.git", true, "git@example.com:up.git"),
+            ("example.com:path/up.git", false, "example.com:path/up.git"),
+        ] {
+            assert_eq!(
+                lfs_url(url, "/work/mono/", windows),
+                expected,
+                "{url:?} on Windows: {windows}"
+            );
+        }
+    }
 
     #[test]
     fn keeps_only_the_settings_that_name_an_lfs_server() {

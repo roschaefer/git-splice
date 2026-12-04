@@ -3,6 +3,7 @@
 use crate::args::parse_args;
 use crate::context::ExecutionContext;
 use crate::execution::{ExecutionEvent, FetchedUpstream};
+use crate::lfs::{lfs_url, monorepo_lfs_server, upstream_lfs_servers, uses_lfs};
 use crate::repo::*;
 use crate::util::*;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -75,83 +76,6 @@ fn lfs_true(value: &str) -> bool {
     )
 }
 
-/// <url> as Git LFS takes it: Git LFS reads a local path as the name of a
-/// remote, so a path becomes a file:// URL, relative to <current_dir>. A
-/// path is what Git takes for one: no scheme, and no colon before the first
-/// slash unless it's a drive letter.
-fn lfs_url(url: &str, current_dir: &str) -> String {
-    let drive =
-        url.len() >= 2 && url.as_bytes()[0].is_ascii_alphabetic() && url.as_bytes()[1] == b':';
-    let colon = url.find(':');
-    let slash = url.find(['/', '\\']);
-    let local = !url.contains("://")
-        && (drive || colon.is_none() || slash.is_some_and(|slash| slash < colon.unwrap()));
-    if !local {
-        return url.to_string();
-    }
-    let absolute = url.starts_with('/') || drive || url.starts_with('\\');
-    let path = if absolute {
-        url.to_string()
-    } else {
-        format!("{}/{url}", current_dir.trim_end_matches(['/', '\\']))
-    }
-    .replace('\\', "/");
-    if path.starts_with('/') {
-        format!("file://{path}")
-    } else {
-        format!("file:///{path}")
-    }
-}
-
-/// The LFS server Git LFS derives from <url>, a URL as lfs_url gives it:
-/// <url>[.git]/info/lfs for HTTP, else <url> itself.
-fn lfs_endpoint(url: &str) -> String {
-    let lower = url.to_ascii_lowercase();
-    if !lower.starts_with("http://") && !lower.starts_with("https://") {
-        return url.to_string();
-    }
-    let url = url.trim_end_matches('/');
-    if url.ends_with(".git") {
-        format!("{url}/info/lfs")
-    } else {
-        format!("{url}.git/info/lfs")
-    }
-}
-
-/// The LFS server of upstream <url> at <commit>: the lfs.url of its
-/// .lfsconfig, else the one Git LFS derives from <url>.
-fn upstream_lfs_endpoint(url: &str, commit: &str) -> String {
-    git(&[
-        "config",
-        "--blob",
-        &format!("{commit}:.lfsconfig"),
-        "--get",
-        "lfs.url",
-    ])
-    .q()
-    .out()
-    .filter(|endpoint| !endpoint.is_empty())
-    .unwrap_or_else(|| {
-        let current_dir = std::env::current_dir().unwrap_or_default();
-        lfs_endpoint(&lfs_url(url, &current_dir.to_string_lossy()))
-    })
-}
-
-/// Whether a .gitattributes in <commit> stores files in Git LFS.
-fn uses_lfs(commit: &str) -> bool {
-    git(&[
-        "grep",
-        "--quiet",
-        "--fixed-strings",
-        "filter=lfs",
-        commit,
-        "--",
-        ":(glob)**/.gitattributes",
-    ])
-    .q()
-    .ok()
-}
-
 /// Downloads the Git LFS content of <commit>'s files from upstream <url>'s LFS
 /// server into this repository's LFS store. A checkout of <commit> looks for
 /// it there before it asks the monorepo's own LFS server, which doesn't have it
@@ -169,16 +93,34 @@ pub fn download_lfs(url: &str, commit: &str) -> Result<Option<String>, String> {
             short(commit)
         )));
     }
-    // The monorepo's own lfs.url would win over the server Git LFS derives
-    // from <url>; for a file:// server, Git LFS reads the objects from the
-    // URL it's given, not from lfs.url.
-    let endpoint = upstream_lfs_endpoint(url, commit);
+    if let Some(setting) = monorepo_lfs_server() {
+        return Err(format!(
+            "the monorepo sets {setting}, so Git LFS would download the content of {}'s files from the monorepo's LFS server, not from the upstream's",
+            short(commit)
+        ));
+    }
+    let servers = upstream_lfs_servers(commit)?;
+    // Git LFS reads a file:// server from the URL it's given, not from
+    // lfs.url.
+    let remote = match servers.iter().find(|(key, _)| key == "lfs.url") {
+        Some((_, server)) => server.clone(),
+        None => {
+            let current_dir = std::env::current_dir().unwrap_or_default();
+            lfs_url(url, &current_dir.to_string_lossy(), cfg!(windows))
+        }
+    };
+    let settings: Vec<String> = servers
+        .iter()
+        .map(|(key, value)| format!("{key}={value}"))
+        .collect();
+    let mut args = Vec::new();
+    for setting in &settings {
+        args.extend_from_slice(&["-c", setting.as_str()]);
+    }
     // lfs.fetchinclude and lfs.fetchexclude name the monorepo's paths, not the
     // upstream's; lfs.fetchrecentalways would also fetch the monorepo's recent
     // branches, from the upstream.
-    let (ok, output) = git_merged_output(&[
-        "-c",
-        &format!("lfs.url={endpoint}"),
+    args.extend_from_slice(&[
         "-c",
         "lfs.fetchrecentalways=false",
         "lfs",
@@ -186,9 +128,10 @@ pub fn download_lfs(url: &str, commit: &str) -> Result<Option<String>, String> {
         "--include=",
         "--exclude=",
         "--",
-        &endpoint,
+        &remote,
         commit,
     ]);
+    let (ok, output) = git_merged_output(&args);
     if ok {
         return Ok(None);
     }
@@ -467,32 +410,16 @@ fn fetch_shared_upstream(
                 }
             }
         };
-        // Said on failure too: the branch moved all the same, and the next
-        // fetch won't see it move.
-        let moved = match (&member.old_sha, &new_sha) {
+        let out = match (&member.old_sha, &new_sha) {
             (Some(old), Some(new)) if old != new => format!(
-                " ({} moved {}..{})",
+                "ok   {} ({} moved {}..{})",
+                member.label,
                 member.upstream_branch,
                 short(old),
                 short(new)
             ),
-            _ => String::new(),
+            _ => format!("ok   {}", member.label),
         };
-        let warning = match download {
-            Ok(warning) => warning,
-            Err(output) => {
-                reports.push((
-                    member.index,
-                    Report {
-                        out: String::new(),
-                        err: failure(&output, &format!("{}{moved}", member.failed_label)),
-                        failed: true,
-                    },
-                ));
-                continue;
-            }
-        };
-        let out = format!("ok   {}{moved}", member.label);
         let mut err_lines = Vec::new();
         // What git printed on success, e.g. an SSH warning, shown once.
         if i == 0 && !output.is_empty() {
@@ -526,8 +453,21 @@ fn fetch_shared_upstream(
                 member.tag
             ));
         }
-        if let Some(warning) = warning {
-            err_lines.push(format!("??   {}: {warning}", member.path));
+        // A merge refuses to check out what the download leaves out, so the
+        // fetch itself goes through: the commits are here.
+        match download {
+            Ok(Some(warning)) => err_lines.push(format!("??   {}: {warning}", member.path)),
+            Ok(None) => {}
+            Err(output) => {
+                if !output.is_empty() {
+                    err_lines.push(output);
+                }
+                err_lines.push(format!(
+                    "??   {}: the Git LFS content of {} isn't downloaded",
+                    member.path,
+                    short(&target)
+                ));
+            }
         }
         reports.push((
             member.index,
@@ -860,58 +800,6 @@ mod tests {
                 .as_bytes(),
         );
         assert_eq!(checked_out_files(&diff, false), vec![("bbb", "a b.bin")]);
-    }
-
-    #[test]
-    fn derives_the_lfs_server_as_git_lfs_does() {
-        for (url, expected) in [
-            (
-                "https://example.com/up.git",
-                "https://example.com/up.git/info/lfs",
-            ),
-            (
-                "https://example.com/up.git/",
-                "https://example.com/up.git/info/lfs",
-            ),
-            (
-                "https://example.com/up",
-                "https://example.com/up.git/info/lfs",
-            ),
-            (
-                "HTTP://example.com/up",
-                "HTTP://example.com/up.git/info/lfs",
-            ),
-            (
-                "ssh://git@example.com/up.git",
-                "ssh://git@example.com/up.git",
-            ),
-            ("git@example.com:up.git", "git@example.com:up.git"),
-            ("file:///srv/up.git", "file:///srv/up.git"),
-        ] {
-            assert_eq!(lfs_endpoint(url), expected, "{url:?}");
-        }
-    }
-
-    #[test]
-    fn gives_git_lfs_a_local_path_as_a_file_url() {
-        for (url, expected) in [
-            ("../upstream", "file:///work/mono/../upstream"),
-            ("upstream", "file:///work/mono/upstream"),
-            ("/srv/upstream.git", "file:///srv/upstream.git"),
-            ("./a:b", "file:///work/mono/./a:b"),
-            ("C:\\repos\\upstream", "file:///C:/repos/upstream"),
-            ("C:/repos/upstream", "file:///C:/repos/upstream"),
-            ("file:///srv/upstream.git", "file:///srv/upstream.git"),
-            ("https://example.com/up.git", "https://example.com/up.git"),
-            (
-                "ssh://git@example.com/up.git",
-                "ssh://git@example.com/up.git",
-            ),
-            ("git@example.com:up.git", "git@example.com:up.git"),
-            ("example.com:path/up.git", "example.com:path/up.git"),
-        ] {
-            assert_eq!(lfs_url(url, "/work/mono/"), expected, "{url:?}");
-        }
     }
 
     #[test]
