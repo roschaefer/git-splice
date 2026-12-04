@@ -713,7 +713,7 @@ impl Operation for PullProgress {
 mod tests {
     use super::*;
 
-    use crate::util::test_repo::{git, with_repository};
+    use crate::test_support::{git, with_repository};
 
     struct FileVersions {
         before: &'static str,

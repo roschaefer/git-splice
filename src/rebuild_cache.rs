@@ -24,6 +24,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
 
+#[cfg(test)]
+pub(crate) mod diagram;
+
 /// The file's format. A file of another one is started over.
 const VERSION: u32 = 3;
 /// Started over past this many steps, so the file can't grow without bound.
@@ -185,99 +188,12 @@ impl RebuildCache {
         self.records.clear();
     }
 
-    /// What the cache holds, a line per entry, with each id as <name> has
-    /// it: the file's steps, then the whole rebuilds and folder trees kept in
-    /// memory.
-    #[cfg(test)]
-    pub(crate) fn diagram(&self, name: impl Fn(&str) -> String) -> String {
-        let name = |id: &str| {
-            if id.is_empty() {
-                "-".to_string()
-            } else {
-                name(id)
-            }
-        };
-        let without = |without_synced: bool| {
-            if without_synced {
-                " without synced"
-            } else {
-                ""
-            }
-        };
-        let steps: Vec<String> = self
-            .steps
-            .iter()
-            .map(|(key, rebuilt)| {
-                format!(
-                    "  {}: onto {}, commits after {}, up to {} -> {}",
-                    key.path,
-                    name(&key.start),
-                    name(&key.lower),
-                    name(&key.commit),
-                    name(rebuilt)
-                )
-            })
-            .collect();
-        let rebuilds: Vec<String> = self
-            .rebuilds
-            .iter()
-            .map(|(key, (rebuilt, start))| {
-                format!(
-                    "  {} at {}{} -> {}, from {}",
-                    key.path,
-                    name(&key.rev),
-                    without(key.without_synced),
-                    name(rebuilt.as_deref().unwrap_or_default()),
-                    name(start.as_deref().unwrap_or_default())
-                )
-            })
-            .collect();
-        let records: Vec<String> = self
-            .records
-            .iter()
-            .map(|(key, (tree, inside))| {
-                format!(
-                    "  {} at {}{}: {} -> {}{}",
-                    key.path,
-                    name(&key.rev),
-                    without(key.without_synced),
-                    name(&key.tree),
-                    name(tree),
-                    if *inside { ", splices inside" } else { "" }
-                )
-            })
-            .collect();
-        let section = |title: &str, mut lines: Vec<String>| {
-            lines.sort();
-            if lines.is_empty() {
-                lines.push("  none".to_string());
-            }
-            format!("{title}\n{}", lines.join("\n"))
-        };
-        [
-            section("walks' last steps, in the file:", steps),
-            section("whole rebuilds, in memory:", rebuilds),
-            section("folder trees, in memory:", records),
-        ]
-        .join("\n")
-    }
-
-    #[cfg(test)]
-    pub(crate) fn rebuilds_kept(&self) -> usize {
-        self.rebuilds.len()
-    }
-
     pub(crate) fn rebuilt(&self, key: &RebuildKey) -> Option<&Rebuilt> {
         self.rebuilds.get(key)
     }
 
     pub(crate) fn remember_rebuild(&mut self, key: RebuildKey, rebuilt: Rebuilt) {
         self.rebuilds.insert(key, rebuilt);
-    }
-
-    #[cfg(test)]
-    pub(crate) fn records_kept(&self) -> usize {
-        self.records.len()
     }
 
     pub(crate) fn recorded(&self, key: &RecordKey) -> Option<&Recorded> {
