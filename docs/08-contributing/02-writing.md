@@ -160,12 +160,16 @@ $ git clone -q https://git.example.com/lib.git ../lib-dev &&
   says so in its legend: "where the commands run". Each such `cd` gets
   a code block of its own, with a sentence saying where the commands
   run from there on: inside a longer block, it's easy to miss.
-- A drawn commit the page makes starts its subject with its label,
-  `b: an option in pkg-a`, and a pull or bump gets one with `-m`. The
-  output then shows the labels, so the prose doesn't need to name each
-  commit's subject. `<label>=<rev>` is for the rest: a rebased or copied
-  commit, which keeps another one's message, a commit the shared setup
-  makes, and a commit on a branch other than `HEAD`.
+- A drawn commit starts its subject with its label,
+  `b: an option in pkg-a`, whether the page or its setup makes it, and
+  a pull or bump gets one with `-m`. The output then shows the labels,
+  so the reader connects it with the drawing, and the prose doesn't need
+  to name each commit's subject. A setup shared by pages that label its
+  commits differently can't follow this yet
+  ([#667](https://github.com/roschaefer/git-splice/issues/667)).
+  `<label>=<rev>` is for the rest: a rebased or copied commit, which
+  keeps another one's message, and a commit on a branch other than
+  `HEAD`.
 
 ## Reading the drawings
 
