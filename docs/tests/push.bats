@@ -794,11 +794,137 @@ rebuilt_commit_shape() {
   [ "$(git -C "$upstream" rev-parse main)" = "$before" ]
 }
 
-@test "push: the splice ref's reflog names the monorepo commit each push came from" {
+@test "push --force-if-includes: replaces commits this clone pushed, after a rebase rewrote them" {
   scenario_push_ahead "$monorepo" "$upstream"
   cd "$monorepo"
   splice push vendor/a >/dev/null
-  local key
-  key="$(splice key vendor/a)"
-  [ "$(git reflog show -1 --format=%gs "refs/splices/$key/heads/main")" = "git splice push from $(git rev-parse HEAD)" ]
+  git commit -q --amend -m "local change, reworded"
+  echo "second" >>vendor/a/file.txt
+  git commit -q -am "second change"
+  run splice push vendor/a
+  [ "$status" -eq 1 ]
+  local rebuilt
+  rebuilt="$(splice rebuild vendor/a)"
+  run splice push --force-if-includes vendor/a
+  [ "$status" -eq 0 ]
+  [ "$output" = "ok   vendor/a: pushed ${rebuilt:0:7} to main" ]
+  [ "$(git -C "$upstream" log --format=%s main)" = "second change
+local change, reworded
+seed" ]
+}
+
+@test "push --force-if-includes: refuses an upstream tip that was fetched but never pushed from here" {
+  scenario_diverged_common_ancestor "$monorepo" "$upstream"
+  cd "$monorepo"
+  local tip
+  tip="$(git -C "$upstream" rev-parse main)"
+  run splice push --force-if-includes vendor/a
+  [ "$status" -eq 1 ]
+  [ "$output" = "!!   vendor/a: upstream's ${tip:0:7} wasn't pushed from here -- pull it first, or discard it with --force
+!!   Failed: vendor/a" ]
+  [ "$(git -C "$upstream" rev-parse main)" = "$tip" ]
+}
+
+@test "push --force-if-includes: refuses when the upstream branch moved since the last fetch" {
+  scenario_push_ahead "$monorepo" "$upstream"
+  cd "$monorepo"
+  splice push vendor/a >/dev/null
+  git commit -q --amend -m "local change, reworded"
+  echo "second" >>vendor/a/file.txt
+  git commit -q -am "second change"
+  seed_bare_repo "$upstream" "someone else's change"
+  local theirs
+  theirs="$(git -C "$upstream" rev-parse main)"
+  run splice push --force-if-includes vendor/a
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"vendor/a: upstream's main moved since the last fetch -- run 'git splice fetch vendor/a' and check what it brings"* ]]
+  [ "$(git -C "$upstream" rev-parse main)" = "$theirs" ]
+}
+
+@test "push --force-if-includes: refuses unrelated history, which only --force overwrites" {
+  scenario_diverged_unrelated_history "$monorepo" "$upstream"
+  cd "$monorepo"
+  local tip
+  tip="$(git -C "$upstream" rev-parse main)"
+  run splice push --force-if-includes vendor/a
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"pick a side"* ]]
+  [ "$(git -C "$upstream" rev-parse main)" = "$tip" ]
+}
+
+@test "push --force-if-includes: pushes like a plain push when nothing is overwritten" {
+  scenario_push_ahead "$monorepo" "$upstream"
+  cd "$monorepo"
+  run splice push --force-if-includes vendor/a
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$upstream" rev-parse main)" = "$(splice rebuild vendor/a)" ]
+}
+
+@test "push: --force and --force-if-includes exclude each other" {
+  scenario_push_ahead "$monorepo" "$upstream"
+  cd "$monorepo"
+  run splice push --force --force-if-includes vendor/a
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"--force and --force-if-includes exclude each other"* ]]
+}
+
+@test "push --force-if-includes: refuses a tip pushed from another monorepo branch whose work this branch lacks" {
+  scenario_push_ahead "$monorepo" "$upstream"
+  cd "$monorepo"
+  git switch -q -c feat-1
+  echo "feat-1" >>vendor/a/file.txt
+  git commit -q -am "feat-1 change"
+  splice push --branch main vendor/a >/dev/null
+  local tip
+  tip="$(git -C "$upstream" rev-parse main)"
+  git switch -q main
+  echo "main" >vendor/a/other.txt
+  git add vendor/a/other.txt
+  git commit -q -m "main change"
+  run splice push --force-if-includes vendor/a
+  [ "$status" -eq 1 ]
+  [ "$output" = "!!   vendor/a: upstream's ${tip:0:7} was pushed from work this branch lacks -- merge that branch first, or discard it with --force
+!!   Failed: vendor/a" ]
+  [ "$(git -C "$upstream" rev-parse main)" = "$tip" ]
+}
+
+@test "push --force-if-includes: replaces a tip pushed from the branch this one started from" {
+  scenario_push_ahead "$monorepo" "$upstream"
+  cd "$monorepo"
+  git switch -q -c feat-1
+  splice push --branch main vendor/a >/dev/null
+  git switch -q -c feat-2
+  git commit -q --amend -m "local change, reworded"
+  echo "second" >>vendor/a/file.txt
+  git commit -q -am "second change"
+  run splice push --branch main --force-if-includes vendor/a
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$upstream" log --format=%s main)" = "second change
+local change, reworded
+seed" ]
+}
+
+@test "push --force-if-includes: pushes like a plain push when the splice was never fetched" {
+  scenario_push_ahead "$monorepo" "$upstream"
+  cd "$monorepo"
+  git for-each-ref --format='delete %(refname)' refs/splices/ | git update-ref --stdin
+  run splice push --force-if-includes vendor/a
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$upstream" log -1 --format=%s main)" = "local change" ]
+}
+
+@test "push --force-if-includes: refuses to publish when a fetch in --exec moved the splice ref" {
+  scenario_push_ahead "$monorepo" "$upstream"
+  cd "$monorepo"
+  splice push vendor/a >/dev/null
+  git commit -q --amend -m "local change, reworded"
+  echo "second" >>vendor/a/file.txt
+  git commit -q -am "second change"
+  seed_bare_repo "$upstream" "someone else's change"
+  local theirs
+  theirs="$(git -C "$upstream" rev-parse main)"
+  run splice push --force-if-includes --exec "git splice fetch vendor/a >/dev/null" vendor/a
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"repository state changed at a push checkpoint -- start a new push"* ]]
+  [ "$(git -C "$upstream" rev-parse main)" = "$theirs" ]
 }

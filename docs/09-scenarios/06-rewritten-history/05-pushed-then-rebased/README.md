@@ -2,10 +2,9 @@
 
 A monorepo commit was pushed, and then rewritten, e.g. by a rebase onto
 a branch whose base was squash-merged. The upstream still has the copy
-of the old commit, so a plain `push` refuses. Only `push --force`
-replaces it, and it would just as well discard commits someone else
-pushed in the meantime
-([#200](https://github.com/roschaefer/git-splice/issues/200)).
+of the old commit, so a plain `push` refuses. `push
+--force-if-includes` replaces it: the upstream has nothing the monorepo
+didn't send.
 
 ## Output
 
@@ -78,11 +77,13 @@ $ git splice push vendor/a
 [1]
 ```
 
-`--force` replaces *b'*, without checking that *b'* is the only commit
-it discards:
+`--force-if-includes` replaces *b'*: this branch pushed it, and the
+upstream's branch is still where the last fetch or push saw it. It
+refuses a commit someone else pushed; plain `--force` discards that
+too:
 
 ```scrut
-$ git splice push --force vendor/a
+$ git splice push --force-if-includes vendor/a
 ok   vendor/a: pushed 4339bd1 to main
 ```
 
