@@ -40,7 +40,7 @@ ok   unrelated-history.drawio.svg: 5 commits, 5 arrows, 3 boxes, 1 lanes
 
 *a* (`add vendor/a`) cloned *k* (`seed`), the synced commit, and *b*
 (`local change`) changed the folder since. The upstream now has only *z*
-(`brand new unrelated history`), and a fresh clone has no *k*:
+(`z: brand new unrelated history`), and a fresh clone has no *k*:
 
 ```scrut
 $ git clone -q --no-local . ../fresh
