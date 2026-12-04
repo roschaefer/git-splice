@@ -44,7 +44,8 @@ $ git splice push vendor/a
 ok   vendor/a: pushed 59a22e3 to main
 ```
 
-and a clone of the upstream gets the file:
+and a clone of the upstream gets the file. It goes to the upstream's LFS
+server also where the monorepo [names its own](monorepo-lfs-url.md):
 
 ```scrut
 $ git clone -q "file://$UPSTREAM" ../upstream-clone && cat ../upstream-clone/rules.bin
