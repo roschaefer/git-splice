@@ -109,7 +109,7 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
     if key.is_empty() {
         return die(format!(
             "{path}: its upstream has no key yet -- 'git splice fetch {}' records one",
-            shell_quote(&path)
+            shell_path(&path)
         ));
     }
     if new.is_empty() {

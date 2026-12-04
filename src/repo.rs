@@ -1424,7 +1424,7 @@ impl<'context> Repo<'context> {
         if key.is_empty() {
             return fail(format!(
                 "{path}: its upstream has no key yet, which {action} needs -- 'git splice fetch {}' records one",
-                shell_quote(path)
+                shell_path(path)
             ));
         }
         Ok(key)

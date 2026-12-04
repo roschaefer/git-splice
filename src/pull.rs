@@ -255,8 +255,9 @@ impl PullProgress {
                     "{path}: not pulled, since {failed} above it wasn't fetched"
                 )),
                 Some(NotFetched::Below(failed)) => log_err(format!(
-                "{path}: not pulled, since {failed} below it wasn't fetched -- 'git splice merge {path}' merges what was fetched anyway"
-            )),
+                "{path}: not pulled, since {failed} below it wasn't fetched -- 'git splice merge {}' merges what was fetched anyway",
+                    shell_path(path)
+                )),
             }
         }
 

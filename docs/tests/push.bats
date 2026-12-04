@@ -463,6 +463,33 @@ reworded_rebuild() {
   [ "$(git -C "$upstream" log --format=%s main)" = "$(printf '%s\n' "next change" "local change" "seed")" ]
 }
 
+# A splice whose synced commit the upstream lost: the upstream has only
+# unrelated history, and the monorepo has neither the synced commit nor a
+# fetch marker for it.
+lose_synced_commit() {
+  local path="$1"
+  rm -rf "$upstream"
+  make_bare_repo "$upstream"
+  seed_bare_repo "$upstream" "brand new unrelated history"
+  cd "$monorepo"
+  git for-each-ref --format='delete %(refname)' refs/splices/ | git update-ref --stdin
+  git reflog expire --expire=now --all && git gc -q --prune=now
+  fetch_splice "$monorepo" "$upstream" "$path"
+}
+
+@test "push: quotes shell metacharacters in the fetch hint for a synced commit that isn't here" {
+  scenario_push_ahead "$monorepo" "$upstream"
+  cd "$monorepo"
+  git mv vendor/a "vendor/a;b"
+  git commit -qm "move splice"
+  lose_synced_commit "vendor/a;b"
+  local synced
+  synced="$(splice_config "vendor/a;b" commit)"
+  run splice push "vendor/a;b"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"synced commit ${synced:0:7} isn't here -- run 'git splice fetch 'vendor/a;b'', or check that upstream has it"* ]]
+}
+
 @test "push --force --rebuilt-commit: refuses a commit older than the synced commit, which nothing could record" {
   make_bare_repo "$upstream"
   seed_bare_repo "$upstream" "seed"

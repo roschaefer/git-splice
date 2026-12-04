@@ -70,7 +70,8 @@ impl Repo<'_> {
             }
             State::Pull if !force => {
                 log_ok(format!(
-                    "{path}: nothing to push (upstream is ahead -- 'git splice pull {selection}{path}' brings it in)"
+                    "{path}: nothing to push (upstream is ahead -- 'git splice pull {selection}{}' brings it in)",
+                    shell_path(path)
                 ));
                 return Ok(None);
             }
@@ -174,7 +175,8 @@ impl Repo<'_> {
         let fetched = &prepared.fetched_ref;
         if !git(&["update-ref", "--create-reflog", fetched, rebuilt]).ok() {
             return fail(format!(
-                "{path}: pushed, but couldn't record it in {fetched} -- run 'git splice fetch {option}{path}'"
+                "{path}: pushed, but couldn't record it in {fetched} -- run 'git splice fetch {option}{}'",
+                shell_path(path)
             ));
         }
         log_ok(format!("{path}: pushed {} to {label}", short(rebuilt)));
@@ -261,9 +263,10 @@ impl Repo<'_> {
         if !synced.is_empty() && !force {
             if !commit_here(&synced) {
                 return die(format!(
-                    "{path}: synced commit {} isn't available locally -- run 'git splice fetch {}{path}'",
+                    "{path}: synced commit {} isn't available locally -- run 'git splice fetch {}{}'",
                     short(&synced),
-                    self.upstream_option(path)
+                    self.upstream_option(path),
+                    shell_path(path)
                 ));
             }
             if !is_ancestor(&synced, &rebuilt) {
