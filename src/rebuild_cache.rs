@@ -22,6 +22,11 @@
 //!   later run goes on from them. A fetch or push updates the upstreams'
 //!   refs, which tell whether an upstream rewrote a commit, so a rebuild
 //!   can come out differently after one.
+//! - **Last nested rebuilds** ([`LastNestedRebuild`]): in memory too, and
+//!   not by their inputs but one per splice inside another: its latest
+//!   rebuild for a published tree of the splice around it. That splice's
+//!   walk asks for the next commit next, and the rebuild walks on from the
+//!   latest one instead of from the last sync.
 
 use crate::util::*;
 use serde::{Deserialize, Serialize};
@@ -56,6 +61,18 @@ pub(crate) struct RebuildCache {
     steps: HashMap<StepKey, String>,
     rebuilds: HashMap<RebuildKey, Rebuilt>,
     published_trees: HashMap<PublishedTreeKey, PublishedTree>,
+    /// By the nested splice's path.
+    nested_rebuilds: HashMap<String, LastNestedRebuild>,
+}
+
+/// The latest rebuild of a splice inside another: at monorepo commit <at>,
+/// whose last sync is <last_sync>.
+#[derive(Clone)]
+pub(crate) struct LastNestedRebuild {
+    pub last_sync: String,
+    pub at: String,
+    pub without_synced: bool,
+    pub rebuilt: Option<String>,
 }
 
 /// The rebuild of splice <path> at monorepo commit <at>, for the splice
@@ -181,6 +198,7 @@ impl RebuildCache {
             steps,
             rebuilds: HashMap::new(),
             published_trees: HashMap::new(),
+            nested_rebuilds: HashMap::new(),
         }
     }
 
@@ -188,10 +206,11 @@ impl RebuildCache {
         self.steps.get(key)
     }
 
-    /// Forgets the rebuilds and published trees kept so far.
+    /// Forgets what's kept in memory so far.
     pub(crate) fn forget_rebuilds(&mut self) {
         self.rebuilds.clear();
         self.published_trees.clear();
+        self.nested_rebuilds.clear();
     }
 
     pub(crate) fn rebuilt(&self, key: &RebuildKey) -> Option<&Rebuilt> {
@@ -204,6 +223,14 @@ impl RebuildCache {
 
     pub(crate) fn published_tree(&self, key: &PublishedTreeKey) -> Option<&PublishedTree> {
         self.published_trees.get(key)
+    }
+
+    pub(crate) fn last_nested_rebuild(&self, path: &str) -> Option<&LastNestedRebuild> {
+        self.nested_rebuilds.get(path)
+    }
+
+    pub(crate) fn remember_nested_rebuild(&mut self, path: String, rebuild: LastNestedRebuild) {
+        self.nested_rebuilds.insert(path, rebuild);
     }
 
     pub(crate) fn remember_published_tree(&mut self, key: PublishedTreeKey, tree: PublishedTree) {

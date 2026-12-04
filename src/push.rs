@@ -319,12 +319,9 @@ impl Repo<'_> {
     /// The rebuild as if the splice had no synced commit: the upstream no
     /// longer has it, and the monorepo's side replaces its history anyway.
     fn rebuild_without_synced(&mut self, path: &str) -> Res<String> {
-        // The children's rebuilds kept for the records change with it.
-        self.child_rebuilds.clear();
         self.rebuild_without_synced = true;
         let rebuilt = contained(self.splice_rebuild(path));
         self.rebuild_without_synced = false;
-        self.child_rebuilds.clear();
         Ok(rebuilt?.unwrap_or_default())
     }
 
@@ -1240,11 +1237,22 @@ vendor/b.git/topic -> B (offline)"#,
             assert!(matches!(progress.phase, PushPhase::Publish(_)));
             repo.rebuild_splice("vendor/b", &commit).unwrap();
             assert_eq!(repo.context.rebuild_cache().rebuilds_kept(), 1);
-            repo.child_rebuilds
-                .insert("vendor/a/b".into(), ("sync".into(), commit.clone(), None));
+            repo.context.rebuild_cache().remember_nested_rebuild(
+                "vendor/a/b".into(),
+                crate::rebuild_cache::LastNestedRebuild {
+                    last_sync: "sync".into(),
+                    at: commit.clone(),
+                    without_synced: false,
+                    rebuilt: None,
+                },
+            );
             progress.advance(&mut repo).unwrap();
             assert_eq!(repo.context.rebuild_cache().rebuilds_kept(), 0);
-            assert!(repo.child_rebuilds.is_empty());
+            assert!(repo
+                .context
+                .rebuild_cache()
+                .last_nested_rebuild("vendor/a/b")
+                .is_none());
         });
     }
 
