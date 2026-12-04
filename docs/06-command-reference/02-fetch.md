@@ -135,7 +135,7 @@ Upstreams are fetched and pushed by URL, with no Git remote, so a plain
 ## Git LFS
 
 ```scrut
-$ git splice fetch -h | check-help section git-lfs
+$ git splice fetch --help | check-help section git-lfs
     Where the commit a merge would take stores files in Git LFS, also
     downloads their content from the upstream's LFS server, which the
     monorepo's doesn't have yet; clone and pull do so too. The monorepo's
