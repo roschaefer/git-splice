@@ -111,7 +111,7 @@ impl Repo<'_> {
         let Some(plan) = plan else {
             return Ok((None, Vec::new()));
         };
-        let (failures, event) = plan.download().finish()?;
+        let (failures, event) = self.download(plan).finish()?;
         Ok((Some(event), failures))
     }
 
@@ -1064,7 +1064,7 @@ impl MergeProgress {
                 self.phase = MergePhase::FetchedReload {
                     paths,
                     next,
-                    results: plan.download(),
+                    results: repo.download(plan),
                 };
                 Ok(None)
             }

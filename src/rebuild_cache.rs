@@ -13,9 +13,11 @@
 //! kept, which a later walk on the same branch goes on from. Losing the file
 //! costs time only: each step is computed again.
 //!
-//! Whole rebuilds and recorded folder trees are kept too, in memory and for
-//! one command only, even where Git reads commits as others: a command sees
-//! the same replace refs throughout, but the next may have fetched.
+//! Whole rebuilds and recorded folder trees are kept too, in memory, until
+//! the command ends or fetches or pushes, even where Git reads commits as
+//! others: a command sees the same replace refs throughout. A fetch or push
+//! updates the upstreams' refs, which tell whether an upstream rewrote a
+//! commit, so a rebuild can come out differently after one.
 
 use crate::util::*;
 use serde::{Deserialize, Serialize};
@@ -47,7 +49,7 @@ pub(crate) struct RebuildCache {
     rebuilds: HashMap<RebuildKey, Rebuilt>,
     /// Each folder tree as its upstream gets it: each walk of a splice
     /// around it asks again.
-    published: HashMap<PublishedKey, Published>,
+    records: HashMap<RecordKey, Recorded>,
 }
 
 /// A whole rebuild of a splice at a commit.
@@ -56,7 +58,8 @@ pub(crate) struct RebuildKey {
     pub path: String,
     /// A fixed revision, see [`is_fixed`].
     pub rev: String,
-    /// The splice's name in HEAD, for messages.
+    /// The splice's path in HEAD, whose upstreams tell whether one rewrote
+    /// a commit; and its name in messages.
     pub name: String,
     pub without_synced: bool,
 }
@@ -67,7 +70,7 @@ pub(crate) type Rebuilt = (Option<String>, Option<String>);
 /// A splice's folder tree at a monorepo commit, with the splices inside it
 /// recorded at their rebuilds, which depend on `without_synced` too.
 #[derive(Hash, PartialEq, Eq)]
-pub(crate) struct PublishedKey {
+pub(crate) struct RecordKey {
     pub path: String,
     /// A fixed revision, see [`is_fixed`].
     pub rev: String,
@@ -76,7 +79,7 @@ pub(crate) struct PublishedKey {
 }
 
 /// The tree its upstream gets, and whether there are splices inside it.
-pub(crate) type Published = (String, bool);
+pub(crate) type Recorded = (String, bool);
 
 /// A full object id, SHA-1 or SHA-256.
 pub(crate) fn is_id(text: &str) -> bool {
@@ -168,7 +171,7 @@ impl RebuildCache {
             file: Some(file),
             steps,
             rebuilds: HashMap::new(),
-            published: HashMap::new(),
+            records: HashMap::new(),
         }
     }
 
@@ -176,10 +179,10 @@ impl RebuildCache {
         self.steps.get(key)
     }
 
-    /// Forgets the results kept for the command before: it may have fetched.
-    pub(crate) fn start_command(&mut self) {
+    /// Forgets the whole rebuilds and folder trees kept so far.
+    pub(crate) fn forget_rebuilds(&mut self) {
         self.rebuilds.clear();
-        self.published.clear();
+        self.records.clear();
     }
 
     #[cfg(test)]
@@ -196,16 +199,16 @@ impl RebuildCache {
     }
 
     #[cfg(test)]
-    pub(crate) fn published_kept(&self) -> usize {
-        self.published.len()
+    pub(crate) fn records_kept(&self) -> usize {
+        self.records.len()
     }
 
-    pub(crate) fn published(&self, key: &PublishedKey) -> Option<&Published> {
-        self.published.get(key)
+    pub(crate) fn recorded(&self, key: &RecordKey) -> Option<&Recorded> {
+        self.records.get(key)
     }
 
-    pub(crate) fn remember_published(&mut self, key: PublishedKey, published: Published) {
-        self.published.insert(key, published);
+    pub(crate) fn remember_recorded(&mut self, key: RecordKey, recorded: Recorded) {
+        self.records.insert(key, recorded);
     }
 
     /// Adds the step and writes the file again, whole. Failing to is no

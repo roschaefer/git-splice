@@ -225,6 +225,7 @@ impl Repo<'_> {
                 shell_path(path)
             ));
         }
+        self.context.forget_rebuilds();
         log_ok(format!("{path}: pushed {} to {label}", short(rebuilt)));
         if prepared.without_synced && !self.context.supplied_rebuilds.contains_key(path) {
             remind_bump(path, &selection, rebuilt);
@@ -1118,6 +1119,22 @@ vendor/b.git/topic -> B (offline)"#,
             git(&["commit", "-qm", "new local content"]);
             assert_eq!(run(&mut context, &args).unwrap(), 0);
             assert!(events.lock().unwrap().is_empty());
+        });
+    }
+
+    #[test]
+    fn a_push_forgets_the_rebuilds_kept_before_it() {
+        with_repository(|| {
+            setup();
+            let commit = git(&["rev-parse", "HEAD"]);
+            let mut context = ExecutionContext::new();
+            let (mut repo, mut progress) = progress(&mut context);
+            progress.advance(&mut repo).unwrap();
+            assert!(matches!(progress.phase, PushPhase::Publish(_)));
+            repo.rebuild_splice("vendor/b", &commit).unwrap();
+            assert_eq!(repo.context.rebuild_cache().rebuilds_kept(), 1);
+            progress.advance(&mut repo).unwrap();
+            assert_eq!(repo.context.rebuild_cache().rebuilds_kept(), 0);
         });
     }
 
