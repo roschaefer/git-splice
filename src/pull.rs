@@ -164,7 +164,7 @@ impl PullProgress {
         match std::mem::replace(&mut self.phase, PullPhase::Done) {
             PullPhase::Done => Ok(None),
             PullPhase::Fetch(plan) => {
-                self.phase = PullPhase::Fetched(plan.download());
+                self.phase = PullPhase::Fetched(repo.download(plan));
                 Ok(None)
             }
             PullPhase::Fetched(results) => {
