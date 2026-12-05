@@ -17,7 +17,15 @@ struct PreparedPush {
     rebuilt_commit: String,
     fetched_ref: String,
     without_synced: bool,
+    /// The monorepo commit the rebuild was made from, for the reflog; none
+    /// for a commit given with --rebuilt-commit, which wasn't.
+    source_commit: Option<String>,
 }
+
+/// The reflog message of the splice ref a push moves. " from <commit>"
+/// follows when the pushed commit was rebuilt from that monorepo commit. A
+/// fetch's entries differ.
+const PUSH_REFLOG_MESSAGE: &str = "git splice push";
 
 impl Repo<'_> {
     fn prepare_push(&mut self, path: &str, branch: &str, force: bool) -> Res<Option<PreparedPush>> {
@@ -158,6 +166,11 @@ impl Repo<'_> {
             return Ok(None);
         }
 
+        let source_commit = if self.context.supplied_rebuilds.contains_key(path) {
+            None
+        } else {
+            commit_of("HEAD")
+        };
         let url = self.url_in_use(path);
         // Before the push, so a failure to record the key can't follow a push
         // that already happened.
@@ -170,6 +183,7 @@ impl Repo<'_> {
             rebuilt_commit: rebuilt,
             fetched_ref: self.splice_ref(path, &c.upstream_branch),
             without_synced,
+            source_commit,
         }))
     }
 
@@ -189,9 +203,23 @@ impl Repo<'_> {
         if git(&args).run() != 0 {
             return fail(format!("{path}: push failed"));
         }
-        // Pushing to a URL updates no ref here, so record what upstream has now.
+        // Pushing to a URL updates no ref here, so record what upstream has
+        // now, and in the reflog which monorepo commit it came from.
         let fetched = &prepared.fetched_ref;
-        if !git(&["update-ref", "--create-reflog", fetched, rebuilt]).ok() {
+        let message = match &prepared.source_commit {
+            Some(commit) => format!("{PUSH_REFLOG_MESSAGE} from {commit}"),
+            None => PUSH_REFLOG_MESSAGE.to_string(),
+        };
+        if !git(&[
+            "update-ref",
+            "--create-reflog",
+            "-m",
+            &message,
+            fetched,
+            rebuilt,
+        ])
+        .ok()
+        {
             return fail(format!(
                 "{path}: pushed, but couldn't record it in {fetched} -- run 'git splice fetch {option}{}'",
                 shell_path(path)
