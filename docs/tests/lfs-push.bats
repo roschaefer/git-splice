@@ -88,3 +88,29 @@ has_lfs_content() {
   [ "$status" -eq 0 ]
   has_lfs_content "$upstream/lfs" HEAD vendor/a/rules.bin
 }
+
+@test "push: refuses where only the monorepo's .gitattributes stores the splice's file in Git LFS" {
+  load '../09-scenarios/01-everyday-sync/02-up-to-date/setup'
+  scenario_up_to_date "$monorepo" "$upstream"
+  cd "$monorepo"
+  git config lfs.url https://lfs.example.invalid/monorepo
+  echo '*.bin filter=lfs diff=lfs merge=lfs -text' >.gitattributes
+  git add .gitattributes
+  git commit -q -m "store .bin files in Git LFS"
+  echo "rules, version 1" >vendor/a/rules.bin
+  git add vendor/a/rules.bin
+  git commit -q -m "add the rules"
+  run splice push vendor/a
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"vendor/a: the monorepo sets lfs.url, so Git LFS would upload"* ]]
+}
+
+@test "push: refuses where an earlier pushed commit stores a file in Git LFS, though the last one no longer says so" {
+  lfs_splice_with_a_new_file
+  git rm -q vendor/a/.gitattributes
+  git commit -q -m "stop storing .bin files in Git LFS"
+  git config lfs.url https://lfs.example.invalid/monorepo
+  run splice push vendor/a
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"vendor/a: the monorepo sets lfs.url, so Git LFS would upload"* ]]
+}

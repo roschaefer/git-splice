@@ -8,19 +8,30 @@ use crate::util::*;
 /// The settings that name an LFS server.
 const SERVER_KEYS: [&str; 2] = ["lfs.url", "lfs.pushurl"];
 
-/// Whether a .gitattributes in <commit> stores files in Git LFS.
-pub fn uses_lfs(commit: &str) -> bool {
+/// Whether Git LFS's pre-push hook would upload the content of any file
+/// on a push of <commit> to <url>, where the upstream has <fetched_ref>.
+/// Git LFS answers itself: it uploads every LFS pointer in the pushed
+/// commits, whatever the .gitattributes say. Without Git LFS no hook
+/// uploads anything.
+pub fn pushes_lfs_files(url: &str, commit: &str, fetched_ref: &str) -> bool {
+    let upstream_has = git(&["rev-parse", "--verify", "--quiet", fetched_ref])
+        .q()
+        .out()
+        .unwrap_or_else(|| "0".repeat(commit.len()));
     git(&[
-        "grep",
-        "--quiet",
-        "--fixed-strings",
-        "filter=lfs",
-        commit,
-        "--",
-        ":(glob)**/.gitattributes",
+        "-c",
+        "lfs.locksverify=false",
+        "lfs",
+        "pre-push",
+        "--dry-run",
+        url,
     ])
     .q()
-    .ok()
+    .input(format!(
+        "{commit} {commit} refs/heads/pushed {upstream_has}\n"
+    ))
+    .out()
+    .is_some_and(|planned| planned.lines().any(|line| line.starts_with("push ")))
 }
 
 /// The (key, value) settings of SERVER_KEYS in `git config -z` output.

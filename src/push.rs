@@ -3,7 +3,7 @@
 use crate::args::parse_args;
 use crate::context::ExecutionContext;
 use crate::execution::{Execution, ExecutionEvent, ExecutionOutcome, Operation};
-use crate::lfs::{monorepo_lfs_server, upstream_lfs_servers, uses_lfs};
+use crate::lfs::{monorepo_lfs_server, pushes_lfs_files, upstream_lfs_servers};
 use crate::merge::EqualTree;
 use crate::repo::*;
 use crate::util::*;
@@ -183,23 +183,27 @@ impl Repo<'_> {
         let selection = self.selection_options(path);
         let refspec = format!("{rebuilt}:refs/heads/{}", prepared.branch);
         // Git LFS's pre-push hook uploads the content of the pushed files,
-        // to the server it picks in the monorepo.
+        // to the server it picks in the monorepo. Left alone, it picks the
+        // upstream's; a server named in either .lfsconfig changes that.
+        let monorepo_server = monorepo_lfs_server();
+        let upstream_servers = upstream_lfs_servers(rebuilt);
         let mut lfs_settings = Vec::new();
-        if uses_lfs(rebuilt) {
-            if let Some(setting) = monorepo_lfs_server() {
+        let names_a_server = monorepo_server.is_some()
+            || !matches!(&upstream_servers, Ok(servers) if servers.is_empty());
+        if names_a_server && pushes_lfs_files(url, rebuilt, &prepared.fetched_ref) {
+            if let Some(setting) = monorepo_server {
                 return fail(format!(
                     "{path}: the monorepo sets {setting}, so Git LFS would upload the content of {}'s files to the monorepo's LFS server, not to the upstream's",
                     short(rebuilt)
                 ));
             }
-            let servers = match upstream_lfs_servers(rebuilt) {
-                Ok(servers) => servers,
+            lfs_settings = match upstream_servers {
+                Ok(servers) => servers
+                    .iter()
+                    .map(|(key, value)| format!("{key}={value}"))
+                    .collect(),
                 Err(problem) => return fail(format!("{path}: {problem}")),
             };
-            lfs_settings = servers
-                .iter()
-                .map(|(key, value)| format!("{key}={value}"))
-                .collect();
         }
         let mut args = Vec::new();
         for setting in &lfs_settings {
