@@ -275,6 +275,20 @@ ok   step-folded.drawio.svg: a tree of 6 rows
 ```
 -->
 
+`vendor/a/` and `b/` are ahead by their copies of *p*; the splices below
+have their upstream's files:
+
+```scrut
+$ git splice status
+On branch main
+
+  ahead 1     vendor/a
+  ahead 1     vendor/a/b
+  up to date  vendor/a/b/c
+  up to date  vendor/a/d
+  up to date  vendor/a/e
+```
+
 The pull still remembers where it started. A last run finds nothing to
 pull and ends it:
 

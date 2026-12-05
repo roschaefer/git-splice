@@ -94,7 +94,7 @@ Each push sends its own folder, bottom-up. A hook stops the push once
 the inner upstream has its copy:
 
 ```scrut
-$ git splice push vendor/a/b vendor/a --exec 'test "$GIT_SPLICE_EVENT" != after-push'
+$ git splice push --all --exec 'test "$GIT_SPLICE_EVENT" != after-push'
 ok   vendor/a/b: pushed 8ba29ca to main
 !!   --exec stopped push at after-push of vendor/a/b, what it did so far stays -- re-run push to go on
 [1]
@@ -115,7 +115,7 @@ ok   nested-pushed-b.drawio.svg: a tree of 3 rows
 Run again, the outer upstream gets its copy too:
 
 ```scrut
-$ git splice push vendor/a/b vendor/a
+$ git splice push --all
 ok   vendor/a/b: nothing to push
 ok   vendor/a: pushed 7d86ca5 to main
 ```
