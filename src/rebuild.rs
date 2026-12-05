@@ -913,7 +913,7 @@ impl Repo<'_> {
         let Some(record) = first_record(path, upper, synced) else {
             return false;
         };
-        let before = format!("{}^", record.commit);
+        let before = format!("{}^1", record.commit);
         // The rebuild starts at the synced commit recorded before, which an
         // earlier push and bump may have lost the same way.
         let previous = splice_config(&record.before_path, "commit", &before);
