@@ -735,7 +735,8 @@ impl Repo<'_> {
         Ok((tree_with(tree, &folders, &files)?, !dirs.is_empty()))
     }
 
-    /// Forgets every rebuild kept so far: a fetch or push can change them.
+    /// Forgets every rebuild kept so far: a fetch, a push, or a commit made
+    /// again can change them.
     pub(crate) fn forget_rebuilds(&mut self) {
         self.context.forget_rebuilds();
         self.child_rebuilds.clear();
@@ -900,6 +901,15 @@ impl Repo<'_> {
     /// remake_synced for splice <path> at monorepo commit <upper>; <name> is
     /// its path in HEAD.
     fn remake_synced_from(&mut self, path: &str, upper: &str, synced: &str, name: &str) -> bool {
+        let made = self.remake_synced_walk(path, upper, synced, name);
+        if made {
+            // The rebuilds kept so far may have found the commit missing.
+            self.forget_rebuilds();
+        }
+        made
+    }
+
+    fn remake_synced_walk(&mut self, path: &str, upper: &str, synced: &str, name: &str) -> bool {
         let Some(record) = first_record(path, upper, synced) else {
             return false;
         };
