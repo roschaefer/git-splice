@@ -1046,6 +1046,7 @@ seed" ]
   theirs="$(git -C "$upstream" rev-parse main)"
   run splice push --force-if-includes --exec "git splice fetch vendor/a >/dev/null" vendor/a
   [ "$status" -eq 1 ]
+  echo "DEBUG compat output: $output"
   [[ "$output" == *"repository state changed at a push checkpoint -- start a new push"* ]]
   [ "$(git -C "$upstream" rev-parse main)" = "$theirs" ]
 }
