@@ -900,3 +900,15 @@ rebuilt_commit_shape() {
   key="$(splice key vendor/a)"
   [ "$(git reflog show -1 --format=%gs "refs/splices/$key/heads/main")" = "git splice push from $(git rev-parse HEAD)" ]
 }
+
+@test "push: a fetch's entry in the splice ref's reflog doesn't read as a push" {
+  scenario_push_ahead "$monorepo" "$upstream"
+  cd "$monorepo"
+  splice push vendor/a >/dev/null
+  seed_bare_repo "$upstream" "upstream change"
+  splice fetch vendor/a >/dev/null
+  local key
+  key="$(splice key vendor/a)"
+  [ "$(git rev-parse "refs/splices/$key/heads/main")" = "$(git -C "$upstream" rev-parse main)" ]
+  [[ "$(git reflog show -1 --format=%gs "refs/splices/$key/heads/main")" != "git splice push from "* ]]
+}

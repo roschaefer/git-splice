@@ -17,6 +17,8 @@ struct PreparedPush {
     rebuilt_commit: String,
     fetched_ref: String,
     without_synced: bool,
+    /// The monorepo commit the push was prepared from, for the reflog.
+    source_commit: String,
 }
 
 /// The start of the reflog message of the splice ref a push moves; the
@@ -162,6 +164,11 @@ impl Repo<'_> {
             return Ok(None);
         }
 
+        let Some(source_commit) = commit_of("HEAD") else {
+            return fail(format!(
+                "{path}: HEAD names no commit -- nothing to push from"
+            ));
+        };
         let url = self.url_in_use(path);
         // Before the push, so a failure to record the key can't follow a push
         // that already happened.
@@ -174,6 +181,7 @@ impl Repo<'_> {
             rebuilt_commit: rebuilt,
             fetched_ref: self.splice_ref(path, &c.upstream_branch),
             without_synced,
+            source_commit,
         }))
     }
 
@@ -196,10 +204,7 @@ impl Repo<'_> {
         // Pushing to a URL updates no ref here, so record what upstream has
         // now, and in the reflog which monorepo commit it came from.
         let fetched = &prepared.fetched_ref;
-        let message = format!(
-            "{PUSH_REFLOG_MESSAGE}{}",
-            commit_of("HEAD").unwrap_or_default()
-        );
+        let message = format!("{PUSH_REFLOG_MESSAGE}{}", prepared.source_commit);
         if !git(&[
             "update-ref",
             "--create-reflog",
