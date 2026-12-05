@@ -190,20 +190,34 @@ impl Repo<'_> {
         let mut lfs_settings = Vec::new();
         let names_a_server = monorepo_server.is_some()
             || !matches!(&upstream_servers, Ok(servers) if servers.is_empty());
-        if names_a_server && pushes_lfs_files(url, rebuilt, &prepared.fetched_ref) {
-            if let Some(setting) = monorepo_server {
+        let uploads = if names_a_server {
+            pushes_lfs_files(url, rebuilt, &prepared.fetched_ref)
+        } else {
+            Some(false)
+        };
+        match uploads {
+            Some(false) => {}
+            None => {
                 return fail(format!(
-                    "{path}: the monorepo sets {setting}, so Git LFS would upload the content of {}'s files to the monorepo's LFS server, not to the upstream's",
+                    "{path}: Git LFS can't tell which files a push of {} would upload",
                     short(rebuilt)
                 ));
             }
-            lfs_settings = match upstream_servers {
-                Ok(servers) => servers
-                    .iter()
-                    .map(|(key, value)| format!("{key}={value}"))
-                    .collect(),
-                Err(problem) => return fail(format!("{path}: {problem}")),
-            };
+            Some(true) => {
+                if let Some(setting) = monorepo_server {
+                    return fail(format!(
+                        "{path}: Git LFS would upload the content of {}'s files to the LFS server that {setting} names, not to the upstream's",
+                        short(rebuilt)
+                    ));
+                }
+                lfs_settings = match upstream_servers {
+                    Ok(servers) => servers
+                        .iter()
+                        .map(|(key, value)| format!("{key}={value}"))
+                        .collect(),
+                    Err(problem) => return fail(format!("{path}: {problem}")),
+                };
+            }
         }
         let mut args = Vec::new();
         for setting in &lfs_settings {

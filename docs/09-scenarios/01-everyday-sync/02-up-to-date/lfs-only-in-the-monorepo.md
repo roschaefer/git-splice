@@ -47,7 +47,7 @@ size 17
 
 ```scrut
 $ git splice push vendor/a
-!!   vendor/a: the monorepo sets lfs.url in .lfsconfig, so Git LFS would upload the content of 9b897be's files to the monorepo's LFS server, not to the upstream's
+!!   vendor/a: Git LFS would upload the content of 9b897be's files to the LFS server that lfs.url in .lfsconfig names, not to the upstream's
 !!   Failed: vendor/a
 [1]
 ```

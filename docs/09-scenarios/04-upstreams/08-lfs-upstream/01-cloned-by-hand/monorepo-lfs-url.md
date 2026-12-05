@@ -45,7 +45,7 @@ $ echo "rules, version 1" >vendor/a/rules.bin && git add vendor/a/rules.bin && g
 
 ```scrut
 $ git splice push vendor/a
-!!   vendor/a: the monorepo sets lfs.url in .lfsconfig, so Git LFS would upload the content of 59a22e3's files to the monorepo's LFS server, not to the upstream's
+!!   vendor/a: Git LFS would upload the content of 59a22e3's files to the LFS server that lfs.url in .lfsconfig names, not to the upstream's
 !!   Failed: vendor/a
 [1]
 ```
