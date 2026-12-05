@@ -96,7 +96,7 @@ _git-splice() {
         '--track[track --branch on the current branch]' \
         '--all[every splice]' \
         '(--force-if-includes)--force[overwrite upstream'\''s branch]' \
-        '(--force)--force-if-includes[overwrite only what this branch pushed]' \
+        '(--force)--force-if-includes[overwrite only pushes this branch includes]' \
         '--rebuilt-commit=[push this commit instead of the rebuild]:commit:__git_splice_branches' \
         '(-h --help)-h[show the options]' '(-h --help)--help[show the full reference]' \
         '*:splice:__git_splice_paths'

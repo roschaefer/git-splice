@@ -50,8 +50,9 @@ OPTIONS
     --force-if-includes
         Overwrites the upstream branch only where it has nothing the
         monorepo lacks: the branch must still be where the last fetch or
-        push saw it, and this branch must have pushed that commit -- e.g.
-        after a rebase rewrote pushed commits. Like 'git push
+        push saw it, and this clone must have pushed that commit from one
+        in this branch's history or reflog -- e.g. after a rebase rewrote
+        pushed commits. Like 'git push
         --force-with-lease --force-if-includes'. A commit the upstream got
         elsewhere is refused: pull it, or discard it with --force.
 

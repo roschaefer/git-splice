@@ -69,7 +69,7 @@ complete -c git-splice -n "__fish_seen_subcommand_from $commands" -l help -d 'sh
 complete -c git-splice -n "__fish_seen_subcommand_from merge pull push status diff log fetch" -a "(__git_splice_paths)" -d splice
 complete -c git-splice -n "__fish_seen_subcommand_from merge pull push" -l all -d 'every splice'
 complete -c git-splice -n "__fish_seen_subcommand_from push" -l force -d "overwrite upstream's branch"
-complete -c git-splice -n "__fish_seen_subcommand_from push" -l force-if-includes -d "overwrite only what this branch pushed"
+complete -c git-splice -n "__fish_seen_subcommand_from push" -l force-if-includes -d "overwrite only pushes this branch includes"
 complete -c git-splice -n "__fish_seen_subcommand_from merge pull" -l bump -d 'move the synced commit up to the upstream branch'
 complete -c git-splice -n "__fish_seen_subcommand_from merge pull" -l no-fork-point -d 'merge a rewritten upstream branch from the merge base'
 complete -c git-splice -n "__fish_seen_subcommand_from merge pull" -l rebase -d 'rebase onto the upstream branch instead of merging'

@@ -176,7 +176,7 @@ const PHRASES: &[(&str, &[(&str, &str)])] = &[
             ("--force", "overwrite the upstream branch"),
             (
                 "--force-if-includes",
-                "overwrite only what this branch pushed",
+                "overwrite only pushes this branch includes",
             ),
             (
                 "--rebuilt-commit <commit>",
@@ -312,7 +312,7 @@ usage: git splice push [--upstream <name>] [--branch <name> [--track]] [--force 
     --branch <name>       push to this upstream branch, for this push only
     --track               with --branch, track that branch on the current branch
     --force               overwrite the upstream branch
-    --force-if-includes   overwrite only what this branch pushed
+    --force-if-includes   overwrite only pushes this branch includes
     --rebuilt-commit <commit>
                           push <commit> instead of the rebuild
     --exec <command>      run <command> at each checkpoint

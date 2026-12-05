@@ -892,6 +892,15 @@ rebuilt_commit_shape() {
   [ "$(git -C "$upstream" rev-parse main)" = "$before" ]
 }
 
+@test "push: the splice ref's reflog names the monorepo commit each push came from" {
+  scenario_push_ahead "$monorepo" "$upstream"
+  cd "$monorepo"
+  splice push vendor/a >/dev/null
+  local key
+  key="$(splice key vendor/a)"
+  [ "$(git reflog show -1 --format=%gs "refs/splices/$key/heads/main")" = "git splice push from $(git rev-parse HEAD)" ]
+}
+
 @test "push --force-if-includes: replaces commits this clone pushed, after a rebase rewrote them" {
   scenario_push_ahead "$monorepo" "$upstream"
   cd "$monorepo"
@@ -1009,6 +1018,20 @@ seed" ]
   run splice push --force-if-includes vendor/a
   [ "$status" -eq 0 ]
   [ "$(git -C "$upstream" log -1 --format=%s main)" = "local change" ]
+}
+
+@test "push --force-if-includes: refuses a tip pushed with --rebuilt-commit, whose reflog entry names no monorepo commit, and says --force overwrites it" {
+  scenario_push_ahead "$monorepo" "$upstream"
+  cd "$monorepo"
+  local edited
+  edited="$(reworded_rebuild "fix the parser")"
+  splice push --rebuilt-commit "$edited" vendor/a >/dev/null
+  echo "second" >>vendor/a/file.txt
+  git commit -q -am "second change"
+  run splice push --force-if-includes vendor/a
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"vendor/a: upstream's ${edited:0:7} was pushed with --rebuilt-commit, which names no monorepo commit to check -- discard it with --force"* ]]
+  [ "$(git -C "$upstream" rev-parse main)" = "$edited" ]
 }
 
 @test "push --force-if-includes: refuses to publish when a fetch in --exec moved the splice ref" {

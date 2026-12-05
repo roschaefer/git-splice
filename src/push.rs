@@ -230,6 +230,12 @@ impl Repo<'_> {
                 short(&tip)
             ));
         }
+        if pushed_without_source(fetched_ref, &tip) {
+            return fail(format!(
+                "{path}: upstream's {} was pushed with --rebuilt-commit, which names no monorepo commit to check -- discard it with --force",
+                short(&tip)
+            ));
+        }
         fail(format!(
             "{path}: upstream's {} wasn't pushed from here -- pull it first, or discard it with --force",
             short(&tip)
@@ -433,6 +439,17 @@ fn pushed_from(fetched_ref: &str, tip: &str) -> Vec<String> {
         .filter_map(|entry| entry.strip_prefix(&format!("{tip} {PUSH_REFLOG_MESSAGE} from ")))
         .map(str::to_string)
         .collect()
+}
+
+/// Whether this clone pushed <tip> with --rebuilt-commit, whose reflog entry
+/// names no monorepo commit.
+fn pushed_without_source(fetched_ref: &str, tip: &str) -> bool {
+    git(&["reflog", "show", "--format=%H %gs", fetched_ref])
+        .q()
+        .out()
+        .unwrap_or_default()
+        .lines()
+        .any(|entry| entry == format!("{tip} {PUSH_REFLOG_MESSAGE}"))
 }
 
 /// Whether HEAD's history or the current branch's reflog has one of
