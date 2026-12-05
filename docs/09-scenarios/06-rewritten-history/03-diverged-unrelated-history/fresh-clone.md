@@ -37,7 +37,7 @@ ok   unrelated-history.drawio.svg: 5 commits, 5 arrows, 3 boxes, 1 lanes
 
 *a* (`add vendor/a`) cloned *k* (`seed`), the synced commit, and *b*
 (`local change`) changed the folder since. The upstream now has only *z*
-(`brand new unrelated history`). No upstream branch has *k* any more,
+(`z: brand new unrelated history`). No upstream branch has *k* any more,
 so it is dashed. The monorepo still has *k* from an earlier fetch; a
 fresh clone doesn't:
 
@@ -72,3 +72,6 @@ ok   vendor/a fetched
 !!   Failed: vendor/a
 [1]
 ```
+
+The clone can still keep its version: see
+[`push --force` from a fresh clone](push-force-from-a-fresh-clone.md).
