@@ -225,7 +225,7 @@ impl Repo<'_> {
                 shell_path(path)
             ));
         }
-        self.context.forget_rebuilds();
+        self.forget_rebuilds();
         log_ok(format!("{path}: pushed {} to {label}", short(rebuilt)));
         if prepared.without_synced && !self.context.supplied_rebuilds.contains_key(path) {
             remind_bump(path, &selection, rebuilt);
@@ -1123,7 +1123,7 @@ vendor/b.git/topic -> B (offline)"#,
     }
 
     #[test]
-    fn a_push_forgets_the_rebuilds_kept_before_it() {
+    fn a_push_forgets_the_rebuilds_kept_before_it_those_of_splices_inside_others_too() {
         with_repository(|| {
             setup();
             let commit = git(&["rev-parse", "HEAD"]);
@@ -1133,8 +1133,11 @@ vendor/b.git/topic -> B (offline)"#,
             assert!(matches!(progress.phase, PushPhase::Publish(_)));
             repo.rebuild_splice("vendor/b", &commit).unwrap();
             assert_eq!(repo.context.rebuild_cache().rebuilds_kept(), 1);
+            repo.child_rebuilds
+                .insert("vendor/a/b".into(), ("sync".into(), commit.clone(), None));
             progress.advance(&mut repo).unwrap();
             assert_eq!(repo.context.rebuild_cache().rebuilds_kept(), 0);
+            assert!(repo.child_rebuilds.is_empty());
         });
     }
 

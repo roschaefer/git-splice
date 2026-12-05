@@ -231,7 +231,7 @@ impl Repo<'_> {
     /// Downloads what <plan> fetches.
     pub(crate) fn download(&mut self, plan: FetchPlan) -> FetchResults {
         let results = plan.download();
-        self.context.forget_rebuilds();
+        self.forget_rebuilds();
         results
     }
 
@@ -545,7 +545,7 @@ mod tests {
     }
 
     #[test]
-    fn a_fetch_forgets_the_rebuilds_kept_before_it() {
+    fn a_fetch_forgets_the_rebuilds_kept_before_it_those_of_splices_inside_others_too() {
         with_repository(|| {
             let url = upstream();
             std::fs::create_dir_all("vendor/a").unwrap();
@@ -561,9 +561,12 @@ mod tests {
             let mut repo = repo(&mut context);
             repo.rebuild_splice("vendor/a", &commit).unwrap();
             assert_eq!(repo.context.rebuild_cache().rebuilds_kept(), 1);
+            repo.child_rebuilds
+                .insert("vendor/a/b".into(), ("sync".into(), commit.clone(), None));
             let entries = repo.used_upstream_entry(&repo.selected.clone());
             repo.fetch_all("main", &entries).unwrap();
             assert_eq!(repo.context.rebuild_cache().rebuilds_kept(), 0);
+            assert!(repo.child_rebuilds.is_empty());
         });
     }
 

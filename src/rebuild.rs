@@ -735,6 +735,12 @@ impl Repo<'_> {
         Ok((tree_with(tree, &folders, &files)?, !dirs.is_empty()))
     }
 
+    /// Forgets every rebuild kept so far: a fetch or push can change them.
+    pub(crate) fn forget_rebuilds(&mut self) {
+        self.context.forget_rebuilds();
+        self.child_rebuilds.clear();
+    }
+
     /// The rebuild of splice <child> at monorepo commit <rev>, for the record
     /// of the splice around it. The rebuild of that splice asks for it at
     /// each commit it walks, oldest first, so it goes on from the commit
