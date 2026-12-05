@@ -901,6 +901,16 @@ rebuilt_commit_shape() {
   [ "$(git reflog show -1 --format=%gs "refs/splices/$key/heads/main")" = "git splice push from $(git rev-parse HEAD)" ]
 }
 
+@test "push --rebuilt-commit: the splice ref's reflog names no monorepo commit, as the given commit wasn't rebuilt from one" {
+  scenario_push_ahead "$monorepo" "$upstream"
+  cd "$monorepo"
+  local edited key
+  edited="$(reworded_rebuild "fix the parser")"
+  splice push --rebuilt-commit "$edited" vendor/a >/dev/null
+  key="$(splice key vendor/a)"
+  [ "$(git reflog show -1 --format=%gs "refs/splices/$key/heads/main")" = "git splice push" ]
+}
+
 @test "push: a fetch's entry in the splice ref's reflog doesn't read as a push" {
   scenario_push_ahead "$monorepo" "$upstream"
   cd "$monorepo"
@@ -910,5 +920,5 @@ rebuilt_commit_shape() {
   local key
   key="$(splice key vendor/a)"
   [ "$(git rev-parse "refs/splices/$key/heads/main")" = "$(git -C "$upstream" rev-parse main)" ]
-  [[ "$(git reflog show -1 --format=%gs "refs/splices/$key/heads/main")" != "git splice push from "* ]]
+  [[ "$(git reflog show -1 --format=%gs "refs/splices/$key/heads/main")" != "git splice push"* ]]
 }
