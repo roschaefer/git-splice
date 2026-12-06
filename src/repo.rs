@@ -470,12 +470,21 @@ pub fn is_ancestor(ancestor: &str, descendant: &str) -> bool {
 
 /// Some entry in the reflog of <reference> here contains <commit>.
 pub fn reflog_had(reference: &str, commit: &str) -> bool {
-    git(&["rev-list", "--walk-reflogs", reference])
+    let entries = git(&["rev-list", "--walk-reflogs", reference])
         .q()
         .out()
-        .unwrap_or_default()
-        .lines()
-        .any(|entry| is_ancestor(commit, entry))
+        .unwrap_or_default();
+    if entries.is_empty() {
+        return false;
+    }
+    // One walk instead of a merge-base per entry: <commit> is left over
+    // only if no entry reaches it.
+    let excluded: String = entries.lines().map(|entry| format!("^{entry}\n")).collect();
+    git(&["rev-list", "-1", "--stdin", commit, "--"])
+        .input(excluded)
+        .q()
+        .out()
+        .is_some_and(|left| left.is_empty())
 }
 
 pub fn commit_of(rev: &str) -> Option<String> {
@@ -2216,6 +2225,31 @@ mod tests {
             default_branch_to_record("trunk", "main", "", "trunk"),
             Ok(Some("trunk".to_string()))
         );
+    }
+
+    #[test]
+    fn reflog_had_finds_a_commit_only_an_earlier_entry_contains() {
+        use crate::test_support::{git, with_repository};
+        with_repository(|| {
+            git(&["commit", "-q", "--allow-empty", "-m", "base"]);
+            git(&["commit", "-q", "--allow-empty", "-m", "dropped"]);
+            let dropped = git(&["rev-parse", "HEAD"]);
+            git(&["commit", "-q", "--allow-empty", "-m", "on top"]);
+            git(&["reset", "-q", "--hard", "HEAD~2"]);
+            git(&["commit", "-q", "--allow-empty", "-m", "other"]);
+            let other = git(&["rev-parse", "HEAD"]);
+            git(&["checkout", "-q", "-b", "elsewhere", "HEAD~1"]);
+            git(&["commit", "-q", "--allow-empty", "-m", "elsewhere"]);
+            let elsewhere = git(&["rev-parse", "HEAD"]);
+            assert!(reflog_had("refs/heads/main", &dropped));
+            assert!(reflog_had("refs/heads/main", &other));
+            assert!(!reflog_had("refs/heads/main", &elsewhere));
+            assert!(!reflog_had("refs/heads/missing", &other));
+            assert!(!reflog_had(
+                "refs/heads/main",
+                "0000000000000000000000000000000000000001"
+            ));
+        });
     }
 
     #[test]
