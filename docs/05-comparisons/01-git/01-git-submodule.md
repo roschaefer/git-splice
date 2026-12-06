@@ -20,9 +20,40 @@ $ source "$TESTDIR/../scrut-setup.sh"
 ```
 -->
 
+Adding the submodule clones the library into `vendor/lib`. The commit
+creates two entries: `.gitmodules`, and `vendor/lib` with mode `160000`:
+
 ```scrut
-$ git submodule add -q https://git.example.com/lib.git vendor/lib &&
->   git commit -q -m "add lib as a submodule"
+$ git submodule add \
+>   https://git.example.com/lib.git vendor/lib
+Cloning into '$COMPARISON/monorepo/vendor/lib'...
+done.
+```
+
+```scrut
+$ git commit -m "add lib as a submodule"
+[main 5fc3d06] add lib as a submodule
+ 2 files changed, 4 insertions(+)
+ create mode 100644 .gitmodules
+ create mode 160000 vendor/lib
+```
+
+The commit's tree has files for `.gitmodules` and the app, but at
+`vendor/lib` only the library's commit. `.gitmodules` maps that path to
+the library's URL:
+
+```scrut
+$ git ls-tree -r --abbrev=7 HEAD
+100644 blob 02c4ddb	.gitmodules
+100644 blob bab081f	app/main.txt
+160000 commit bafd496	vendor/lib
+```
+
+```scrut
+$ cat .gitmodules
+[submodule "vendor/lib"]
+	path = vendor/lib
+	url = https://git.example.com/lib.git
 ```
 
 ## Where a submodule keeps its state
@@ -47,23 +78,9 @@ vendor/lib/.git
 ```
 -->
 
-The commit records the library's commit as a gitlink, an entry of mode
-`160000` in the tree:
-
-```scrut
-$ git ls-tree HEAD vendor/lib
-160000 commit bafd496b1f4512a95b69464604f3da428aa9e33b	vendor/lib
-```
-
-`.gitmodules`, committed too, maps the submodule's name to its path and
-URL:
-
-```scrut
-$ cat .gitmodules
-[submodule "vendor/lib"]
-	path = vendor/lib
-	url = https://git.example.com/lib.git
-```
+As the examples above show, the commit records the library's commit as
+a gitlink, an entry of mode `160000` in the tree. `.gitmodules`, committed
+too, maps the submodule's name to its path and URL.
 
 The index has the same entry as the commit. Git ignores its file stats: to see whether
 the submodule changed, it compares the submodule's `HEAD` with this
@@ -108,14 +125,16 @@ Each worktree adds its own index, pointer file and repository, see
 
 ## Problem 1: the monorepo doesn't see the library's files
 
-You fix the library and use the fix in the app, in one go:
+You fix the library and use the fix in the app, in one go. `status` names
+the changed app file, but only the submodule, not the file in it:
 
 ```scrut
-$ echo "fix" >>vendor/lib/src/parse.txt && echo "call parse()" >>app/main.txt
+$ echo "fix" >>vendor/lib/src/parse.txt
 ```
 
-`status` names the changed app file, but only the submodule, not the file
-in it:
+```scrut
+$ echo "call parse()" >>app/main.txt
+```
 
 ```scrut
 $ git status --short
@@ -150,14 +169,46 @@ parse()`), a commit in the library's own repository:
 
 </div>
 
-So the monorepo's history of a library file is empty:
+So the monorepo's history of a library file is empty, though the
+library's own repository has one. Other commands stop at the folder too:
+`grep` counts the app's 40 lines, and the library's 30 only with
+`--recurse-submodules`, and `blame` doesn't know the file:
 
 ```scrut
 $ git log --oneline -- vendor/lib/src/parse.txt
 ```
 
-Git can look inside with `--submodule=diff` for `diff` and `log`, and
-with `--recurse-submodules` for `grep`, but `status` has no such option.
+```scrut
+$ git -C vendor/lib log --oneline -1 -- src/parse.txt
+a6152f5 fix parse()
+```
+
+```scrut
+$ git grep -c line
+app/main.txt:40
+```
+
+```scrut
+$ git grep --recurse-submodules -c line
+app/main.txt:40
+vendor/lib/src/parse.txt:30
+```
+
+```scrut
+$ git blame vendor/lib/src/parse.txt
+fatal: no such path 'vendor/lib/src/parse.txt' in HEAD
+[128]
+```
+
+`ls-files` lists only the folder:
+
+```scrut
+$ git ls-files vendor/lib
+vendor/lib
+```
+
+Git can look inside with `--submodule=diff` for `diff` and `log`, but
+`status` has no such option.
 
 ### With `git-splice`: one commit, and every command sees the file
 
@@ -220,16 +271,17 @@ $ cd ../monorepo
 
 The monorepo's commit points at a library commit that only exists in this
 clone. Push the monorepo first, and colleagues get a commit they can't
-check out. (The `grep` drops what the server side prints itself, here
-on the same terminal and in a random order with the rest, as the
-"server" is a local folder.)
+check out:
 
 ```scrut
-$ git clone -q --bare --no-local . ../origin.git &&
->   git clone -q --recurse-submodules ../origin.git ../colleague 2>&1 |
->     grep -v '^fatal: git upload-pack'
+$ git init -q --bare ../origin.git && git push -q ../origin.git main
+```
+
+```scrut
+$ git clone -q --recurse-submodules ../origin.git ../colleague
 fatal: remote error: upload-pack: not our ref a6152f5cee8b2bfd6b5dfc7bbb2bf5d8a7562325
 fatal: Fetched in submodule path 'vendor/lib', but it did not contain a6152f5cee8b2bfd6b5dfc7bbb2bf5d8a7562325. Direct fetching of that commit failed.
+[128]
 ```
 
 The library's commit has to be pushed first:
@@ -261,22 +313,21 @@ there is a separate step, `git splice push`, for when the fix is ready.
 ## Problem 3: worktrees barely support submodules
 
 `git worktree add` checks out another branch next to this one. The
-submodule stays empty there:
+submodule stays empty there, and each worktree initializes its submodules
+on its own, with its own clone of the library, under
+`.git/worktrees/<name>/modules/`:
 
 ```scrut
 $ git worktree add -q ../feature -b feature && ls -A ../feature/vendor/lib
 ```
 
 ```scrut
-$ git -C ../feature submodule status
+$ cd ../feature && git submodule status
 -a6152f5cee8b2bfd6b5dfc7bbb2bf5d8a7562325 vendor/lib
 ```
 
-Each worktree initializes its submodules on its own, with its own clone of
-the library, under `.git/worktrees/<name>/modules/`:
-
 ```scrut
-$ git -C ../feature submodule update -q --init && cat ../feature/vendor/lib/.git
+$ git submodule update -q --init && cat vendor/lib/.git
 gitdir: ../../../monorepo/.git/worktrees/feature/modules/vendor/lib
 ```
 
@@ -286,17 +337,25 @@ in each worktree. But the monorepo's settings for the submodule,
 which all worktrees share. A change in one worktree changes the others:
 
 ```scrut
-$ git -C ../feature config submodule.vendor/lib.url https://git.example.com/lib-fork.git &&
->   git config submodule.vendor/lib.url
-https://git.example.com/lib-fork.git
+$ cd ../feature &&
+>   git config submodule.vendor/lib.url \
+>   https://git.example.com/lib-fork.git
 ```
 
 ```scrut
-$ git config submodule.vendor/lib.url https://git.example.com/lib.git
+$ cd ../monorepo && git config submodule.vendor/lib.url
+https://git.example.com/lib-fork.git
 ```
 
-And Git refuses to move a worktree that has submodules, and removes it
-only with `--force`:
+And Git refuses to remove a worktree that has submodules:
+
+```scrut
+$ git worktree remove ../feature
+fatal: working trees containing submodules cannot be moved or removed
+[128]
+```
+
+It refuses to move it too, and removes it only with `--force`:
 
 ```scrut
 $ git worktree move ../feature ../feature-2
@@ -305,14 +364,12 @@ fatal: working trees containing submodules cannot be moved or removed
 ```
 
 ```scrut
-$ git worktree remove ../feature
-fatal: working trees containing submodules cannot be moved or removed
-[128]
+$ git worktree remove --force ../feature && echo removed
+removed
 ```
 
 ```scrut
-$ git worktree remove --force ../feature && echo removed
-removed
+$ git config submodule.vendor/lib.url https://git.example.com/lib.git
 ```
 
 Git's documentation says so too: "Multiple checkout in general is still

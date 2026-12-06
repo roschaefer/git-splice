@@ -17,13 +17,17 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_DATE=2026-01-01T00:00:00Z GIT_COMMITTER_DATE=2026-01-01T00:00:00Z
 # Stand-ins for a global git config. Submodules run git in their own
 # repositories, which see these but not the monorepo's config.
-export GIT_CONFIG_COUNT=5
+export GIT_CONFIG_COUNT=6
 export GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0="App Dev"
 export GIT_CONFIG_KEY_1=user.email GIT_CONFIG_VALUE_1=app@example.com
 export GIT_CONFIG_KEY_2="url.$COMPARISON/upstream/.insteadOf" GIT_CONFIG_VALUE_2=https://git.example.com/
 # Submodules refuse local paths by default since Git 2.38.1.
 export GIT_CONFIG_KEY_3=protocol.file.allow GIT_CONFIG_VALUE_3=always
 export GIT_CONFIG_KEY_4=init.defaultBranch GIT_CONFIG_VALUE_4=main
+# The "server" is a local folder, so its upload-pack would print its own
+# errors on this terminal, in a random order with the client's. The client
+# still prints them, as remote errors.
+export GIT_CONFIG_KEY_5=remote.origin.uploadpack GIT_CONFIG_VALUE_5='git-upload-pack 2>/dev/null'
 
 {
   git init -q --bare -b main upstream/lib.git &&

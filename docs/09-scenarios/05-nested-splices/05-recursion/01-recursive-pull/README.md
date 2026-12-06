@@ -118,7 +118,8 @@ ok   tree-a-conflicts.drawio.svg: a tree of 5 rows
 -->
 
 ```scrut
-$ printf 'a seed\na in the monorepo\na upstream\n' >vendor/a/file.txt &&
+$ printf 'a seed\na in the monorepo\na upstream\n' \
+>     >vendor/a/file.txt &&
 >   git add vendor/a/file.txt &&
 >   git commit -q --no-edit
 ```
