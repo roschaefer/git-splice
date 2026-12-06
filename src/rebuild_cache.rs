@@ -70,7 +70,7 @@ pub(crate) struct RebuildKey {
 /// The rebuilt commit, and the monorepo commit its walk started from.
 pub(crate) type Rebuilt = (Option<String>, Option<String>);
 
-/// The published tree of splice <path>'s folder tree <folder_tree> at
+/// The published tree of splice <path>'s content tree <content_tree> at
 /// monorepo commit <at>: each splice inside recorded at its rebuild, which
 /// depends on `without_synced` too.
 #[derive(Hash, PartialEq, Eq)]
@@ -78,7 +78,7 @@ pub(crate) struct PublishedTreeKey {
     pub path: String,
     /// A fixed revision, see [`is_fixed`].
     pub at: String,
-    pub folder_tree: String,
+    pub content_tree: String,
     pub without_synced: bool,
 }
 
@@ -100,8 +100,8 @@ pub(crate) fn is_fixed(rev: &str) -> bool {
 }
 
 /// A walk's range starts after a fixed commit, or it has no start.
-pub(crate) fn is_fixed_lower(lower: &str) -> bool {
-    lower.is_empty() || is_fixed(lower)
+pub(crate) fn is_fixed_after(after: &str) -> bool {
+    after.is_empty() || is_fixed(after)
 }
 
 /// The file, in JSON: each step as a pair of its key and its rebuilt commit,
@@ -262,12 +262,12 @@ mod tests {
 
     #[test]
     fn only_ids_and_their_first_parents_are_fixed_lowers() {
-        assert!(is_fixed_lower(""));
+        assert!(is_fixed_after(""));
         assert!(!is_fixed(""));
-        assert!(is_fixed_lower(A));
-        assert!(is_fixed_lower(&format!("{A}^1")));
-        assert!(!is_fixed_lower("HEAD"));
-        assert!(!is_fixed_lower(&format!("{A}^2")));
-        assert!(!is_fixed_lower(&A[..7]));
+        assert!(is_fixed_after(A));
+        assert!(is_fixed_after(&format!("{A}^1")));
+        assert!(!is_fixed_after("HEAD"));
+        assert!(!is_fixed_after(&format!("{A}^2")));
+        assert!(!is_fixed_after(&A[..7]));
     }
 }
