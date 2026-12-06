@@ -2229,7 +2229,7 @@ mod tests {
 
     #[test]
     fn reflog_had_finds_a_commit_only_an_earlier_entry_contains() {
-        use crate::util::test_repo::{git, with_repository};
+        use crate::test_support::{git, with_repository};
         with_repository(|| {
             git(&["commit", "-q", "--allow-empty", "-m", "base"]);
             git(&["commit", "-q", "--allow-empty", "-m", "dropped"]);
