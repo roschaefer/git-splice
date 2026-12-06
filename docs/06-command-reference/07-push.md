@@ -134,7 +134,8 @@ or `--force-with-lease` with `push.useForceIfIncludes=true`. The lease is the sp
 `fetch` or `push` wrote, `refs/splices/<key>/heads/<branch>`. It covers
 pushed commits that a rebase rewrote
 ([pushed-then-rebased](../09-scenarios/06-rewritten-history/05-pushed-then-rebased/README.md)).
-To discard commits someone else pushed, use plain `--force`.
+To discard commits pushed from another clone, or from work this
+branch lacks, use plain `--force`.
 
 ### `--rebuilt-commit`
 

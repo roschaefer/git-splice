@@ -32,6 +32,7 @@ impl Repo<'_> {
         }
 
         c.target_ref = target.reference.clone();
+        c.target_commit = commit_of(&c.target_ref);
         if pinned {
             if commit_of(&c.target_ref).is_none() {
                 c.state = State::MissingPin;

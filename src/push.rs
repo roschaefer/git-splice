@@ -117,7 +117,11 @@ impl Repo<'_> {
                 return Ok(None);
             }
             State::Pull | State::Diverged if force == Force::IfIncludes => {
-                self.require_upstream_tip_included(path, &c.target_ref)?;
+                self.require_upstream_tip_included(
+                    path,
+                    &c.target_ref,
+                    c.target_commit.as_deref(),
+                )?;
             }
             State::Pull => {}
             State::Diverged if force == Force::No => {
@@ -199,9 +203,12 @@ impl Repo<'_> {
         // that already happened.
         self.ensure_splice_key(path)?;
         let fetched_ref = self.splice_ref(path, &c.upstream_branch);
-        let lease = (force == Force::IfIncludes)
-            .then(|| commit_of(&fetched_ref))
-            .flatten();
+        // The tip the state and the check above saw, not a fresh read: a
+        // concurrent fetch may have moved the ref to a tip nobody checked.
+        let lease = c
+            .target_commit
+            .clone()
+            .filter(|_| force == Force::IfIncludes);
         Ok(Some(PreparedPush {
             path: path.to_string(),
             url,
@@ -218,27 +225,32 @@ impl Repo<'_> {
     /// Refuses unless this clone pushed the upstream tip the last fetch saw,
     /// from a commit in HEAD's history or in the current branch's reflog.
     /// Git's --force-if-includes asks the same of the local branch's reflog.
-    fn require_upstream_tip_included(&mut self, path: &str, fetched_ref: &str) -> Res<()> {
-        let tip = commit_of(fetched_ref).unwrap_or_default();
-        let pushed_from = pushed_from(fetched_ref, &tip);
+    fn require_upstream_tip_included(
+        &mut self,
+        path: &str,
+        fetched_ref: &str,
+        tip: Option<&str>,
+    ) -> Res<()> {
+        let tip = tip.unwrap_or_default();
+        let pushed_from = pushed_from(fetched_ref, tip);
         if on_this_branch(&pushed_from) {
             return Ok(());
         }
         if !pushed_from.is_empty() {
             return fail(format!(
                 "{path}: upstream's {} was pushed from work this branch lacks -- merge that branch first, or discard it with --force",
-                short(&tip)
+                short(tip)
             ));
         }
-        if pushed_without_source(fetched_ref, &tip) {
+        if pushed_without_source(fetched_ref, tip) {
             return fail(format!(
                 "{path}: upstream's {} was pushed with --rebuilt-commit, which names no monorepo commit to check -- discard it with --force",
-                short(&tip)
+                short(tip)
             ));
         }
         fail(format!(
             "{path}: upstream's {} wasn't pushed from here -- pull it first, or discard it with --force",
-            short(&tip)
+            short(tip)
         ))
     }
 

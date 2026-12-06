@@ -79,8 +79,8 @@ $ git splice push vendor/a
 
 `--force-if-includes` replaces *b'*: this branch pushed it, and the
 upstream's branch is still where the last fetch or push saw it. It
-refuses a commit someone else pushed; plain `--force` discards that
-too:
+refuses a commit pushed from another clone, or from work this branch
+lacks; plain `--force` discards that too:
 
 ```scrut
 $ git splice push --force-if-includes vendor/a
