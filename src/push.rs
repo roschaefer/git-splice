@@ -3,6 +3,7 @@
 use crate::args::parse_args;
 use crate::context::ExecutionContext;
 use crate::execution::{Execution, ExecutionEvent, ExecutionOutcome, Operation};
+use crate::lfs::{monorepo_lfs_server, pushes_lfs_files, upstream_lfs_servers};
 use crate::merge::EqualTree;
 use crate::repo::*;
 use crate::util::*;
@@ -195,7 +196,48 @@ impl Repo<'_> {
         let option = self.upstream_option(path);
         let selection = self.selection_options(path);
         let refspec = format!("{rebuilt}:refs/heads/{}", prepared.branch);
-        let mut args = vec!["push"];
+        // Git LFS's pre-push hook uploads the content of the pushed files,
+        // to the server it picks in the monorepo. Left alone, it picks the
+        // upstream's; a server named in either .lfsconfig changes that.
+        let monorepo_server = monorepo_lfs_server();
+        let upstream_servers = upstream_lfs_servers(rebuilt);
+        let mut lfs_settings = Vec::new();
+        let names_a_server = monorepo_server.is_some()
+            || !matches!(&upstream_servers, Ok(servers) if servers.is_empty());
+        let uploads = if names_a_server {
+            pushes_lfs_files(url, rebuilt, &prepared.fetched_ref)
+        } else {
+            Some(false)
+        };
+        match uploads {
+            Some(false) => {}
+            None => {
+                return fail(format!(
+                    "{path}: Git LFS can't tell which files a push of {} would upload",
+                    short(rebuilt)
+                ));
+            }
+            Some(true) => {
+                if let Some(setting) = monorepo_server {
+                    return fail(format!(
+                        "{path}: Git LFS would upload the content of {}'s files to the LFS server that {setting} names, not to the upstream's",
+                        short(rebuilt)
+                    ));
+                }
+                lfs_settings = match upstream_servers {
+                    Ok(servers) => servers
+                        .iter()
+                        .map(|(key, value)| format!("{key}={value}"))
+                        .collect(),
+                    Err(problem) => return fail(format!("{path}: {problem}")),
+                };
+            }
+        }
+        let mut args = Vec::new();
+        for setting in &lfs_settings {
+            args.extend_from_slice(&["-c", setting.as_str()]);
+        }
+        args.push("push");
         if force {
             args.push("--force");
         }
