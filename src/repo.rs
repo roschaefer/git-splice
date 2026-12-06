@@ -84,8 +84,8 @@ pub struct Classified {
     pub upstream_label: String,
     pub target: Target,
     pub target_ref: String,
-    /// The commit <target_ref> named when classifying began: later reads of
-    /// the ref may see a concurrent fetch move it.
+    /// The commit <target_ref> named when classifying began. The state is
+    /// computed from it, not from the ref, which a concurrent fetch may move.
     pub target_commit: Option<String>,
     pub synced: String,
     pub rebuilt: String,
