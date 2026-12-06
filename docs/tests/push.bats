@@ -944,7 +944,8 @@ seed" ]
   theirs="$(git -C "$upstream" rev-parse main)"
   run splice push --force-if-includes vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"vendor/a: upstream's main moved since the last fetch -- run 'git splice fetch vendor/a' and check what it brings"* ]]
+  [[ "$output" == *"(stale info)"* ]]
+  [[ "$output" == *"vendor/a: push failed"* ]]
   [ "$(git -C "$upstream" rev-parse main)" = "$theirs" ]
 }
 

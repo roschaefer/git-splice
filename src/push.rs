@@ -283,24 +283,6 @@ impl Repo<'_> {
         }
         args.extend_from_slice(&["--quiet", "--", url, &refspec]);
         if git(&args).run() != 0 {
-            if let Some(expected) = &prepared.lease {
-                let remote_branch = format!("refs/heads/{}", prepared.branch);
-                let now = git(&["ls-remote", "--", url, &remote_branch])
-                    .q()
-                    .out()
-                    .map(|line| {
-                        line.split_whitespace()
-                            .next()
-                            .unwrap_or_default()
-                            .to_string()
-                    });
-                if now.is_some_and(|now| now != *expected) {
-                    return fail(format!(
-                        "{path}: upstream's {label} moved since the last fetch -- run 'git splice fetch {option}{}' and check what it brings",
-                        shell_path(path)
-                    ));
-                }
-            }
             return fail(format!("{path}: push failed"));
         }
         // Pushing to a URL updates no ref here, so record what upstream has
