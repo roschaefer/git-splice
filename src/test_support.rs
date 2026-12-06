@@ -137,7 +137,6 @@ pub fn with_repository(test: impl FnOnce()) {
     );
 }
 
-#[cfg(test)]
 mod tests {
     use super::*;
 

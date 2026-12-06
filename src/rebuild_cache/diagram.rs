@@ -92,7 +92,9 @@ impl RebuildCache {
 
 /// An id as the diagram names it: a monorepo commit by its message, a
 /// rebuilt one as A(message) or B(message), by its splice, and a tree by
-/// its files, with the commit each .splice records.
+/// its files, with the commit each .splice records. Telling A from B
+/// relies on the splices of `mount_nested_splices`: only A's rebuilt
+/// commits have the folder `b`.
 fn name(id: &str) -> String {
     let object = id.trim_end_matches("^1");
     let parent = &id[object.len()..];
@@ -132,6 +134,8 @@ fn name(id: &str) -> String {
     format!("{splice}({message}){parent}")
 }
 
+/// Compares the rebuild cache, drawn with [`name`], to `expected`. Needs
+/// the setup of `mount_nested_splices`.
 pub(crate) fn assert_cache_diagram(
     context: &mut ExecutionContext,
     checkpoint: &str,
