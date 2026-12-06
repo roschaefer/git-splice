@@ -9,31 +9,33 @@ recursively, as with `git clone --recurse-submodules`: the library's
 <!--
 ```scrut {fail_fast: true, output_stream: combined}
 $ source "$TESTDIR/../09-scenarios/readme-setup.sh" &&
->   source "$TESTDIR/../09-scenarios/05-nested-splices/03-diamond/setup.bash" &&
->   scenario_diamond "$PWD/monorepo" "$UPSTREAM" >/dev/null 2>&1 &&
+>   export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0="url.$UPSTREAM-b.git.insteadOf" GIT_CONFIG_VALUE_0=https://git.example.com/b.git GIT_CONFIG_KEY_1="url.$UPSTREAM.insteadOf" GIT_CONFIG_VALUE_1=https://git.example.com/a.git &&
+>   source "$TESTDIR/../09-scenarios/05-nested-splices/01-nested-splices/setup.bash" &&
+>   nested_splices_upstreams "$UPSTREAM" https://git.example.com/b.git >/dev/null 2>&1 &&
+>   init_monorepo "$PWD/monorepo" >/dev/null 2>&1 &&
 >   cd monorepo
 ```
 -->
 
-The app's upstream has its library at `c/`, with a `c/.splice`. One
-`clone` gives the monorepo both:
+The app's upstream, `a`, has its library at `b/`, with a `b/.splice`.
+One `clone` gives the monorepo both:
 
 ```scrut
-$ git splice clone https://git.example.com/a.git a
-===  a: fetching https://git.example.com/a.git
-ok   a: cloned 6962bd0 from main
-ok   a/c fetched
+$ git splice clone https://git.example.com/a.git vendor/a
+===  vendor/a: fetching https://git.example.com/a.git
+ok   vendor/a: cloned ddf42f3 from main
+ok   vendor/a/b fetched
 ```
 
 ```scrut
 $ git splice status
 On branch main
 
-  up to date  a
-  up to date  a/c
+  up to date  vendor/a
+  up to date  vendor/a/b
 ```
 
-`a/c/` is a splice now, and `clone` fetched the library's upstream too,
+`vendor/a/b/` is a splice now, and `clone` fetched the library's upstream too,
 as it does for every splice that comes along: both are ready to sync.
 
 ## Each splice syncs with the monorepo
@@ -51,6 +53,15 @@ read once, when the command starts
 ![The monorepo commit a; in the lane vendor/a/, the upstream commits k and l; in the lane vendor/a/b/, drawn inside it, the upstream commit m, which the b/.splice of l records](../09-scenarios/05-nested-splices/01-nested-splices/nested-splices.drawio.svg)
 
 </div>
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/../09-scenarios/05-nested-splices/01-nested-splices/nested-splices.drawio.svg" \
+>   a=HEAD k=$(git config --file vendor/a/.splice splice.commit)~1 l=$(git config --file vendor/a/.splice splice.commit) \
+>   m=$(git config --file vendor/a/b/.splice splice.commit)
+ok   nested-splices.drawio.svg: 4 commits, 5 arrows, 4 boxes, 2 lanes
+```
+-->
 
 The nested `.splice` is a file of the splice above, so it travels with
 it. In the drawing, commit *l* of the upstream above has `b/.splice`, the

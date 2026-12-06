@@ -65,3 +65,23 @@ $ git splice log --graph lib
 |/  
 o ae8b31f k  (Test <test@example.com>)
 ```
+
+B is *a*, the clone, and R is *d'*, the rebuilt *d*:
+
+```scrut
+$ export B=$(git splice boundary lib)
+```
+
+```scrut
+$ git show -s --format=%s $B
+a
+```
+
+```scrut
+$ export R=$(git splice rebuild lib)
+```
+
+```scrut
+$ git show -s --format=%s $R
+d
+```
