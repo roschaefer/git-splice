@@ -1,23 +1,23 @@
-//! Where earlier runs' rebuilds ended, kept in the file `splice-rebuilds` in
-//! the repository's common Git directory, so a rebuild only walks the commits
-//! added since (#245).
+//! What the rebuild computed already, in the words of the rebuild module:
+//! walks' steps, rebuilds and published trees. Each is kept by its inputs,
+//! its key: the same inputs read the kept result, new ones compute it and
+//! keep it.
 //!
-//! A step of the rebuild's walk is a pure function of its inputs, all of them
-//! commit ids: the splice's path, the upstream commit the walk starts on, the
-//! commit the walk's range starts after, and the monorepo commit it has
-//! reached. Those are the key; the rebuilt commit after that step is the
-//! value. Keys never change meaning, so nothing needs invalidating, except
-//! where Git reads some commits as others, through replace refs or grafts,
-//! or hides parents, in a shallow clone: then nothing is remembered, as Git
-//! doesn't use its commit-graph file then either. Only a walk's last step is
-//! kept, which a later walk on the same branch goes on from. Losing the file
-//! costs time only: each step is computed again.
-//!
-//! Whole rebuilds and recorded folder trees are kept too, in memory, until
-//! the command ends or fetches or pushes, even where Git reads commits as
-//! others: a command sees the same replace refs throughout. A fetch or push
-//! updates the upstreams' refs, which tell whether an upstream rewrote a
-//! commit, so a rebuild can come out differently after one.
+//! - **Steps** ([`StepKey`]): where earlier runs' walks ended, kept in the
+//!   file `splice-rebuilds` in the repository's common Git directory, so a
+//!   rebuild only walks the commits added since (#245). Only a walk's last
+//!   step is kept, which a later walk on the same branch goes on from. Keys
+//!   never change meaning, so nothing needs forgetting, except where Git
+//!   reads some commits as others, through replace refs or grafts, or hides
+//!   parents, in a shallow clone: then nothing is kept in the file, as Git
+//!   doesn't use its commit-graph file then either. Losing the file costs
+//!   time only: each step is computed again.
+//! - **Rebuilds** ([`RebuildKey`]) and **published trees**
+//!   ([`PublishedTreeKey`]): kept in memory, until the command ends, fetches
+//!   or pushes. A splice inside another is rebuilt at the same commit for
+//!   each splice around it, and for each commit of their walks. A fetch or
+//!   push updates the upstreams' refs, which tell whether an upstream
+//!   rewrote a commit, so a rebuild can come out differently after one.
 
 use crate::util::*;
 use serde::{Deserialize, Serialize};
@@ -28,61 +28,62 @@ use std::path::PathBuf;
 pub(crate) mod diagram;
 
 /// The file's format. A file of another one is started over.
-const VERSION: u32 = 3;
+const VERSION: u32 = 4;
 /// Started over past this many steps, so the file can't grow without bound.
 const MAX_STEPS: usize = 10_000;
 
+/// A step of a walk of splice <path>: the monorepo commit <at>, reached by
+/// walking the commits after <after>, onto upstream commit <onto>. Its value
+/// is the rebuilt commit after that step.
 #[derive(Hash, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct Key {
+pub(crate) struct StepKey {
     pub path: String,
-    pub start: String,
-    pub lower: String,
-    pub commit: String,
+    /// Nothing: the walk makes a new root commit.
+    pub onto: String,
+    /// Nothing: the walk starts at the monorepo's first commit.
+    pub after: String,
+    pub at: String,
 }
 
 #[derive(Default)]
 pub(crate) struct RebuildCache {
     file: Option<PathBuf>,
-    /// The rebuilt commit of each step.
-    steps: HashMap<Key, String>,
-    /// Whole rebuilds made in this run, and their starts: a splice inside
-    /// another is rebuilt at the same commit for each splice around it, and
-    /// for each commit of their walks. Not kept in the file: the steps are,
-    /// and a later run goes on from them.
+    /// The rebuilt commit after each step.
+    steps: HashMap<StepKey, String>,
     rebuilds: HashMap<RebuildKey, Rebuilt>,
-    /// Each folder tree as its upstream gets it: each walk of a splice
-    /// around it asks again.
-    records: HashMap<RecordKey, Recorded>,
+    published_trees: HashMap<PublishedTreeKey, PublishedTree>,
 }
 
-/// A whole rebuild of a splice at a commit.
+/// The rebuild of splice <path> at monorepo commit <at>: what
+/// `git splice rebuild <path>` prints when HEAD is <at>.
 #[derive(Hash, PartialEq, Eq)]
 pub(crate) struct RebuildKey {
     pub path: String,
     /// A fixed revision, see [`is_fixed`].
-    pub rev: String,
+    pub at: String,
     /// The splice's path in HEAD, whose upstreams tell whether one rewrote
     /// a commit; and its name in messages.
     pub name: String,
     pub without_synced: bool,
 }
 
-/// A rebuild and its start.
+/// The rebuilt commit, and the monorepo commit its walk started from.
 pub(crate) type Rebuilt = (Option<String>, Option<String>);
 
-/// A splice's folder tree at a monorepo commit, with the splices inside it
-/// recorded at their rebuilds, which depend on `without_synced` too.
+/// The published tree of splice <path>'s content tree <content_tree> at
+/// monorepo commit <at>: each splice inside recorded at its rebuild, which
+/// depends on `without_synced` too.
 #[derive(Hash, PartialEq, Eq)]
-pub(crate) struct RecordKey {
+pub(crate) struct PublishedTreeKey {
     pub path: String,
     /// A fixed revision, see [`is_fixed`].
-    pub rev: String,
-    pub tree: String,
+    pub at: String,
+    pub content_tree: String,
     pub without_synced: bool,
 }
 
-/// The tree its upstream gets, and whether there are splices inside it.
-pub(crate) type Recorded = (String, bool);
+/// The published tree, and whether there are splices inside it.
+pub(crate) type PublishedTree = (String, bool);
 
 /// A full object id, SHA-1 or SHA-256.
 pub(crate) fn is_id(text: &str) -> bool {
@@ -99,8 +100,8 @@ pub(crate) fn is_fixed(rev: &str) -> bool {
 }
 
 /// A walk's range starts after a fixed commit, or it has no start.
-pub(crate) fn is_fixed_lower(lower: &str) -> bool {
-    lower.is_empty() || is_fixed(lower)
+pub(crate) fn is_fixed_after(after: &str) -> bool {
+    after.is_empty() || is_fixed(after)
 }
 
 /// The file, in JSON: each step as a pair of its key and its rebuilt commit,
@@ -113,12 +114,12 @@ struct File<Steps> {
 
 /// The steps in <data>; None if it isn't such a file. A wrong key never
 /// matches, and a wrong rebuilt commit isn't found, which costs a full walk.
-fn parse(data: &[u8]) -> Option<HashMap<Key, String>> {
-    let file: File<Vec<(Key, String)>> = serde_json::from_slice(data).ok()?;
+fn parse(data: &[u8]) -> Option<HashMap<StepKey, String>> {
+    let file: File<Vec<(StepKey, String)>> = serde_json::from_slice(data).ok()?;
     (file.version == VERSION).then(|| file.steps.into_iter().collect())
 }
 
-fn write(steps: &HashMap<Key, String>) -> Option<Vec<u8>> {
+fn write(steps: &HashMap<StepKey, String>) -> Option<Vec<u8>> {
     let steps: Vec<_> = steps.iter().collect();
     serde_json::to_vec(&File {
         version: VERSION,
@@ -174,18 +175,18 @@ impl RebuildCache {
             file: Some(file),
             steps,
             rebuilds: HashMap::new(),
-            records: HashMap::new(),
+            published_trees: HashMap::new(),
         }
     }
 
-    pub(crate) fn get(&self, key: &Key) -> Option<&String> {
+    pub(crate) fn get(&self, key: &StepKey) -> Option<&String> {
         self.steps.get(key)
     }
 
-    /// Forgets the whole rebuilds and folder trees kept so far.
+    /// Forgets the rebuilds and published trees kept so far.
     pub(crate) fn forget_rebuilds(&mut self) {
         self.rebuilds.clear();
-        self.records.clear();
+        self.published_trees.clear();
     }
 
     pub(crate) fn rebuilt(&self, key: &RebuildKey) -> Option<&Rebuilt> {
@@ -196,18 +197,18 @@ impl RebuildCache {
         self.rebuilds.insert(key, rebuilt);
     }
 
-    pub(crate) fn recorded(&self, key: &RecordKey) -> Option<&Recorded> {
-        self.records.get(key)
+    pub(crate) fn published_tree(&self, key: &PublishedTreeKey) -> Option<&PublishedTree> {
+        self.published_trees.get(key)
     }
 
-    pub(crate) fn remember_recorded(&mut self, key: RecordKey, recorded: Recorded) {
-        self.records.insert(key, recorded);
+    pub(crate) fn remember_published_tree(&mut self, key: PublishedTreeKey, tree: PublishedTree) {
+        self.published_trees.insert(key, tree);
     }
 
     /// Adds the step and writes the file again, whole. Failing to is no
     /// error: the next run computes the steps again. Two runs writing at once
     /// keep the steps of the one that renames last.
-    pub(crate) fn remember(&mut self, key: Key, rebuilt: String) {
+    pub(crate) fn remember(&mut self, key: StepKey, rebuilt: String) {
         let Some(file) = &self.file else { return };
         self.steps.insert(key, rebuilt);
         let Some(bytes) = write(&self.steps) else {
@@ -228,12 +229,12 @@ mod tests {
     const A: &str = "1111111111111111111111111111111111111111";
     const B: &str = "2222222222222222222222222222222222222222";
 
-    fn key() -> Key {
-        Key {
+    fn key() -> StepKey {
+        StepKey {
             path: "vendor/a b".into(),
-            start: A.into(),
-            lower: format!("{B}^1"),
-            commit: B.into(),
+            onto: A.into(),
+            after: format!("{B}^1"),
+            at: B.into(),
         }
     }
 
@@ -261,12 +262,12 @@ mod tests {
 
     #[test]
     fn only_ids_and_their_first_parents_are_fixed_lowers() {
-        assert!(is_fixed_lower(""));
+        assert!(is_fixed_after(""));
         assert!(!is_fixed(""));
-        assert!(is_fixed_lower(A));
-        assert!(is_fixed_lower(&format!("{A}^1")));
-        assert!(!is_fixed_lower("HEAD"));
-        assert!(!is_fixed_lower(&format!("{A}^2")));
-        assert!(!is_fixed_lower(&A[..7]));
+        assert!(is_fixed_after(A));
+        assert!(is_fixed_after(&format!("{A}^1")));
+        assert!(!is_fixed_after("HEAD"));
+        assert!(!is_fixed_after(&format!("{A}^2")));
+        assert!(!is_fixed_after(&A[..7]));
     }
 }

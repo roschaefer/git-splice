@@ -146,7 +146,7 @@ mod tests {
     }
 
     #[test]
-    fn the_rebuild_cache_keeps_walks_in_its_file_and_whole_rebuilds_until_a_fetch() {
+    fn the_rebuild_cache_keeps_steps_in_its_file_and_the_rest_until_a_fetch() {
         with_repository(|| {
             mount_nested_splices();
             let head = git(&["rev-parse", "HEAD"]);
@@ -158,11 +158,11 @@ mod tests {
                 repo.context,
                 "a rebuilt at \"change b\"",
                 r#"walks' last steps, in the file:
-  vendor/a/b: onto -, commits after -, up to "mount" -> B(mount)
-whole rebuilds, in memory:
+  vendor/a/b at "mount", walking the commits after - onto - -> B(mount)
+rebuilds, in memory:
   vendor/a at "change b" -> A(change b), from "mount"
   vendor/a/b at "mount" -> B(mount), from "mount"
-folder trees, in memory:
+published trees, in memory:
   vendor/a at "change b": {b/.splice: records -, b/file: two, file: one} -> {b/.splice: records B(change b), b/file: two, file: one}, splices inside
   vendor/a at "mount": {b/.splice: records -, b/file: one, file: one} -> {b/.splice: records B(mount), b/file: one, file: one}, splices inside
   vendor/a/b at "change b": {file: two} -> {file: two}
@@ -173,10 +173,10 @@ folder trees, in memory:
             let entries = repo.used_upstream_entry(&repo.selected.clone());
             repo.fetch_all("main", &entries).unwrap();
             let forgotten = r#"walks' last steps, in the file:
-  vendor/a/b: onto -, commits after -, up to "mount" -> B(mount)
-whole rebuilds, in memory:
+  vendor/a/b at "mount", walking the commits after - onto - -> B(mount)
+rebuilds, in memory:
   none
-folder trees, in memory:
+published trees, in memory:
   none"#;
             assert_cache_diagram(repo.context, "fetched, here unsuccessfully", forgotten);
 
@@ -185,11 +185,11 @@ folder trees, in memory:
                 repo.context,
                 "a rebuilt again: the file's step answers b at \"mount\"",
                 r#"walks' last steps, in the file:
-  vendor/a/b: onto -, commits after -, up to "mount" -> B(mount)
-whole rebuilds, in memory:
+  vendor/a/b at "mount", walking the commits after - onto - -> B(mount)
+rebuilds, in memory:
   vendor/a at "change b" -> A(change b), from "mount"
   vendor/a/b at "mount" -> B(mount), from "mount"
-folder trees, in memory:
+published trees, in memory:
   vendor/a at "change b": {b/.splice: records -, b/file: two, file: one} -> {b/.splice: records B(change b), b/file: two, file: one}, splices inside
   vendor/a at "mount": {b/.splice: records -, b/file: one, file: one} -> {b/.splice: records B(mount), b/file: one, file: one}, splices inside
   vendor/a/b at "change b": {file: two} -> {file: two}"#,
