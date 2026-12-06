@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.29.0](https://github.com/roschaefer/git-splice/compare/v0.28.0...v0.29.0) (2026-12-06)
+
+
+### Features
+
+* **push:** --force-if-includes overwrites only what this branch pushed ([#555](https://github.com/roschaefer/git-splice/issues/555)) ([1536b7c](https://github.com/roschaefer/git-splice/commit/1536b7c54d2bdb17e1c65a5a6782dfd764db29f7)), closes [#200](https://github.com/roschaefer/git-splice/issues/200)
+
 ## [0.28.0](https://github.com/roschaefer/git-splice/compare/v0.27.0...v0.28.0) (2026-12-05)
 
 
