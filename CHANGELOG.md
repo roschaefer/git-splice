@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.28.0](https://github.com/roschaefer/git-splice/compare/v0.27.0...v0.28.0) (2026-12-05)
+
+
+### Features
+
+* **push:** hint at pull --bump after a force push without the synced commit ([#615](https://github.com/roschaefer/git-splice/issues/615)) ([4a600c1](https://github.com/roschaefer/git-splice/commit/4a600c10b46bf79359c5d69d274274473b9cd4a1))
+* **push:** name the monorepo commit a push came from in the splice reflog ([#662](https://github.com/roschaefer/git-splice/issues/662)) ([d77c3e4](https://github.com/roschaefer/git-splice/commit/d77c3e4427d55d9faf3adcd1b4c982e6f4305dfc))
+* **status:** show splices in stable tree order ([#631](https://github.com/roschaefer/git-splice/issues/631)) ([7cc9f2e](https://github.com/roschaefer/git-splice/commit/7cc9f2e16d6fa6ccec12106475781cb6f7f0cca7))
+
+
+### Bug Fixes
+
+* **hints:** quote paths in command hints, with -- before a dash ([#658](https://github.com/roschaefer/git-splice/issues/658)) ([a73e422](https://github.com/roschaefer/git-splice/commit/a73e422a959c7cc0b4b311774fee206a9aaea18c))
+* **pull:** keep --upstream and --branch in the merge hint for a skipped splice ([#659](https://github.com/roschaefer/git-splice/issues/659)) ([051b147](https://github.com/roschaefer/git-splice/commit/051b1475c9f8137f0cf4aff68a392113b7f850ed))
+* **rebuild:** read a nested splice's upstreams from its path in the monorepo ([#641](https://github.com/roschaefer/git-splice/issues/641)) ([68fb057](https://github.com/roschaefer/git-splice/commit/68fb0570257c89318acf71732cc16dd752344071))
+
+
+### Performance Improvements
+
+* **bench:** nest splices in the fixture and count git processes ([#652](https://github.com/roschaefer/git-splice/issues/652)) ([7b65109](https://github.com/roschaefer/git-splice/commit/7b6510981aace0cb84f5e90a948e5a44cc72bfeb))
+* **rebuild:** keep a run's whole rebuilds in the rebuild cache ([#657](https://github.com/roschaefer/git-splice/issues/657)) ([12ae677](https://github.com/roschaefer/git-splice/commit/12ae677c7a96663b6072978e6a9b851cb01caa4a))
+
 ## [0.27.0](https://github.com/roschaefer/git-splice/compare/v0.26.0...v0.27.0) (2026-12-02)
 
 
