@@ -60,7 +60,7 @@ impl RebuildCache {
                     key.path,
                     name(&key.at),
                     without(key.without_synced),
-                    name(&key.folder_tree),
+                    name(&key.content_tree),
                     name(tree),
                     if *inside { ", splices inside" } else { "" }
                 )
