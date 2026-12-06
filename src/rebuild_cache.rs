@@ -28,23 +28,20 @@ use std::path::PathBuf;
 pub(crate) mod diagram;
 
 /// The file's format. A file of another one is started over.
-const VERSION: u32 = 3;
+const VERSION: u32 = 4;
 /// Started over past this many steps, so the file can't grow without bound.
 const MAX_STEPS: usize = 10_000;
 
 /// A step of a walk of splice <path>: the monorepo commit <at>, reached by
 /// walking the commits after <after>, onto upstream commit <onto>. Its value
-/// is the rebuilt commit after that step. The file keeps the names it had.
+/// is the rebuilt commit after that step.
 #[derive(Hash, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct StepKey {
     pub path: String,
     /// Nothing: the walk makes a new root commit.
-    #[serde(rename = "start")]
     pub onto: String,
     /// Nothing: the walk starts at the monorepo's first commit.
-    #[serde(rename = "lower")]
     pub after: String,
-    #[serde(rename = "commit")]
     pub at: String,
 }
 
