@@ -223,8 +223,9 @@ impl Repo<'_> {
     }
 
     /// Refuses unless this clone pushed the upstream tip the last fetch saw,
-    /// from a commit in HEAD's history or in the current branch's reflog.
-    /// Git's --force-if-includes asks the same of the local branch's reflog.
+    /// from a commit the current branch's reflog reaches: its history, or
+    /// one a rebase rewrote. Git's --force-if-includes asks the same of the
+    /// local branch's reflog.
     fn require_upstream_tip_included(
         &mut self,
         path: &str,
@@ -232,17 +233,22 @@ impl Repo<'_> {
         tip: Option<&str>,
     ) -> Res<()> {
         let tip = tip.unwrap_or_default();
-        let pushed_from = pushed_from(fetched_ref, tip);
-        if on_this_branch(&pushed_from) {
+        let sources = push_sources(fetched_ref, tip);
+        let (named, unnamed): (Vec<_>, Vec<_>) = sources.iter().partition(|s| !s.is_empty());
+        let branch = git(&["symbolic-ref", "--quiet", "HEAD"])
+            .q()
+            .out()
+            .unwrap_or_default();
+        if named.iter().any(|source| reflog_had(&branch, source)) {
             return Ok(());
         }
-        if !pushed_from.is_empty() {
+        if !named.is_empty() {
             return fail(format!(
                 "{path}: upstream's {} was pushed from work this branch lacks -- merge that branch first, or discard it with --force",
                 short(tip)
             ));
         }
-        if pushed_without_source(fetched_ref, tip) {
+        if !unnamed.is_empty() {
             return fail(format!(
                 "{path}: upstream's {} was pushed with --rebuilt-commit, which names no monorepo commit to check -- discard it with --force",
                 short(tip)
@@ -441,44 +447,20 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
 }
 
 /// The monorepo commits this clone pushed <tip> from, to the branch
-/// <fetched_ref> records.
-fn pushed_from(fetched_ref: &str, tip: &str) -> Vec<String> {
+/// <fetched_ref> records: an empty one for a push with --rebuilt-commit,
+/// whose reflog entry names none.
+fn push_sources(fetched_ref: &str, tip: &str) -> Vec<String> {
+    let push = format!("{tip} {PUSH_REFLOG_MESSAGE}");
     git(&["reflog", "show", "--format=%H %gs", fetched_ref])
         .q()
         .out()
         .unwrap_or_default()
         .lines()
-        .filter_map(|entry| entry.strip_prefix(&format!("{tip} {PUSH_REFLOG_MESSAGE} from ")))
-        .map(str::to_string)
+        .filter_map(|entry| match entry.strip_prefix(&push)? {
+            "" => Some(String::new()),
+            rest => rest.strip_prefix(" from ").map(str::to_string),
+        })
         .collect()
-}
-
-/// Whether this clone pushed <tip> with --rebuilt-commit, whose reflog entry
-/// names no monorepo commit.
-fn pushed_without_source(fetched_ref: &str, tip: &str) -> bool {
-    git(&["reflog", "show", "--format=%H %gs", fetched_ref])
-        .q()
-        .out()
-        .unwrap_or_default()
-        .lines()
-        .any(|entry| entry == format!("{tip} {PUSH_REFLOG_MESSAGE}"))
-}
-
-/// Whether HEAD's history or the current branch's reflog has one of
-/// <commits>. The reflog keeps commits a rebase rewrote; another branch's
-/// work counts only once HEAD includes it.
-fn on_this_branch(commits: &[String]) -> bool {
-    if commits.is_empty() {
-        return false;
-    }
-    let reflog = git(&["symbolic-ref", "--quiet", "HEAD"])
-        .q()
-        .out()
-        .and_then(|branch| git(&["reflog", "show", "--format=%H", &branch]).q().out())
-        .unwrap_or_default();
-    commits
-        .iter()
-        .any(|commit| reflog.lines().any(|entry| entry == commit) || is_ancestor(commit, "HEAD"))
 }
 
 /// Starts a push whose progress remains owned by the returned execution.
