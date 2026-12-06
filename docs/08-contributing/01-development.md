@@ -154,7 +154,7 @@ and Git commands cost the same in either language.
 
 ### Isolated Rust repository tests
 
-Use `util::test_repo::with_repository` to test internal execution progress.
+Use `test_support::with_repository` to test internal execution progress.
 Keep setup and assertions inside its closure: the helper reruns the named test
 in a child process with a fresh repository, temporary home and isolated Git
 configuration. This lets repository tests run in parallel; concurrent library
@@ -246,7 +246,7 @@ Keep internal tests in their modules when they need private access.
 
 Give each test its own repositories, Git configuration and cleanup. Library
 operations still share the process working directory, so use process isolation
-as described above. `util::test_repo` is private to module tests; external tests
+as described above. `test_support` is private to module tests; external tests
 need their own harness.
 
 The external test helper in `tests/common/mod.rs` invokes Bash to reuse

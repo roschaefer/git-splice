@@ -346,7 +346,7 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::util::test_repo::{git, with_repository};
+    use crate::test_support::{git, with_repository};
 
     fn rows(splices: &[&str]) -> Vec<Row> {
         splices
