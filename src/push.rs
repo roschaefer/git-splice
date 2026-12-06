@@ -20,6 +20,21 @@ struct PreparedPush {
     /// The monorepo commit the rebuild was made from, for the reflog; none
     /// for a commit given with --rebuilt-commit, which wasn't.
     source_commit: Option<String>,
+    /// With --force-if-includes, the commit the upstream branch must still
+    /// be at, as Git's --force-with-lease takes it. None without
+    /// --force-if-includes, and when no fetch or push recorded the branch.
+    lease: Option<String>,
+}
+
+/// How far push may overwrite the upstream branch.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Force {
+    No,
+    /// --force: whatever the upstream has.
+    Always,
+    /// --force-if-includes: only an upstream tip that is still where the
+    /// last fetch saw it, and that this branch pushed.
+    IfIncludes,
 }
 
 /// The reflog message of the splice ref a push moves. " from <commit>"
@@ -28,7 +43,12 @@ struct PreparedPush {
 const PUSH_REFLOG_MESSAGE: &str = "git splice push";
 
 impl Repo<'_> {
-    fn prepare_push(&mut self, path: &str, branch: &str, force: bool) -> Res<Option<PreparedPush>> {
+    fn prepare_push(
+        &mut self,
+        path: &str,
+        branch: &str,
+        force: Force,
+    ) -> Res<Option<PreparedPush>> {
         match self.has_uncommitted_changes(path) {
             Uncommitted::Changes => log_warn(format!(
                 "{path}: uncommitted changes aren't pushed -- commit them first"
@@ -89,19 +109,26 @@ impl Repo<'_> {
                 self.remind_pull(path, &selection)?;
                 return Ok(None);
             }
-            State::Pull if !force => {
+            State::Pull if force == Force::No => {
                 log_ok(format!(
                     "{path}: nothing to push (upstream is ahead -- 'git splice pull {selection}{}' brings it in)",
                     shell_path(path)
                 ));
                 return Ok(None);
             }
+            State::Pull | State::Diverged if force == Force::IfIncludes => {
+                self.require_upstream_tip_included(
+                    path,
+                    &c.target_ref,
+                    c.target_commit.as_deref(),
+                )?;
+            }
             State::Pull => {}
-            State::Diverged if !force => {
+            State::Diverged if force == Force::No => {
                 return fail(format!("{path}: upstream has commits this branch lacks"));
             }
             State::Diverged => {}
-            State::MissingSynced if !force => {
+            State::MissingSynced if force != Force::Always => {
                 log_warn(format!(
                     "{path}: {}",
                     self.missing_synced_message(path, &c.synced)
@@ -112,7 +139,7 @@ impl Repo<'_> {
                 rebuilt = self.rebuild_without_synced(path)?;
                 without_synced = true;
             }
-            State::UnrelatedHistory if !force => {
+            State::UnrelatedHistory if force != Force::Always => {
                 self.print_unrelated_history_guidance(path);
                 return Err(Fail::Soft);
             }
@@ -175,19 +202,65 @@ impl Repo<'_> {
         // Before the push, so a failure to record the key can't follow a push
         // that already happened.
         self.ensure_splice_key(path)?;
+        let fetched_ref = self.splice_ref(path, &c.upstream_branch);
+        // The tip the state and the check above saw, not a fresh read: a
+        // concurrent fetch may have moved the ref to a tip nobody checked.
+        let lease = c
+            .target_commit
+            .clone()
+            .filter(|_| force == Force::IfIncludes);
         Ok(Some(PreparedPush {
             path: path.to_string(),
             url,
             branch: c.upstream_branch.clone(),
             label,
             rebuilt_commit: rebuilt,
-            fetched_ref: self.splice_ref(path, &c.upstream_branch),
+            fetched_ref,
             without_synced,
             source_commit,
+            lease,
         }))
     }
 
-    fn publish_push(&mut self, prepared: &PreparedPush, force: bool) -> Res<()> {
+    /// Refuses unless this clone pushed the upstream tip the last fetch saw,
+    /// from a commit the current branch's reflog reaches: its history, or
+    /// one a rebase rewrote. Git's --force-if-includes asks the same of the
+    /// local branch's reflog.
+    fn require_upstream_tip_included(
+        &mut self,
+        path: &str,
+        fetched_ref: &str,
+        tip: Option<&str>,
+    ) -> Res<()> {
+        let tip = tip.unwrap_or_default();
+        let sources = push_sources(fetched_ref, tip);
+        let (named, unnamed): (Vec<_>, Vec<_>) = sources.iter().partition(|s| !s.is_empty());
+        let branch = git(&["symbolic-ref", "--quiet", "HEAD"])
+            .q()
+            .out()
+            .unwrap_or_default();
+        if named.iter().any(|source| reflog_had(&branch, source)) {
+            return Ok(());
+        }
+        if !named.is_empty() {
+            return fail(format!(
+                "{path}: upstream's {} was pushed from work this branch lacks -- merge that branch first, or discard it with --force",
+                short(tip)
+            ));
+        }
+        if !unnamed.is_empty() {
+            return fail(format!(
+                "{path}: upstream's {} was pushed with --rebuilt-commit, which names no monorepo commit to check -- discard it with --force",
+                short(tip)
+            ));
+        }
+        fail(format!(
+            "{path}: upstream's {} wasn't pushed from here -- pull it first, or discard it with --force",
+            short(tip)
+        ))
+    }
+
+    fn publish_push(&mut self, prepared: &PreparedPush, force: Force) -> Res<()> {
         let path = &prepared.path;
         let rebuilt = &prepared.rebuilt_commit;
         let url = &prepared.url;
@@ -195,9 +268,18 @@ impl Repo<'_> {
         let option = self.upstream_option(path);
         let selection = self.selection_options(path);
         let refspec = format!("{rebuilt}:refs/heads/{}", prepared.branch);
+        let lease_option = prepared.lease.as_ref().map(|expected| {
+            format!(
+                "--force-with-lease=refs/heads/{}:{expected}",
+                prepared.branch
+            )
+        });
         let mut args = vec!["push"];
-        if force {
+        if force == Force::Always {
             args.push("--force");
+        }
+        if let Some(option) = &lease_option {
+            args.push(option);
         }
         args.extend_from_slice(&["--quiet", "--", url, &refspec]);
         if git(&args).run() != 0 {
@@ -346,6 +428,23 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
     start(context, argv)?.run()
 }
 
+/// The monorepo commits this clone pushed <tip> from, to the branch
+/// <fetched_ref> records: an empty one for a push with --rebuilt-commit,
+/// whose reflog entry names none.
+fn push_sources(fetched_ref: &str, tip: &str) -> Vec<String> {
+    let push = format!("{tip} {PUSH_REFLOG_MESSAGE}");
+    git(&["reflog", "show", "--format=%H %gs", fetched_ref])
+        .q()
+        .out()
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|entry| match entry.strip_prefix(&push)? {
+            "" => Some(String::new()),
+            rest => rest.strip_prefix(" from ").map(str::to_string),
+        })
+        .collect()
+}
+
 /// Starts a push whose progress remains owned by the returned execution.
 pub fn start<'context>(
     context: &'context mut ExecutionContext,
@@ -353,7 +452,7 @@ pub fn start<'context>(
 ) -> Res<PushExecution<'context>> {
     let args = parse_args(
         USAGE,
-        "--force --upstream --branch --track --rebuilt-commit --exec",
+        "--force --force-if-includes --upstream --branch --track --rebuilt-commit --exec",
         argv,
     )?;
     args.require_branch_for_track()?;
@@ -395,7 +494,7 @@ enum PushPhase {
 struct PushProgress {
     paths: std::collections::VecDeque<String>,
     branch: String,
-    force: bool,
+    force: Force,
     tracked_branch: Option<String>,
     phase: PushPhase,
 }
@@ -403,14 +502,22 @@ struct PushProgress {
 impl PushProgress {
     fn new(repo: &mut Repo) -> Res<Self> {
         repo.select_splices(Kind::Explicit, "push")?;
-        let force = repo.args.has_flag("--force");
+        let force = match (
+            repo.args.has_flag("--force"),
+            repo.args.has_flag("--force-if-includes"),
+        ) {
+            (true, true) => return die("--force and --force-if-includes exclude each other"),
+            (true, false) => Force::Always,
+            (false, true) => Force::IfIncludes,
+            (false, false) => Force::No,
+        };
         let rebuilt_commit = repo.args.rebuilt_commit.clone();
         if !rebuilt_commit.is_empty() {
             if repo.args.all || repo.selected.len() != 1 {
                 return die("--rebuilt-commit takes exactly one splice");
             }
             let path = repo.selected[0].clone();
-            repo.give_rebuild(&path, &rebuilt_commit, force)?;
+            repo.give_rebuild(&path, &rebuilt_commit, force == Force::Always)?;
         }
         let selected = repo.selected.clone();
         repo.load_uncommitted_changes(&selected);
