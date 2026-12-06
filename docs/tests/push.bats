@@ -996,6 +996,27 @@ seed" ]
   [ "$(git -C "$upstream" rev-parse main)" = "$tip" ]
 }
 
+@test "push --force-if-includes: replaces a tip pushed from work this branch merged and then dropped, as Git asks the branch's whole reflog" {
+  scenario_push_ahead "$monorepo" "$upstream"
+  cd "$monorepo"
+  git switch -q -c feat-1
+  echo "feat-1" >>vendor/a/file.txt
+  git commit -q -am "feat-1 change"
+  splice push --branch main vendor/a >/dev/null
+  git switch -q main
+  git merge -q --no-ff --no-edit feat-1
+  git reset -q --hard HEAD~1
+  echo "main" >vendor/a/other.txt
+  git add vendor/a/other.txt
+  git commit -q -m "main change"
+  local rebuilt
+  rebuilt="$(splice rebuild vendor/a)"
+  run splice push --force-if-includes vendor/a
+  [ "$status" -eq 0 ]
+  [ "$output" = "ok   vendor/a: pushed ${rebuilt:0:7} to main" ]
+  [ "$(git -C "$upstream" rev-parse main)" = "$rebuilt" ]
+}
+
 @test "push --force-if-includes: replaces a tip pushed from the branch this one started from" {
   scenario_push_ahead "$monorepo" "$upstream"
   cd "$monorepo"
