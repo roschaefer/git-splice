@@ -34,7 +34,7 @@ Available recipes:
 ```
 
 [Writing the docs](02-writing.md) has the markup the documentation uses
-for what, and [the design](../07-design/README.md#architecture) where the state
+for what, and [the design](../07-design/02-state.md) where the state
 lives.
 
 Releases come from [release-please](https://github.com/googleapis/release-please):
@@ -177,7 +177,7 @@ cargo test --lib fetch::tests:: -- --nocapture
 | Oracle tests | `docs/tests/rebuild.bats` | The rebuild against `git subtree split`. |
 | Scenario READMEs | `docs/09-scenarios/**/*.md` | What the tool prints in that state, checked by scrut. |
 | Walkthroughs | `docs/01-getting-started/02-walkthrough.md`, `docs/06-command-reference/*.md` | Every command once, in order, then a page per command, each on a fresh sandbox, checked by scrut. |
-| Benchmark | `bench/`, `docs/tests/bench.bats` | `status` timings on a synthetic monorepo, reported on PRs out of draft. |
+| Benchmark | `bench/`, `docs/tests/bench.bats`, `docs/tests/bench-count.bats` | `status` timings and git process counts on a synthetic monorepo with nested splices, reported on PRs out of draft. |
 
 ### Writing a bats test
 

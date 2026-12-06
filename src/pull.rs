@@ -164,7 +164,7 @@ impl PullProgress {
         match std::mem::replace(&mut self.phase, PullPhase::Done) {
             PullPhase::Done => Ok(None),
             PullPhase::Fetch(plan) => {
-                self.phase = PullPhase::Fetched(plan.download());
+                self.phase = PullPhase::Fetched(repo.download(plan));
                 Ok(None)
             }
             PullPhase::Fetched(results) => {
@@ -255,8 +255,10 @@ impl PullProgress {
                     "{path}: not pulled, since {failed} above it wasn't fetched"
                 )),
                 Some(NotFetched::Below(failed)) => log_err(format!(
-                "{path}: not pulled, since {failed} below it wasn't fetched -- 'git splice merge {path}' merges what was fetched anyway"
-            )),
+                    "{path}: not pulled, since {failed} below it wasn't fetched -- 'git splice merge {}{}' merges what was fetched anyway",
+                    repo.selection_options(path),
+                    shell_path(path)
+                )),
             }
         }
 

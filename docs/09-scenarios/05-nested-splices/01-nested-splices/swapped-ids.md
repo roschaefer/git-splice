@@ -17,7 +17,7 @@ A splice keeps its id for good, so the two splices traded places:
   ([swapped-splices](../../07-moved-folders/02-swapped-splices/README.md)).
   No id repeats in one line of nesting, so it isn't a cycle, a splice
   that contains itself
-  ([#86](https://github.com/roschaefer/git-splice/issues/86)).
+  ([cycle](../04-cycle/README.md)).
 - **A push sends the files now in that folder.** The splice of the
   inner upstream sits at `vendor/a/` now, so its push sends the files
   there, the outer upstream's, to the inner upstream.

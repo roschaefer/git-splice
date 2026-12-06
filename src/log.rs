@@ -151,8 +151,9 @@ fn log_one(repo: &mut Repo, path: &str, branch: &str) -> Res<()> {
         }
         State::MissingPin => {
             return fail(format!(
-                "{path}: {} isn't here -- run 'git splice fetch {option}{path}', or check that upstream has it",
-                c.target.description()
+                "{path}: {} isn't here -- run 'git splice fetch {option}{}', or check that upstream has it",
+                c.target.description(),
+                shell_path(path)
             ));
         }
         State::UpToDate if c.rebuilt.is_empty() => return Ok(()),

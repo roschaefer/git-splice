@@ -6,13 +6,17 @@ usage() {
 usage: bench/run.sh [--compare <git-splice>] [--runs <n>]
 
 Times git splice commands with hyperfine on the fixture bench/setup.sh
-builds, and prints the results as Markdown tables, one per command.
+builds, and prints the results as Markdown tables, one per command. A
+second table per command counts the git processes one run starts, and how
+many of them have the same arguments as an earlier one; see
+bench/count.sh --help. Unlike the timings, these counts don't vary
+between machines.
 
 The commands run with this checkout's git-splice. With --compare, each
 table also has a row for <git-splice> -- another checkout's entry point,
 e.g. a worktree of main -- and hyperfine reports how the two relate.
 
-The fixture is built once per BENCH_SPLICES/BENCH_COMMITS/BENCH_LATENCY
+The fixture is built once per BENCH_SPLICES/BENCH_COMMITS/BENCH_NESTED/BENCH_LATENCY
 combination and kept in $BENCH_DIR [${TMPDIR:-/tmp}/git-splice-bench];
 see bench/setup.sh --help. The timed commands only read it, apart from
 fetch updating refs/splices/ to what they already are. pull isn't timed:
@@ -63,8 +67,9 @@ done
 
 export BENCH_SPLICES="${BENCH_SPLICES:-5}"
 export BENCH_COMMITS="${BENCH_COMMITS:-10}"
+export BENCH_NESTED="${BENCH_NESTED:-2}"
 export BENCH_LATENCY="${BENCH_LATENCY:-0.2}"
-fixture="${BENCH_DIR:-${TMPDIR:-/tmp}/git-splice-bench}/s$BENCH_SPLICES-c$BENCH_COMMITS-l$BENCH_LATENCY"
+fixture="${BENCH_DIR:-${TMPDIR:-/tmp}/git-splice-bench}/s$BENCH_SPLICES-c$BENCH_COMMITS-n$BENCH_NESTED-l$BENCH_LATENCY"
 if [[ ! -e "$fixture/complete" ]]; then
   "$here/setup.sh" "$fixture" >&2
 fi
@@ -72,12 +77,19 @@ fi
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 cd "$fixture/monorepo"
 
-printf '%d splices, each with %d commits since it was cloned and %d since its push; %ss latency per upstream connection; %s, bash %s.\n' \
-  "$BENCH_SPLICES" "$BENCH_COMMITS" "$((BENCH_COMMITS - BENCH_COMMITS / 2))" "$BENCH_LATENCY" \
+printf '%d splices, %d more nested in one of them, each with %d commits since it was cloned and %d since its push; %ss latency per upstream connection; %s, bash %s.\n' \
+  "$BENCH_SPLICES" "$BENCH_NESTED" "$BENCH_COMMITS" "$((BENCH_COMMITS - BENCH_COMMITS / 2))" "$BENCH_LATENCY" \
   "$(git --version)" "${BASH_VERSION%%(*}"
 
 table="$(mktemp)"
 trap 'rm -f "$table"' EXIT
+
+# Prints a Markdown table row with bench/count.sh's two numbers.
+count_row() {
+  local name="$1" entrypoint="$2" cmd="$3" processes same
+  read -r processes same < <("$here/count.sh" "$entrypoint" "$cmd")
+  printf "| \`%s\` | %s | %s |\n" "$name" "$processes" "$same"
+}
 for cmd in status diff log fetch; do
   # hyperfine runs each command through a shell, so the paths are quoted.
   args=(--warmup 1 --runs "$runs" --style none --export-markdown "$table"
@@ -86,4 +98,9 @@ for cmd in status diff log fetch; do
   hyperfine "${args[@]}" >/dev/null
   printf '\n### git splice %s\n\n' "$cmd"
   cat "$table"
+  printf '\n| Command | git processes | same arguments |\n|:---|---:|---:|\n'
+  count_row this "$head_entrypoint" "$cmd"
+  if [[ -n "$compare_entrypoint" ]]; then
+    count_row compared "$compare_entrypoint" "$cmd"
+  fi
 done

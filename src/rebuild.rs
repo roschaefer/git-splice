@@ -4,7 +4,7 @@
 //! branch without remembering anything about earlier pushes. See
 //! docs/07-design/README.md.
 
-use crate::rebuild_cache::{is_fixed_lower, is_id, Key};
+use crate::rebuild_cache::{is_fixed, is_fixed_lower, is_id, Key, RebuildKey, RecordKey};
 use crate::repo::*;
 use crate::state::{state_blob_in, tree_with};
 use crate::util::*;
@@ -677,6 +677,26 @@ impl Repo<'_> {
     /// at the synced commit the monorepo recorded: what its upstream gets
     /// with the same push. Also whether there are splices inside it.
     fn record_children(&mut self, path: &str, rev: &str, tree: &str) -> Res<(String, bool)> {
+        if !is_fixed(rev) {
+            return self.make_record_children(path, rev, tree);
+        }
+        let key = RecordKey {
+            path: path.to_string(),
+            rev: rev.to_string(),
+            tree: tree.to_string(),
+            without_synced: self.rebuild_without_synced,
+        };
+        if let Some(recorded) = self.context.rebuild_cache().recorded(&key) {
+            return Ok(recorded.clone());
+        }
+        let recorded = self.make_record_children(path, rev, tree)?;
+        self.context
+            .rebuild_cache()
+            .remember_recorded(key, recorded.clone());
+        Ok(recorded)
+    }
+
+    fn make_record_children(&mut self, path: &str, rev: &str, tree: &str) -> Res<(String, bool)> {
         let dirs = self.nested_splices(tree);
         // The splices right inside this one: the ones deeper are inside them,
         // and their rebuilds record those.
@@ -715,6 +735,13 @@ impl Repo<'_> {
         Ok((tree_with(tree, &folders, &files)?, !dirs.is_empty()))
     }
 
+    /// Forgets every rebuild kept so far: a fetch, a push, or a commit made
+    /// again can change them.
+    pub(crate) fn forget_rebuilds(&mut self) {
+        self.context.forget_rebuilds();
+        self.child_rebuilds.clear();
+    }
+
     /// The rebuild of splice <child> at monorepo commit <rev>, for the record
     /// of the splice around it. The rebuild of that splice asks for it at
     /// each commit it walks, oldest first, so it goes on from the commit
@@ -746,7 +773,7 @@ impl Repo<'_> {
                     Fail::Said(message) => message,
                     Fail::Unfetched => format!(
                         "{child}: can't be rebuilt here, and the rebuild of the splice around it records it -- 'git splice fetch {}' fetches what it needs",
-                        shell_quote(child)
+                        shell_path(child)
                     ),
                     _ => format!(
                         "{child}: can't be rebuilt here, and the rebuild of the splice around it records it"
@@ -874,10 +901,19 @@ impl Repo<'_> {
     /// remake_synced for splice <path> at monorepo commit <upper>; <name> is
     /// its path in HEAD.
     fn remake_synced_from(&mut self, path: &str, upper: &str, synced: &str, name: &str) -> bool {
+        let made = self.remake_synced_walk(path, upper, synced, name);
+        if made {
+            // The rebuilds kept so far may have found the commit missing.
+            self.forget_rebuilds();
+        }
+        made
+    }
+
+    fn remake_synced_walk(&mut self, path: &str, upper: &str, synced: &str, name: &str) -> bool {
         let Some(record) = first_record(path, upper, synced) else {
             return false;
         };
-        let before = format!("{}^", record.commit);
+        let before = format!("{}^1", record.commit);
         // The rebuild starts at the synced commit recorded before, which an
         // earlier push and bump may have lost the same way.
         let previous = splice_config(&record.before_path, "commit", &before);
@@ -969,6 +1005,32 @@ impl Repo<'_> {
         rev: &str,
         name: &str,
     ) -> Res<(Option<String>, Option<String>)> {
+        // A name such as HEAD can move, as a pull commits.
+        if !is_fixed(rev) {
+            return self.make_rebuild_with_start(path, rev, name);
+        }
+        let key = RebuildKey {
+            path: path.to_string(),
+            rev: rev.to_string(),
+            name: name.to_string(),
+            without_synced: self.rebuild_without_synced,
+        };
+        if let Some(rebuilt) = self.context.rebuild_cache().rebuilt(&key) {
+            return Ok(rebuilt.clone());
+        }
+        let rebuilt = self.make_rebuild_with_start(path, rev, name)?;
+        self.context
+            .rebuild_cache()
+            .remember_rebuild(key, rebuilt.clone());
+        Ok(rebuilt)
+    }
+
+    fn make_rebuild_with_start(
+        &mut self,
+        path: &str,
+        rev: &str,
+        name: &str,
+    ) -> Res<(Option<String>, Option<String>)> {
         let mut lineage = splice_lineage(path, rev);
         if !lineage.last_sync.is_empty() {
             refuse_shallow_start(name, &lineage.last_sync)?;
@@ -982,8 +1044,9 @@ impl Repo<'_> {
             // the monorepo's side replaces its history anyway.
             if !self.rebuild_without_synced {
                 log_err(format!(
-                    "{name}: synced commit {} isn't available locally -- run 'git splice fetch {name}'",
-                    short(&lineage.synced)
+                    "{name}: synced commit {} isn't available locally -- run 'git splice fetch {}'",
+                    short(&lineage.synced),
+                    shell_path(name)
                 ));
                 return Err(Fail::Unfetched);
             }
@@ -1324,6 +1387,23 @@ fn synced_above_between(child: &str, before: &str, rev: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::context::ExecutionContext;
+    use crate::util::test_repo::{git, mount_splice, with_repository};
+
+    #[test]
+    fn a_folder_tree_recorded_without_the_synced_commit_is_kept_apart() {
+        with_repository(|| {
+            let commit = mount_splice();
+            let tree = git(&["rev-parse", "HEAD:vendor/a"]);
+            let mut context = ExecutionContext::new();
+            let mut repo = Repo::new(&mut context, Default::default());
+            repo.open().unwrap();
+            repo.record_children("vendor/a", &commit, &tree).unwrap();
+            repo.rebuild_without_synced = true;
+            repo.record_children("vendor/a", &commit, &tree).unwrap();
+            assert_eq!(repo.context.rebuild_cache().records_kept(), 2);
+        });
+    }
 
     fn not_asked() -> Res<Option<String>> {
         panic!("asked whether the upstream rewrote its branch")

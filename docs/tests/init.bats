@@ -193,6 +193,29 @@ setup() {
   [[ "$output" == *"has commits already -- to combine them with lib/a, use 'git splice clone --merge"* ]]
 }
 
+@test "init: puts -- before a folder that starts with a dash in its hints, and the commands they name run" {
+  scenario_init_new_upstream "$monorepo" "$upstream"
+  cd "$monorepo"
+  git mv lib/a -- -a
+  git commit -qm "move lib/a"
+  run splice init -- -a "$upstream"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"-a: initialized -- 'git splice push -- -a' publishes it"* ]]
+  run splice push -- -a
+  [ "$status" -eq 0 ]
+}
+
+@test "init: puts -- before the upstream and a folder that starts with a dash in the clone --merge hint" {
+  scenario_init_new_upstream "$monorepo" "$upstream"
+  seed_bare_repo "$upstream" "seed"
+  cd "$monorepo"
+  git mv lib/a -- -a
+  git commit -qm "move lib/a"
+  run splice init -- -a "$upstream"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"use 'git splice clone --merge -- $upstream -a'"* ]]
+}
+
 @test "init: refuses an upstream whose commits are only reachable through a tag" {
   scenario_init_new_upstream "$monorepo" "$upstream"
   seed_bare_repo "$upstream" "release"

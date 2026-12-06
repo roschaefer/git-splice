@@ -9,7 +9,7 @@ commit, so the other monorepo makes the commit again from the outer
 upstream's history, at the commit it cloned, as the rebuild reads the inner splice's history
 from there too. A push of `vendor/a/b/` from either monorepo then puts
 the commit upstream. With a change, its revert and another change in
-`vendor/a/b/`, it can't yet
+`vendor/a/b/`, only the first monorepo can
 ([spliced elsewhere after a revert below](spliced-elsewhere-after-a-revert-below.md)).
 
 ## Output

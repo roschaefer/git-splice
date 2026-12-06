@@ -16,7 +16,16 @@ struct PreparedPush {
     label: String,
     rebuilt_commit: String,
     fetched_ref: String,
+    without_synced: bool,
+    /// The monorepo commit the rebuild was made from, for the reflog; none
+    /// for a commit given with --rebuilt-commit, which wasn't.
+    source_commit: Option<String>,
 }
+
+/// The reflog message of the splice ref a push moves. " from <commit>"
+/// follows when the pushed commit was rebuilt from that monorepo commit. A
+/// fetch's entries differ.
+const PUSH_REFLOG_MESSAGE: &str = "git splice push";
 
 impl Repo<'_> {
     fn prepare_push(&mut self, path: &str, branch: &str, force: bool) -> Res<Option<PreparedPush>> {
@@ -46,6 +55,7 @@ impl Repo<'_> {
             ));
         }
         let mut rebuilt = c.rebuilt.clone();
+        let mut without_synced = false;
         match c.state {
             State::NoLocalBranches => {
                 if !self.context.supplied_rebuilds.contains_key(path)
@@ -65,12 +75,24 @@ impl Repo<'_> {
             }
             State::UpToDate => {
                 log_ok(format!("{path}: nothing to push"));
+                // The upstream has the folder's files but not the synced
+                // commit, e.g. after an earlier push --force: say again what
+                // to record, in case that push's reminder was missed.
+                if !self.context.supplied_rebuilds.contains_key(path)
+                    && !c.synced.is_empty()
+                    && !commit_here(&c.synced)
+                {
+                    let head = commit_of(&c.target_ref).unwrap_or_default();
+                    remind_bump(path, &selection, &head);
+                    return Ok(None);
+                }
                 self.remind_pull(path, &selection)?;
                 return Ok(None);
             }
             State::Pull if !force => {
                 log_ok(format!(
-                    "{path}: nothing to push (upstream is ahead -- 'git splice pull {selection}{path}' brings it in)"
+                    "{path}: nothing to push (upstream is ahead -- 'git splice pull {selection}{}' brings it in)",
+                    shell_path(path)
                 ));
                 return Ok(None);
             }
@@ -86,7 +108,10 @@ impl Repo<'_> {
                 ));
                 return Err(Fail::Soft);
             }
-            State::MissingSynced => rebuilt = self.rebuild_without_synced(path)?,
+            State::MissingSynced => {
+                rebuilt = self.rebuild_without_synced(path)?;
+                without_synced = true;
+            }
             State::UnrelatedHistory if !force => {
                 self.print_unrelated_history_guidance(path);
                 return Err(Fail::Soft);
@@ -94,6 +119,7 @@ impl Repo<'_> {
             State::UnrelatedHistory => {
                 if rebuilt.is_empty() {
                     rebuilt = self.rebuild_without_synced(path)?;
+                    without_synced = true;
                 }
             }
             State::MissingBranch => {
@@ -140,6 +166,11 @@ impl Repo<'_> {
             return Ok(None);
         }
 
+        let source_commit = if self.context.supplied_rebuilds.contains_key(path) {
+            None
+        } else {
+            commit_of("HEAD")
+        };
         let url = self.url_in_use(path);
         // Before the push, so a failure to record the key can't follow a push
         // that already happened.
@@ -151,6 +182,8 @@ impl Repo<'_> {
             label,
             rebuilt_commit: rebuilt,
             fetched_ref: self.splice_ref(path, &c.upstream_branch),
+            without_synced,
+            source_commit,
         }))
     }
 
@@ -170,14 +203,34 @@ impl Repo<'_> {
         if git(&args).run() != 0 {
             return fail(format!("{path}: push failed"));
         }
-        // Pushing to a URL updates no ref here, so record what upstream has now.
+        // Pushing to a URL updates no ref here, so record what upstream has
+        // now, and in the reflog which monorepo commit it came from.
         let fetched = &prepared.fetched_ref;
-        if !git(&["update-ref", "--create-reflog", fetched, rebuilt]).ok() {
+        let message = match &prepared.source_commit {
+            Some(commit) => format!("{PUSH_REFLOG_MESSAGE} from {commit}"),
+            None => PUSH_REFLOG_MESSAGE.to_string(),
+        };
+        if !git(&[
+            "update-ref",
+            "--create-reflog",
+            "-m",
+            &message,
+            fetched,
+            rebuilt,
+        ])
+        .ok()
+        {
             return fail(format!(
-                "{path}: pushed, but couldn't record it in {fetched} -- run 'git splice fetch {option}{path}'"
+                "{path}: pushed, but couldn't record it in {fetched} -- run 'git splice fetch {option}{}'",
+                shell_path(path)
             ));
         }
+        self.forget_rebuilds();
         log_ok(format!("{path}: pushed {} to {label}", short(rebuilt)));
+        if prepared.without_synced && !self.context.supplied_rebuilds.contains_key(path) {
+            remind_bump(path, &selection, rebuilt);
+            return Ok(());
+        }
         self.remind_pull(path, &selection)
     }
 
@@ -202,10 +255,7 @@ impl Repo<'_> {
             return Ok(());
         };
         if !self.given_is_rebuild(path, &given)? {
-            log_warn(format!(
-                "{path}: run 'git splice pull --bump {selection}{path}' before the next change to it -- that records {} as the synced commit",
-                short(&given)
-            ));
+            remind_bump(path, selection, &given);
         }
         Ok(())
     }
@@ -261,9 +311,10 @@ impl Repo<'_> {
         if !synced.is_empty() && !force {
             if !commit_here(&synced) {
                 return die(format!(
-                    "{path}: synced commit {} isn't available locally -- run 'git splice fetch {}{path}'",
+                    "{path}: synced commit {} isn't available locally -- run 'git splice fetch {}{}'",
                     short(&synced),
-                    self.upstream_option(path)
+                    self.upstream_option(path),
+                    shell_path(path)
                 ));
             }
             if !is_ancestor(&synced, &rebuilt) {
@@ -279,6 +330,16 @@ impl Repo<'_> {
             .insert(path.to_string(), rebuilt);
         Ok(())
     }
+}
+
+/// The monorepo's record names another commit than <pushed>, and a push
+/// writes nothing to the monorepo: the bump records <pushed>.
+fn remind_bump(path: &str, selection: &str, pushed: &str) {
+    log_warn(format!(
+        "{path}: run 'git splice pull --bump {selection}{}' before the next change to it -- that records {} as the synced commit",
+        shell_path(path),
+        short(pushed)
+    ));
 }
 
 pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
@@ -1058,6 +1119,25 @@ vendor/b.git/topic -> B (offline)"#,
             git(&["commit", "-qm", "new local content"]);
             assert_eq!(run(&mut context, &args).unwrap(), 0);
             assert!(events.lock().unwrap().is_empty());
+        });
+    }
+
+    #[test]
+    fn a_push_forgets_the_rebuilds_kept_before_it_those_of_splices_inside_others_too() {
+        with_repository(|| {
+            setup();
+            let commit = git(&["rev-parse", "HEAD"]);
+            let mut context = ExecutionContext::new();
+            let (mut repo, mut progress) = progress(&mut context);
+            progress.advance(&mut repo).unwrap();
+            assert!(matches!(progress.phase, PushPhase::Publish(_)));
+            repo.rebuild_splice("vendor/b", &commit).unwrap();
+            assert_eq!(repo.context.rebuild_cache().rebuilds_kept(), 1);
+            repo.child_rebuilds
+                .insert("vendor/a/b".into(), ("sync".into(), commit.clone(), None));
+            progress.advance(&mut repo).unwrap();
+            assert_eq!(repo.context.rebuild_cache().rebuilds_kept(), 0);
+            assert!(repo.child_rebuilds.is_empty());
         });
     }
 

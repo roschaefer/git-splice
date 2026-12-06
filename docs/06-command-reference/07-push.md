@@ -298,7 +298,10 @@ $ git splice push --help | check-help section read-more
   after the move sends them as they were
   ([moved-with-unpushed-commits](../09-scenarios/07-moved-folders/01-moved-with-unpushed-commits/README.md)).
 - After a push, `refs/splices/<key>/heads/<branch>` is set to what was
-  pushed, as `git push` sets `refs/remotes/origin/<branch>`. Like Git, this
+  pushed, as `git push` sets `refs/remotes/origin/<branch>`. Its reflog
+  entry reads `git splice push from <monorepo commit>`, the commit the
+  pushed one was rebuilt from; a commit given with `--rebuilt-commit` gets
+  a plain `git splice push`. Like Git, this
   assumes a `url.<base>.pushInsteadOf` rule points at the same repository
   the fetches read, e.g. SSH for pushes and HTTPS for fetches. If it points
   elsewhere, `status` is wrong until the next `git splice fetch`.

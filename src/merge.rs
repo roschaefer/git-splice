@@ -111,7 +111,7 @@ impl Repo<'_> {
         let Some(plan) = plan else {
             return Ok((None, Vec::new()));
         };
-        let (failures, event) = plan.download().finish()?;
+        let (failures, event) = self.download(plan).finish()?;
         Ok((Some(event), failures))
     }
 
@@ -159,14 +159,16 @@ impl Repo<'_> {
         match c.state {
             State::NoLocalBranches if verb != "pull" => {
                 log_warn(format!(
-                    "{path}: no upstream branches recorded -- run 'git splice fetch {option}{path}' first"
+                    "{path}: no upstream branches recorded -- run 'git splice fetch {option}{}' first",
+                    shell_path(path)
                 ));
                 return Err(Fail::Soft);
             }
             State::MissingPin => {
                 return fail(format!(
-                    "{path}: {} isn't here -- run 'git splice fetch {option}{path}', or check that upstream has it",
-                    c.target.description()
+                    "{path}: {} isn't here -- run 'git splice fetch {option}{}', or check that upstream has it",
+                    c.target.description(),
+                    shell_path(path)
                 ));
             }
             State::NoLocalBranches | State::MissingBranch => {
@@ -178,7 +180,7 @@ impl Repo<'_> {
                 if !self.tracked_branch(path, branch).is_empty() {
                     return fail(format!(
                         "{path}: upstream has no '{label}' branch, which branch.{branch}.splice tracks -- 'git splice fetch --branch <name> --track {}' tracks another, '--no-track' none",
-                        shell_quote(path)
+                        shell_path(path)
                     ));
                 }
                 let behind = match quietly(|| self.compare_with_default_branch(path)) {
@@ -219,7 +221,7 @@ impl Repo<'_> {
                         "{path}: its synced commit {} isn't on {}, the upstream this pull fetched -- 'git splice fetch {}' fetches every upstream",
                         short(&c.synced),
                         self.name_of(path),
-                        shell_quote(path)
+                        shell_path(path)
                     ));
                     return Err(Fail::Soft);
                 }
@@ -261,7 +263,7 @@ impl Repo<'_> {
                     "{path}: upstream rewrote '{label}' since {}, and the folder has changes '{label}' lacks -- run 'git splice {verb} --rebase {}{}' to redo them on top: a {verb} now would publish the rewritten-away commits again with the next push",
                     short(&fork),
                     self.selection_options(path),
-                    shell_quote(path)
+                    shell_path(path)
                 ));
             }
             fork
@@ -670,8 +672,9 @@ impl Repo<'_> {
             return self.prepare_fetch(branch, &entries).map(Some);
         } else if used_is_new && (!self.splice_fetched(path) || !synced_commit_here(path)) {
             log_warn(format!(
-                "{path}: no upstream branches recorded -- run 'git splice fetch {}{path}' first",
-                self.upstream_option(path)
+                "{path}: no upstream branches recorded -- run 'git splice fetch {}{}' first",
+                self.upstream_option(path),
+                shell_path(path)
             ));
             return Err(Fail::Soft);
         }
@@ -1061,7 +1064,7 @@ impl MergeProgress {
                 self.phase = MergePhase::FetchedReload {
                     paths,
                     next,
-                    results: plan.download(),
+                    results: repo.download(plan),
                 };
                 Ok(None)
             }
@@ -1207,14 +1210,14 @@ impl Repo<'_> {
         let Some(rebuilt) = self.rebuild_splice(path, "HEAD")? else {
             return die(format!(
                 "{path}: no rebuild to continue, e.g. before its first fetch -- run 'git splice fetch {}' first",
-                shell_quote(path)
+                shell_path(path)
             ));
         };
         let Some(base) = git(&["merge-base", &rebuilt, &given]).out() else {
             return die(format!(
                 "{path}: {} shares no history with its rebuild -- --rebuilt-commit takes a commit made on top of 'git splice rebuild {}'",
                 short(&given),
-                shell_quote(path)
+                shell_path(path)
             ));
         };
         if base == given {
@@ -1315,7 +1318,7 @@ impl Repo<'_> {
                     "{path}: {} has {}, a commit of its upstream that the rebuild lacks, which would come in as a local change -- 'git splice pull {}' takes the upstream's commits in instead",
                     short(given),
                     short(commit),
-                    shell_quote(path)
+                    shell_path(path)
                 ));
             }
         }

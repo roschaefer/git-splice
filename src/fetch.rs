@@ -222,9 +222,17 @@ impl Repo<'_> {
     /// same refs would fail on each other's locks. Prints what there is to say
     /// about each entry, in their order, and returns the paths that failed.
     pub fn fetch_all(&mut self, branch: &str, entries: &[(String, String)]) -> Res<FetchFailures> {
-        let (failures, event) = self.prepare_fetch(branch, entries)?.download().finish()?;
+        let plan = self.prepare_fetch(branch, entries)?;
+        let (failures, event) = self.download(plan).finish()?;
         self.context.emit(event);
         Ok(failures)
+    }
+
+    /// Downloads what <plan> fetches.
+    pub(crate) fn download(&mut self, plan: FetchPlan) -> FetchResults {
+        let results = plan.download();
+        self.forget_rebuilds();
+        results
     }
 
     pub(crate) fn prepare_fetch(
@@ -383,7 +391,7 @@ pub(crate) struct FetchResults {
 }
 
 impl FetchPlan {
-    pub(crate) fn download(self) -> FetchResults {
+    fn download(self) -> FetchResults {
         let mut reports = vec![Report::default(); self.entries.len()];
         let next = AtomicUsize::new(0);
         let done = Mutex::new(Vec::new());
@@ -534,6 +542,32 @@ mod tests {
         repo.open().unwrap();
         repo.select_paths(Kind::Overview, "fetch").unwrap();
         repo
+    }
+
+    #[test]
+    fn a_fetch_forgets_the_rebuilds_kept_before_it_those_of_splices_inside_others_too() {
+        with_repository(|| {
+            let url = upstream();
+            std::fs::create_dir_all("vendor/a").unwrap();
+            std::fs::write(
+                "vendor/a/.splice",
+                format!("[splice]\n id = a\n[upstream \"origin\"]\n url = {url}\n"),
+            )
+            .unwrap();
+            git(&["add", "vendor/a"]);
+            git(&["commit", "-qm", "mount splice"]);
+            let commit = git(&["rev-parse", "HEAD"]);
+            let mut context = ExecutionContext::new();
+            let mut repo = repo(&mut context);
+            repo.rebuild_splice("vendor/a", &commit).unwrap();
+            assert_eq!(repo.context.rebuild_cache().rebuilds_kept(), 1);
+            repo.child_rebuilds
+                .insert("vendor/a/b".into(), ("sync".into(), commit.clone(), None));
+            let entries = repo.used_upstream_entry(&repo.selected.clone());
+            repo.fetch_all("main", &entries).unwrap();
+            assert_eq!(repo.context.rebuild_cache().rebuilds_kept(), 0);
+            assert!(repo.child_rebuilds.is_empty());
+        });
     }
 
     #[test]

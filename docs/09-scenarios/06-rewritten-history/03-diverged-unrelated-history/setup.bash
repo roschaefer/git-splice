@@ -8,6 +8,6 @@ scenario_diverged_unrelated_history() {
   # Blow away upstream and replace it with a completely unrelated history.
   rm -rf "$upstream"
   make_bare_repo "$upstream"
-  seed_bare_repo "$upstream" "brand new unrelated history"
+  seed_bare_repo "$upstream" "z: brand new unrelated history"
   fetch_splice "$monorepo" "$upstream" "vendor/a"
 }
