@@ -232,23 +232,29 @@ $ git log --oneline -1 HEAD^
 9d3cc60 lib fix 2
 ```
 
-`48108da` is the library commit with the two fixes, the same one
-`git splice push` makes [below](#with-git-splice-the-walk-starts-at-b). It comes
-in squashed, as *r* on top of *q*, and the merge *j* names *e*, its
-first parent:
+`48108da` is the library commit with the two fixes, *e'*, on top of
+*c'* and the library's *l*: the same ones `git splice push` makes
+[below](#with-git-splice-the-walk-starts-at-b). It comes in squashed, as
+*r* on top of *q*, and the merge *j* names two commits: *e*, its first
+parent, and *e'*, which only the library's history has:
 
 <div align="center">
 
-![The monorepo's a, s, b, c, d, e and j in a line; below it, q as the second parent of s, and r, on top of q, as the second parent of j; j's message names e, as git-subtree-mainline](git-subtree-rejoin.drawio.svg)
+![The monorepo's a, s, b, c, d, e and j in a line; below it, the squashed q as the second parent of s, and r, on top of q, as the second parent of j; below them, the library's l, c' and e'; j's message names e, as git-subtree-mainline, and e', as git-subtree-split](git-subtree-rejoin.drawio.svg)
 
 </div>
 
 <!--
 ```scrut
-$ check_drawing "$TESTDIR/git-subtree-rejoin.drawio.svg" --alias HEAD=H \
+$ git branch split-of-lib 48108da &&
+> check_drawing "$TESTDIR/git-subtree-rejoin.drawio.svg" --alias HEAD=H \
 >   a=before-lib s=HEAD^~4 b=HEAD^~3 c=HEAD^~2 d=HEAD^~1 e=HEAD^ j=HEAD \
->   q=HEAD^~4^2 r=HEAD^2
-ok   git-subtree-rejoin.drawio.svg: 9 commits, 11 arrows, 1 boxes
+>   q=HEAD^~4^2 r=HEAD^2 l=48108da~2 c\'=48108da~1 e\'=48108da
+ok   git-subtree-rejoin.drawio.svg: 12 commits, 14 arrows, 1 boxes
+```
+
+```scrut
+$ git branch -q -D split-of-lib
 ```
 -->
 
