@@ -240,7 +240,7 @@ parent, and *e'*, which only the library's history has:
 
 <div align="center">
 
-![The monorepo's a, s, b, c, d, e and j in a line; below it, the squashed q as the second parent of s, and r, on top of q, as the second parent of j; below them, the library's l, c' and e'; j's message names e, as git-subtree-mainline, and e', as git-subtree-split](git-subtree-rejoin.drawio.svg)
+![The monorepo's a, s, b, c, d, e and j in a line; below it, the squashed q as the second parent of s, and r, on top of q, as the second parent of j; below them, the library's l, c' and e'; j's message names e, as git-subtree-mainline, and e', as git-subtree-split; q and s are filled green, as add or pull --squash makes them, r and j purple, as split --rejoin makes them](git-subtree-rejoin.drawio.svg)
 
 </div>
 
