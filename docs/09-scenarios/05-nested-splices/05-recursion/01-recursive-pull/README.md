@@ -124,6 +124,19 @@ $ printf 'a seed\na in the monorepo\na upstream\n' \
 >   git commit -q --no-edit
 ```
 
+The commit *pa* finishes `vendor/a/`'s pull: its synced commit is *a2*
+now, with *pa'* on top, and *a2* brought `e/` along, at *e1*. `b/`
+and `c/` aren't pulled yet:
+
+![The tree: the monorepo at pa, outlined blue; vendor/a/ at a2, outlined blue, then dashed pa'; in it, b/ at b1, then dashed m1', with c/ at c1 in it; d/ at d1; and the new e/ at e1, outlined blue](tree-a-resolved.drawio.svg)
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/tree-a-resolved.drawio.svg" pa=HEAD
+ok   tree-a-resolved.drawio.svg: a tree of 6 rows
+```
+-->
+
 ## 2. The second run: a conflict in `c/`
 
 `vendor/a/` has nothing left to pull. Its pull brought in `e/`, a splice

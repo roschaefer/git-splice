@@ -254,6 +254,17 @@ On branch main
   up to date  c
 ```
 
+Both apps have the pull's copy on top now, *pa'* and *pb'*, dashed:
+
+![The tree: the monorepo at pb; a/ at a1, then dashed pa', with c/ at f' in it; b/ at b1, then dashed pb', with c/ at f' in it; c/ at c1, then f', solid](diamond-pulled.drawio.svg)
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/diamond-pulled.drawio.svg" s=HEAD~3 f=HEAD~2 pa=HEAD~1 pb=HEAD a1=$(git config --file a/.splice splice.commit) b1=$(git config --file b/.splice splice.commit) c1=$(git config --file c/.splice splice.commit) f\'=$(git rev-parse refs/splices/c/heads/main) pa\'=$(git splice rebuild a) pb\'=$(git splice rebuild b)
+ok   diamond-pulled.drawio.svg: a tree of 6 rows
+```
+-->
+
 A hook stops the push after `a`'s:
 
 ```scrut
