@@ -28,12 +28,18 @@ $ git branch before-lib
 
 ## Problem 1: the library's whole history comes in
 
-The monorepo has 40 commits. Without `--squash`, `add` fetches the
-library and merges it into the monorepo:
+The monorepo has 40 commits, the library 30. Without `--squash`, `add`
+fetches the library and merges it into the monorepo:
 
 ```scrut
 $ git rev-list --count HEAD
 40
+```
+
+```scrut
+$ git fetch -q https://git.example.com/lib.git main &&
+>   git rev-list --count FETCH_HEAD
+30
 ```
 
 ```scrut
