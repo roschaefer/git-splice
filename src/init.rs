@@ -54,27 +54,27 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
     }
     if folder_tree("HEAD", &path).is_none() {
         return die(format!(
-            "{path}: no committed folder here\nto splice in an existing repository, use 'git splice clone'"
+            "{path}: no committed folder here -- to splice in an existing repository, use 'git splice clone'"
         ));
     }
     let state_file = format!("{path}/{STATE_FILE}");
     if std::fs::symlink_metadata(&state_file).is_ok() {
         return die(format!(
-            "{state_file} exists, but isn't committed\nremove it or commit it"
+            "{state_file} exists, but isn't committed -- remove it or commit it"
         ));
     }
     let Some(refs) = advertised_refs(&url) else {
         return die(format!("{path}: can't reach {url}"));
     };
     if refs.iter().any(|name| name.starts_with("refs/heads/")) {
-        return die(StatusLine::from(format!(
-            "{url} has commits already\nto combine them with {path}, use 'git splice clone --merge {}'",
+        return die(format!(
+            "{url} has commits already -- to combine them with {path}, use git splice clone --merge {}",
             shell_args(&[&url, &path])
-        )).literal(&shell_quote(&url)));
+        ));
     }
     if !refs.is_empty() {
         return die(format!(
-            "{}\n'git splice init' needs an upstream without any refs",
+            "{} -- 'git splice init' needs an upstream without any refs",
             no_branches_but(&url, &refs)
         ));
     }
@@ -174,7 +174,7 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
         return fail(format!("{path}: init failed"));
     }
     log_ok(format!(
-        "{path}: initialized\n'git splice push {}' publishes it",
+        "{path}: initialized -- 'git splice push {}' publishes it",
         shell_path(&path)
     ));
     for (inner, name, branch) in &kept {

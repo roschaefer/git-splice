@@ -86,8 +86,8 @@ the fix as a new upstream branch, for a pull request:
 $ git splice push vendor/a
 !!   vendor/a: pinned at the tag 'v1'
      a tag isn't pushed to: push from a feature branch, or follow a
-     branch again: git config --file vendor/a/.splice --unset
-     upstream.origin.default-pin
+     branch again:
+     git config --file vendor/a/.splice --unset upstream.origin.default-pin
 !!   Failed: vendor/a
 [1]
 ```

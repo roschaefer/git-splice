@@ -308,7 +308,7 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
     let mut repo = Repo::new(context, parse_args(USAGE, "--upstream", argv)?);
     repo.open()?;
     if repo.all_paths.is_empty() && repo.args.paths.is_empty() {
-        log_ok("no splices\n'git splice clone <url> <path>' adds one");
+        log_ok("no splices -- 'git splice clone <url> <path>' adds one");
         return Ok(0);
     }
     repo.select_splices(Kind::Overview, "status")?;

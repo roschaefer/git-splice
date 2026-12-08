@@ -187,10 +187,10 @@ setup() {
   synced="$(splice_config vendor/a commit)"
   run splice merge vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   vendor/a: upstream rewrote 'patches' since ${synced:0:7}, and the folder has changes 'patches' lacks
-     run 'git splice merge --rebase vendor/a' to redo them on top: a
-     merge now would publish the rewritten-away commits again with the
-     next push"* ]]
+  [ "${lines[0]}" = "!!   vendor/a: upstream rewrote 'patches' since ${synced:0:7}, and the folder has changes 'patches' lacks" ]
+  [ "${lines[1]}" = "     run 'git splice merge --rebase vendor/a' to redo them on top: a" ]
+  [ "${lines[2]}" = "     merge now would publish the rewritten-away commits again with the" ]
+  [ "${lines[3]}" = "     next push" ]
   [ "$(git rev-parse HEAD)" = "$before" ]
   git diff --quiet HEAD
 }
@@ -258,8 +258,8 @@ setup() {
   before="$(git rev-parse HEAD)"
   run splice merge vendor/a
   [ "$status" -eq 0 ]
-  [[ "$output" == *"ok   vendor/a: upstream has no 'feature' branch
-     nothing to merge ('main' has 1 commit this splice lacks)" ]]
+  [ "$output" = "ok   vendor/a: upstream has no 'feature' branch
+     nothing to merge ('main' has 1 commit this splice lacks)" ]
   [ "$(git rev-parse HEAD)" = "$before" ]
 }
 
@@ -272,8 +272,8 @@ setup() {
   before="$(git rev-parse HEAD)"
   run splice pull vendor/a
   [ "$status" -eq 0 ]
-  [[ "$output" == *"ok   vendor/a: upstream has no 'feature' branch
-     nothing to pull ('main' has 2 commits this splice lacks)" ]]
+  [ "${lines[-2]}" = "ok   vendor/a: upstream has no 'feature' branch" ]
+  [ "${lines[-1]}" = "     nothing to pull ('main' has 2 commits this splice lacks)" ]
   [ "$(git rev-parse HEAD)" = "$before" ]
 }
 
@@ -282,8 +282,8 @@ setup() {
   cd "$monorepo"
   run splice pull vendor/a
   [ "$status" -eq 0 ]
-  [[ "$output" == *"ok   vendor/a: upstream has no 'feature' branch
-     nothing to pull" ]]
+  [ "${lines[-2]}" = "ok   vendor/a: upstream has no 'feature' branch" ]
+  [ "${lines[-1]}" = "     nothing to pull" ]
 }
 
 @test "merge: --branch naming a branch the upstream lacks, e.g. a typo, fails, unlike the monorepo branch's own missing name" {
@@ -356,8 +356,8 @@ a: add vendor/a" ]
   before="$(git rev-parse HEAD)"
   run splice merge --rebase vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   vendor/a: 'origin/main' has commits since $(git rev-parse --short=7 HEAD~1), which --rebase would rewrite
-     merge on a branch nobody else has, e.g. a pull request's"* ]]
+  [ "${lines[0]}" = "!!   vendor/a: 'origin/main' has commits since $(git rev-parse --short=7 HEAD~1), which --rebase would rewrite" ]
+  [ "${lines[1]}" = "     merge on a branch nobody else has, e.g. a pull request's" ]
   [ "$(git rev-parse HEAD)" = "$before" ]
 }
 
@@ -437,8 +437,8 @@ a: add vendor/a" ]
   splice fetch lib/a >/dev/null
   run splice merge --rebase lib/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   lib/a: no synced commit recorded yet, e.g. after init
-     nothing to rebase onto; merge without --rebase"* ]]
+  [ "${lines[0]}" = "!!   lib/a: no synced commit recorded yet, e.g. after init" ]
+  [ "${lines[1]}" = "     nothing to rebase onto; merge without --rebase" ]
 }
 
 @test "merge --rebase: refuses a merge commit among the commits to rebase, whose own changes the rebase would drop" {
@@ -452,8 +452,8 @@ a: add vendor/a" ]
   before="$(git rev-parse HEAD)"
   run splice merge --rebase vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   vendor/a: there's a merge commit since $(git rev-parse --short=7 HEAD~1~1), whose own changes --rebase would drop
-     merge without --rebase"* ]]
+  [ "${lines[0]}" = "!!   vendor/a: there's a merge commit since $(git rev-parse --short=7 HEAD~1~1), whose own changes --rebase would drop" ]
+  [ "${lines[1]}" = "     merge without --rebase" ]
   [ "$(git rev-parse HEAD)" = "$before" ]
 }
 
@@ -465,8 +465,8 @@ a: add vendor/a" ]
   git update-ref refs/remotes/origin/main HEAD
   run splice merge --rebase vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   vendor/a: 'origin/main' has commits since $(git rev-parse --short=7 HEAD~3), which --rebase would rewrite
-     merge on a branch nobody else has, e.g. a pull request's"* ]]
+  [ "${lines[0]}" = "!!   vendor/a: 'origin/main' has commits since $(git rev-parse --short=7 HEAD~3), which --rebase would rewrite" ]
+  [ "${lines[1]}" = "     merge on a branch nobody else has, e.g. a pull request's" ]
 }
 
 @test "merge --rebase: refuses when the upstream branch lacks the synced commit and its reflog doesn't show it had it, e.g. after 'git rebase main', whose changes it would drop" {
@@ -478,8 +478,8 @@ a: add vendor/a" ]
   synced="$(splice_config vendor/a commit)"
   run splice merge --rebase vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   vendor/a: 'feature' lacks the synced commit ${synced:0:7}, and its reflog here doesn't show it ever had it
-     --rebase would drop that commit's changes"* ]]
+  [ "${lines[0]}" = "!!   vendor/a: 'feature' lacks the synced commit ${synced:0:7}, and its reflog here doesn't show it ever had it" ]
+  [ "${lines[1]}" = "     --rebase would drop that commit's changes" ]
   [[ "$output" != *"git splice"* ]]
   [ "$(git rev-parse HEAD)" = "$before" ]
 }
@@ -493,8 +493,8 @@ a: add vendor/a" ]
   synced="$(splice_config vendor/a commit)"
   run splice merge --rebase vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   vendor/a: 'patches' lacks the synced commit ${synced:0:7}, and its reflog here doesn't show it ever had it
-     --rebase would drop that commit's changes"* ]]
+  [ "${lines[0]}" = "!!   vendor/a: 'patches' lacks the synced commit ${synced:0:7}, and its reflog here doesn't show it ever had it" ]
+  [ "${lines[1]}" = "     --rebase would drop that commit's changes" ]
   [[ "$output" != *"--force"* ]]
 }
 
@@ -740,8 +740,8 @@ a: add vendor/a" ]
   synced="$(splice_config vendor/a commit)"
   run splice merge vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"??   vendor/a: synced commit ${synced:0:7} isn't here
-     run 'git splice fetch vendor/a', or check that upstream has it"* ]]
+  [ "${lines[0]}" = "??   vendor/a: synced commit ${synced:0:7} isn't here" ]
+  [ "${lines[1]}" = "     run 'git splice fetch vendor/a', or check that upstream has it" ]
 }
 
 @test "pull: fetches a teammate's synced commit, and has nothing to pull then" {
@@ -906,8 +906,8 @@ a: add vendor/a" ]
   head="$(git rev-parse HEAD)"
   run splice merge vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   vendor/a: this shallow clone may cut off where its rebuild starts, at ${head:0:7}
-     run 'git fetch --unshallow'"* ]]
+  [ "${lines[0]}" = "!!   vendor/a: this shallow clone may cut off where its rebuild starts, at ${head:0:7}" ]
+  [ "${lines[1]}" = "     run 'git fetch --unshallow'" ]
   [ "${lines[2]}" = "!!   Failed: vendor/a" ]
   [ "${#lines[@]}" -eq 3 ]
   [ "$(git rev-parse HEAD)" = "$head" ]
@@ -1170,8 +1170,8 @@ synced_commit_lost_after_bump() {
   fetched="$(git -C "$upstream" rev-parse --short main)"
   run splice status vendor/a
   [ "$status" -eq 0 ]
-  [[ "$output" == *"??   vendor/a: synced commit ${synced:0:7} isn't on main
-     made it again here: $fetched and 1 commit on top"* ]]
+  [ "${lines[0]}" = "??   vendor/a: synced commit ${synced:0:7} isn't on main" ]
+  [ "${lines[1]}" = "     made it again here: $fetched and 1 commit on top" ]
   [[ "$output" == *"ahead 1  vendor/a"* ]]
   [ "$(git log -1 --format=%s "$synced")" = "an option" ]
 }

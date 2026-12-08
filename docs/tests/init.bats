@@ -191,8 +191,9 @@ setup() {
   cd "$monorepo"
   run splice init lib/a "$upstream"
   [ "$status" -eq 1 ]
-  [[ "$output" == *"has commits already
-     to combine them with lib/a, use 'git splice clone --merge"* ]]
+  [ "$output" = "!!   $upstream has commits already
+     to combine them with lib/a, use
+     git splice clone --merge $upstream lib/a" ]
 }
 
 @test "init: puts -- before a folder that starts with a dash in its hints, and the commands they name run" {
@@ -216,7 +217,9 @@ setup() {
   git commit -qm "move lib/a"
   run splice init -- -a "$upstream"
   [ "$status" -eq 1 ]
-  [[ "${output//$'\n     '/ }" == *"use 'git splice clone --merge -- $upstream -a'"* ]]
+  [ "$output" = "!!   $upstream has commits already
+     to combine them with -a, use
+     git splice clone --merge -- $upstream -a" ]
 }
 
 @test "init: refuses an upstream whose commits are only reachable through a tag" {

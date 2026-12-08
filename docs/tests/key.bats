@@ -174,8 +174,8 @@ setup() {
   run splice fetch vendor/a
   [ "$status" -eq 1 ]
   [ "$output" = "!!   couldn't make a valid key for $upstream
-     record one yourself: git config --local splice.<key>.url
-     $upstream" ]
+     record one yourself:
+     git config --local splice.<key>.url $upstream" ]
   [ -z "$(git config --local "splice.$name-1000.url" || true)" ]
   git config --local splice.mine.url "$upstream"
   splice fetch vendor/a >/dev/null

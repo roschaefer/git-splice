@@ -199,7 +199,7 @@ fn refuse_shallow_start(name: &str, commit: &str) -> Res<()> {
         std::fs::read_to_string(shallow).is_ok_and(|file| file.lines().any(|line| line == commit));
     if cut_off {
         return fail(format!(
-            "{name}: this shallow clone may cut off where its rebuild starts, at {}\nrun 'git fetch --unshallow'",
+            "{name}: this shallow clone may cut off where its rebuild starts, at {} -- run 'git fetch --unshallow'",
             short(commit)
         ));
     }
@@ -808,7 +808,7 @@ impl Repo<'_> {
                     // is already this one's.
                     Fail::Said(message) => message,
                     Fail::Unfetched => format!(
-                        "{child}: can't be rebuilt here, and the rebuild of the splice around it records it\n'git splice fetch {}' fetches what it needs",
+                        "{child}: can't be rebuilt here, and the rebuild of the splice around it records it -- 'git splice fetch {}' fetches what it needs",
                         shell_path(child)
                     ),
                     _ => format!(
@@ -1085,7 +1085,7 @@ impl Repo<'_> {
             // the monorepo's side replaces its history anyway.
             if !self.rebuild_without_synced {
                 log_err(format!(
-                    "{name}: synced commit {} isn't available locally\nrun 'git splice fetch {}'",
+                    "{name}: synced commit {} isn't available locally -- run 'git splice fetch {}'",
                     short(&lineage.synced),
                     shell_path(name)
                 ));
@@ -1246,7 +1246,7 @@ impl Repo<'_> {
                 Err(refusal) => refusal,
             };
         fail(format!(
-            "{name}: {} records {}, which the upstream rewrote from {}, and has changes of its own\ncommit the folder's changes on top of the upstream branch yourself, push them there, then pull: the rebuild would publish the rewritten-away commits again",
+            "{name}: {} records {}, which the upstream rewrote from {}, and has changes of its own -- commit the folder's changes on top of the upstream branch yourself, push them there, then pull: the rebuild would publish the rewritten-away commits again",
             short(&lineage.last_sync),
             short(synced),
             short(&previous)

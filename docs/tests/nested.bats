@@ -445,9 +445,9 @@ swap_splice_files() {
   splice fetch vendor/a
   run splice status vendor/a/b
   [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   vendor/a/b follows the default branch of vendor/a, which pins the tag 'v1'
-     record one for vendor/a/b: git config --file vendor/a/b/.splice
-     upstream.<name>.default-branch <branch>"* ]]
+  [ "$output" = "!!   vendor/a/b follows the default branch of vendor/a, which pins the tag 'v1'
+     record one for vendor/a/b:
+     git config --file vendor/a/b/.splice upstream.<name>.default-branch <branch>" ]
 }
 
 @test "nested: a .splice below with its own default-pin syncs with it inside a splice above that pins a tag" {

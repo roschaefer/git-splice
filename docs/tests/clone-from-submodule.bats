@@ -87,8 +87,9 @@ add_submodule() {
   [ "$status" -eq 0 ]
   [[ "$output" == *"===  vendor/a: pinned at ${pinned:0:7}, as the submodule was
      pull brings in nothing and push refuses on main until it follows a
-     branch: git config --file vendor/a/.splice --unset
-     upstream.origin.default-pin"* ]]
+     branch:
+     git config --file vendor/a/.splice --unset upstream.origin.default-pin
+"* ]]
   [ "$(splice_config vendor/a commit)" = "$pinned" ]
   [ "$(upstream_config vendor/a origin default-pin)" = "$pinned" ]
   [ "$(cat vendor/a/file.txt)" = seed ]
@@ -452,10 +453,11 @@ add_nested_submodule_with_branch() {
   run splice clone --from-submodule --recursive vendor/a
   [ "$status" -eq 1 ]
   [[ "$output" == *"vendor/a/libs/inner: upstream doesn't serve the submodule's commit"* ]]
-  [[ "$output" == *"vendor/a/libs/inner: not converted
+  [[ "$output" == *"
+!!   vendor/a/libs/inner: not converted
      vendor/a and what was converted before stay; fix the above, then
-     run 'git splice clone --from-submodule --recursive
-     vendor/a/libs/inner'"* ]]
+     run
+     git splice clone --from-submodule --recursive vendor/a/libs/inner" ]]
   [ "$(path_mode HEAD vendor/a)" = 040000 ]
   [ "$(path_mode HEAD vendor/a/libs/inner)" = 160000 ]
 
@@ -479,8 +481,8 @@ add_nested_submodule_with_branch() {
   local template=$'chore:  {command}\n\n  {path}'
   run splice clone --from-submodule --recursive --message-template "$template" vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"'$template'"* ]]
-  [[ "${output//$'\n     '/ }" == *"fix the above, then run 'git splice clone --from-submodule --recursive --message-template"* ]]
+  [[ "$output" == *"
+     git splice clone --from-submodule --recursive --message-template '$template' vendor/a/libs/inner" ]]
 }
 
 @test "clone: --recursive needs --from-submodule" {
@@ -791,8 +793,8 @@ resolved_submodule_url() {
   run splice clone --from-submodule vendor/a
   [ "$status" -eq 1 ]
   [[ "$output" == *"!!   vendor/a: the submodule stays at "*", and a pin applies on the monorepo's default branch, which can't be determined
-     set it (git config init.defaultBranch <branch>, or git remote
-     set-head origin --auto) and re-run"* ]]
+     set it ('git config init.defaultBranch <branch>' or
+     'git remote set-head origin --auto') and re-run" ]]
   [ "$(path_mode HEAD vendor/a)" = 160000 ]
 }
 
@@ -805,8 +807,8 @@ resolved_submodule_url() {
   run splice clone --from-submodule vendor/a
   [ "$status" -eq 1 ]
   [[ "$output" == *"!!   vendor/a: the submodule follows 'release', and a default-branch applies on the monorepo's default branch, which can't be determined
-     set it (git config init.defaultBranch <branch>, or git remote
-     set-head origin --auto) and re-run"* ]]
+     set it ('git config init.defaultBranch <branch>' or
+     'git remote set-head origin --auto') and re-run" ]]
   [ "$(path_mode HEAD vendor/a)" = 160000 ]
 }
 

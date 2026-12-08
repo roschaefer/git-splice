@@ -69,10 +69,10 @@ impl Repo<'_> {
     ) -> Res<Option<PreparedPush>> {
         match self.has_uncommitted_changes(path) {
             Uncommitted::Changes => log_warn(format!(
-                "{path}: uncommitted changes aren't pushed\ncommit them first"
+                "{path}: uncommitted changes aren't pushed -- commit them first"
             )),
             Uncommitted::Failed => log_warn(format!(
-                "{path}: could not check for uncommitted changes (git status failed)\nonly committed ones are pushed"
+                "{path}: could not check for uncommitted changes (git status failed) -- only committed ones are pushed"
             )),
             Uncommitted::NoChanges => {}
         }
@@ -85,7 +85,7 @@ impl Repo<'_> {
         let selection = self.selection_options(path);
         if c.target.kind != TargetKind::Branch {
             return fail(format!(
-                "{path}: pinned at {}\na {} isn't pushed to: push from a feature branch, or follow a branch again: git config --file {} --unset upstream.{}.default-pin",
+                "{path}: pinned at {} -- a {} isn't pushed to: push from a feature branch, or follow a branch again: git config --file {} --unset upstream.{}.default-pin",
                 c.target.description(),
                 c.target.kind_name(),
                 shell_quote(&format!("{path}/{STATE_FILE}")),
@@ -108,7 +108,7 @@ impl Repo<'_> {
                 }
                 rebuilt = contained(self.splice_rebuild(path))?.unwrap_or_default();
                 log_step(format!(
-                    "{path}: no upstream branches recorded\nattempting push to '{label}'"
+                    "{path}: no upstream branches recorded -- attempting push to '{label}'"
                 ));
             }
             State::UpToDate => {
@@ -129,7 +129,7 @@ impl Repo<'_> {
             }
             State::Pull if force == Force::No => {
                 log_ok(format!(
-                    "{path}: nothing to push (upstream is ahead)\n'git splice pull {selection}{}' brings it in",
+                    "{path}: nothing to push (upstream is ahead) -- 'git splice pull {selection}{}' brings it in",
                     shell_path(path)
                 ));
                 return Ok(None);
@@ -173,11 +173,11 @@ impl Repo<'_> {
                     Err((_, default_branch)) => {
                         if default_branch.is_empty() {
                             return fail(format!(
-                                "{path}: upstream has no '{label}' branch, and its default branch is unknown\nnot creating '{label}'"
+                                "{path}: upstream has no '{label}' branch, and its default branch is unknown -- not creating '{label}'"
                             ));
                         }
                         return fail(format!(
-                            "{path}: could not compare with upstream's '{}'\nnot creating '{label}'",
+                            "{path}: could not compare with upstream's '{}' -- not creating '{label}'",
                             default_branch
                         ));
                     }
@@ -199,7 +199,7 @@ impl Repo<'_> {
                 }
                 if !rebuilt.is_empty() {
                     log_warn(format!(
-                        "{path}: no local record of upstream's '{label}' branch\nattempting push"
+                        "{path}: no local record of upstream's '{label}' branch -- attempting push"
                     ));
                 }
             }
@@ -263,18 +263,18 @@ impl Repo<'_> {
         }
         if !named.is_empty() {
             return fail(format!(
-                "{path}: upstream's {} was pushed from work this branch lacks\nmerge that branch first, or discard it with --force",
+                "{path}: upstream's {} was pushed from work this branch lacks -- merge that branch first, or discard it with --force",
                 short(tip)
             ));
         }
         if !unnamed.is_empty() {
             return fail(format!(
-                "{path}: upstream's {} was pushed with --rebuilt-commit, which names no monorepo commit to check\ndiscard it with --force",
+                "{path}: upstream's {} was pushed with --rebuilt-commit, which names no monorepo commit to check -- discard it with --force",
                 short(tip)
             ));
         }
         fail(format!(
-            "{path}: upstream's {} wasn't pushed from here\npull it first, or discard it with --force",
+            "{path}: upstream's {} wasn't pushed from here -- pull it first, or discard it with --force",
             short(tip)
         ))
     }
@@ -322,7 +322,7 @@ impl Repo<'_> {
         .ok()
         {
             return fail(format!(
-                "{path}: pushed, but couldn't record it in {fetched}\nrun 'git splice fetch {option}{}'",
+                "{path}: pushed, but couldn't record it in {fetched} -- run 'git splice fetch {option}{}'",
                 shell_path(path)
             ));
         }
@@ -386,7 +386,7 @@ impl Repo<'_> {
             .map_err(|_| Fail::Hard)?
         {
             return die(format!(
-                "{path}: {} has other files than the folder\n--rebuilt-commit only takes edits to the history; commit changes to files in the monorepo",
+                "{path}: {} has other files than the folder -- --rebuilt-commit only takes edits to the history; commit changes to files in the monorepo",
                 short(&rebuilt)
             ));
         }
@@ -400,7 +400,7 @@ impl Repo<'_> {
             let own = self.rebuild_splice(path, "HEAD").map_err(|_| Fail::Hard)?;
             if own.as_deref() != Some(rebuilt.as_str()) {
                 return die(format!(
-                    "{path}: pull can't record {} as the synced commit\nit isn't newer than {}, so the next push would publish the rebuild's commits after it again",
+                    "{path}: pull can't record {} as the synced commit -- it isn't newer than {}, so the next push would publish the rebuild's commits after it again",
                     short(&rebuilt),
                     short(&synced)
                 ));
@@ -409,7 +409,7 @@ impl Repo<'_> {
         if !synced.is_empty() && !force {
             if !commit_here(&synced) {
                 return die(format!(
-                    "{path}: synced commit {} isn't available locally\nrun 'git splice fetch {}{}'",
+                    "{path}: synced commit {} isn't available locally -- run 'git splice fetch {}{}'",
                     short(&synced),
                     self.upstream_option(path),
                     shell_path(path)
@@ -417,7 +417,7 @@ impl Repo<'_> {
             }
             if !is_ancestor(&synced, &rebuilt) {
                 return die(format!(
-                    "{path}: {} doesn't contain the synced commit {}\nedit only the commits after it, or replace published ones with --force",
+                    "{path}: {} doesn't contain the synced commit {} -- edit only the commits after it, or replace published ones with --force",
                     short(&rebuilt),
                     short(&synced)
                 ));
@@ -434,7 +434,7 @@ impl Repo<'_> {
 /// writes nothing to the monorepo: the bump records <pushed>.
 fn remind_bump(path: &str, selection: &str, pushed: &str) {
     log_warn(format!(
-        "{path}: run 'git splice pull --bump {selection}{}' before the next change to it\nthat records {} as the synced commit",
+        "{path}: run 'git splice pull --bump {selection}{}' before the next change to it -- that records {} as the synced commit",
         shell_path(path),
         short(pushed)
     ));
@@ -616,7 +616,7 @@ impl PushProgress {
             .ok()
         {
             log_err(format!(
-                "{path}: upstream has no '{wanted}' branch to track\nthe push didn't create it"
+                "{path}: upstream has no '{wanted}' branch to track -- the push didn't create it"
             ));
             repo.context.leave_out(path);
         } else {
