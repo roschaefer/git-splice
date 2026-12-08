@@ -317,6 +317,9 @@ submodule stays empty there. Then enter the new worktree, `feature`:
 
 ```scrut
 $ git worktree add -q ../feature -b feature && ls -A ../feature/vendor/lib
+```
+
+```scrut
 $ cd ../feature
 ```
 

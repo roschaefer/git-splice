@@ -33,6 +33,9 @@ The monorepo has 40 commits, the library has 30:
 ```scrut
 $ git rev-list --count HEAD
 40
+```
+
+```scrut
 $ git fetch -q https://git.example.com/lib.git main &&
 >   git rev-list --count FETCH_HEAD
 30
@@ -114,12 +117,18 @@ $ cd ../monorepo && git switch -q -c squashed before-lib
 ```scrut
 $ git rev-list --count HEAD
 40
+```
+
+```scrut
 $ git subtree add --squash --prefix=vendor/lib \
 >   https://git.example.com/lib.git main
 git fetch https://git.example.com/lib.git main
 From $COMPARISON/upstream/lib
  * branch            main       -> FETCH_HEAD
 Added dir 'vendor/lib'
+```
+
+```scrut
 $ git rev-list --count HEAD
 42
 ```
