@@ -175,6 +175,10 @@ const PHRASES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("--force", "overwrite the upstream branch"),
             (
+                "--force-if-includes",
+                "overwrite only pushes this branch includes",
+            ),
+            (
                 "--rebuilt-commit <commit>",
                 "push <commit> instead of the rebuild",
             ),
@@ -300,14 +304,15 @@ mod tests {
         assert_eq!(
             concise(include_str!("usage/push.txt")),
             "\
-usage: git splice push [--upstream <name>] [--branch <name> [--track]] [--force] [--exec <command>] (<path>... | --all)
-   or: git splice push [--upstream <name>] [--branch <name>] [--force] [--exec <command>] --rebuilt-commit <commit> <path>
+usage: git splice push [--upstream <name>] [--branch <name> [--track]] [--force | --force-if-includes] [--exec <command>] (<path>... | --all)
+   or: git splice push [--upstream <name>] [--branch <name>] [--force | --force-if-includes] [--exec <command>] --rebuilt-commit <commit> <path>
 
     --all                 push every splice
     --upstream <name>     push to this upstream instead of the default one
     --branch <name>       push to this upstream branch, for this push only
     --track               with --branch, track that branch on the current branch
     --force               overwrite the upstream branch
+    --force-if-includes   overwrite only pushes this branch includes
     --rebuilt-commit <commit>
                           push <commit> instead of the rebuild
     --exec <command>      run <command> at each checkpoint

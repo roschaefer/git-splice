@@ -32,8 +32,9 @@ impl Repo<'_> {
         }
 
         c.target_ref = target.reference.clone();
+        c.target_commit = commit_of(&c.target_ref);
         if pinned {
-            if commit_of(&c.target_ref).is_none() {
+            if c.target_commit.is_none() {
                 c.state = State::MissingPin;
                 return Ok(());
             }
@@ -43,7 +44,8 @@ impl Repo<'_> {
         }
 
         let local_tree = self.content_tree("HEAD", path)?;
-        let remote_tree = tree_of(&c.target_ref);
+        let remote_head = c.target_commit.clone().unwrap_or_default();
+        let remote_tree = tree_of(&remote_head);
         // A commit given with push --rebuilt-commit differs in its history,
         // not its files: only comparing commits tells whether it's there yet.
         if !self.context.supplied_rebuilds.contains_key(path)
@@ -59,12 +61,12 @@ impl Repo<'_> {
         // rewritten or rewound upstream: that's not this branch's work.
         let had = || reflog_had(&c.target_ref, &c.synced);
         if !c.synced.is_empty()
-            && (!here || (!is_ancestor(&c.synced, &c.target_ref) && !had()))
+            && (!here || (!is_ancestor(&c.synced, &remote_head) && !had()))
             && remade_early.unwrap_or_else(|| self.remake_synced(path, &c.synced.clone()))
         {
             // The commits above the newest one the upstream has may come from
             // another monorepo, so the warning doesn't call them this branch's.
-            let fetched = git(&["merge-base", &c.synced, &c.target_ref])
+            let fetched = git(&["merge-base", &c.synced, &remote_head])
                 .out()
                 .unwrap_or_default();
             let on_top = git(&["rev-list", "--count", &format!("{fetched}..{}", c.synced)])
@@ -85,7 +87,6 @@ impl Repo<'_> {
 
         let rebuilt = contained(self.splice_rebuild(path))?;
         c.rebuilt = rebuilt.unwrap_or_default();
-        let remote_head = commit_of(&c.target_ref).unwrap_or_default();
         c.state = if c.rebuilt.is_empty() {
             State::UnrelatedHistory
         } else if c.rebuilt == remote_head {
@@ -512,7 +513,7 @@ mod tests {
 
     #[test]
     fn initial_state_blob_holds_only_the_keys_it_has_values_for() {
-        use crate::util::test_repo::{git, with_repository};
+        use crate::test_support::{git, with_repository};
         with_repository(|| {
             git(&["commit", "-q", "--allow-empty", "-m", "start"]);
             let state = InitialState {

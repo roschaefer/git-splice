@@ -77,7 +77,7 @@ SH
 @test "cli: -h gives each option a one-line phrase in a column, as Git's -h does" {
   run "$entrypoint" push -h
   [ "$status" -eq 0 ]
-  [[ "$output" == *$'\n    --force               overwrite the upstream branch\n    --rebuilt-commit <commit>\n                          push <commit> instead of the rebuild\n'* ]]
+  [[ "$output" == *$'\n    --force               overwrite the upstream branch\n    --force-if-includes   overwrite only pushes this branch includes\n    --rebuilt-commit <commit>\n                          push <commit> instead of the rebuild\n'* ]]
 }
 
 @test "cli: a second synopsis line continues the usage as an 'or:' line" {

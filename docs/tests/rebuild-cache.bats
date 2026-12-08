@@ -71,7 +71,7 @@ commits_written() {
   rebuilt="$(splice rebuild vendor/a)"
   printf 'something else\n' >.git/splice-rebuilds
   [ "$(splice rebuild vendor/a)" = "$rebuilt" ]
-  grep -q '^{"version":3,' .git/splice-rebuilds
+  grep -q '^{"version":4,' .git/splice-rebuilds
   [ "$(commits_written rebuild vendor/a)" -eq 0 ]
 }
 

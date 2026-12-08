@@ -3,8 +3,31 @@
 //! rebuilds into the same commits -- so status can compare it with the upstream
 //! branch without remembering anything about earlier pushes. See
 //! docs/07-design/README.md.
+//!
+//! The words used here, and in the rebuild cache, which keeps their results:
+//!
+//! - **Rebuild**: the splice's history as its upstream gets it, on top of the
+//!   upstream commit it last synced with, or before any sync a new root
+//!   commit; what `git splice rebuild <path>` prints. It can be asked for
+//!   at any monorepo commit, not only HEAD.
+//! - **Walk**: how a rebuild is made. It goes through the monorepo's
+//!   first-parent commits since the last sync, or since the mount before
+//!   any sync, oldest first, and makes an upstream commit for each one whose
+//!   published tree differs from the one before. A splice that moved gets
+//!   one walk per path it had.
+//! - **Step**: one monorepo commit of a walk. The rebuilt commit after a step
+//!   is the walk's tip so far.
+//! - **Folder tree**: the Git tree of the splice's folder in a monorepo
+//!   commit, `git rev-parse <commit>:<path>`; see [`folder_tree`].
+//! - **Content tree**: a folder tree without the splice's own state file;
+//!   see [`Repo::content_tree`].
+//! - **Published tree**: a content tree as its upstream gets it, with each
+//!   splice inside recorded at its rebuild rather than at the synced commit
+//!   the monorepo recorded.
 
-use crate::rebuild_cache::{is_fixed, is_fixed_lower, is_id, Key, RebuildKey, RecordKey};
+use crate::rebuild_cache::{
+    is_fixed, is_fixed_after, is_id, LastNestedRebuild, PublishedTreeKey, RebuildKey, StepKey,
+};
 use crate::repo::*;
 use crate::state::{state_blob_in, tree_with};
 use crate::util::*;
@@ -672,32 +695,43 @@ fn from_mount(lineage: &mut Lineage, name: &str) -> Res<Option<(String, String)>
 }
 
 impl Repo<'_> {
-    /// Folder tree <tree> of splice <path> at monorepo commit <rev>, with each
-    /// splice inside it recorded at its own rebuild as of <rev>, rather than
-    /// at the synced commit the monorepo recorded: what its upstream gets
-    /// with the same push. Also whether there are splices inside it.
-    fn record_children(&mut self, path: &str, rev: &str, tree: &str) -> Res<(String, bool)> {
-        if !is_fixed(rev) {
-            return self.make_record_children(path, rev, tree);
+    /// The published tree of splice <path>'s content tree <content_tree> at
+    /// monorepo commit <at>: each splice inside it recorded at its own
+    /// rebuild as of <at>, rather than at the synced commit the monorepo
+    /// recorded, as its upstream gets it with the same push. Also whether
+    /// there are splices inside it.
+    fn published_tree_from(
+        &mut self,
+        path: &str,
+        at: &str,
+        content_tree: &str,
+    ) -> Res<(String, bool)> {
+        if !is_fixed(at) {
+            return self.make_published_tree(path, at, content_tree);
         }
-        let key = RecordKey {
+        let key = PublishedTreeKey {
             path: path.to_string(),
-            rev: rev.to_string(),
-            tree: tree.to_string(),
+            at: at.to_string(),
+            content_tree: content_tree.to_string(),
             without_synced: self.rebuild_without_synced,
         };
-        if let Some(recorded) = self.context.rebuild_cache().recorded(&key) {
-            return Ok(recorded.clone());
+        if let Some(published) = self.context.rebuild_cache().published_tree(&key) {
+            return Ok(published.clone());
         }
-        let recorded = self.make_record_children(path, rev, tree)?;
+        let published = self.make_published_tree(path, at, content_tree)?;
         self.context
             .rebuild_cache()
-            .remember_recorded(key, recorded.clone());
-        Ok(recorded)
+            .remember_published_tree(key, published.clone());
+        Ok(published)
     }
 
-    fn make_record_children(&mut self, path: &str, rev: &str, tree: &str) -> Res<(String, bool)> {
-        let dirs = self.nested_splices(tree);
+    fn make_published_tree(
+        &mut self,
+        path: &str,
+        at: &str,
+        content_tree: &str,
+    ) -> Res<(String, bool)> {
+        let dirs = self.nested_splices(content_tree);
         // The splices right inside this one: the ones deeper are inside them,
         // and their rebuilds record those.
         let direct: Vec<&String> = dirs
@@ -714,8 +748,8 @@ impl Repo<'_> {
         let mut files = Vec::new();
         for dir in direct {
             let child = format!("{path}/{dir}");
-            let recorded = splice_config(&child, "commit", rev);
-            let Some(rebuilt) = self.child_rebuild(&child, rev)? else {
+            let recorded = splice_config(&child, "commit", at);
+            let Some(rebuilt) = self.child_rebuild(&child, at)? else {
                 continue;
             };
             // Commits that changed nothing in the end, e.g. a change and its
@@ -724,22 +758,15 @@ impl Repo<'_> {
             // commit's files, by the same comparison: the record stays then.
             if rebuilt == recorded
                 || (commit_here(&recorded)
-                    && self.folder_is(rev, &child, tree_of(&recorded).as_ref())?)
+                    && self.folder_is(at, &child, tree_of(&recorded).as_ref())?)
             {
                 continue;
             }
-            let blob = state_blob_in(&child, rev, &[("commit", &rebuilt)])?;
+            let blob = state_blob_in(&child, at, &[("commit", &rebuilt)])?;
             folders.push((dir.clone(), Some(format!("{rebuilt}^{{tree}}"))));
             files.push((format!("{dir}/{STATE_FILE}"), blob));
         }
-        Ok((tree_with(tree, &folders, &files)?, !dirs.is_empty()))
-    }
-
-    /// Forgets every rebuild kept so far: a fetch, a push, or a commit made
-    /// again can change them.
-    pub(crate) fn forget_rebuilds(&mut self) {
-        self.context.forget_rebuilds();
-        self.child_rebuilds.clear();
+        Ok((tree_with(content_tree, &folders, &files)?, !dirs.is_empty()))
     }
 
     /// The rebuild of splice <child> at monorepo commit <rev>, for the record
@@ -751,14 +778,23 @@ impl Repo<'_> {
         // The rebuilds are kept by commit: a name such as HEAD can move.
         let rev = &commit_of(rev).ok_or(Fail::Soft)?;
         let last_sync = splice_last_sync(child, rev);
+        let without_synced = self.rebuild_without_synced;
         let mut made = None;
-        if let Some((sync, before, previous)) = self.child_rebuilds.get(child).cloned() {
-            if sync == last_sync && (before == *rev || goes_on_from(child, &before, rev)) {
-                made = Some(if before == *rev {
-                    Ok(previous)
+        if let Some(last) = self
+            .context
+            .rebuild_cache()
+            .last_nested_rebuild(child)
+            .cloned()
+        {
+            if last.last_sync == last_sync
+                && last.without_synced == without_synced
+                && (last.at == *rev || goes_on_from(child, &last.at, rev))
+            {
+                made = Some(if last.at == *rev {
+                    Ok(last.rebuilt)
                 } else {
-                    let range = format!("{before}..{rev}");
-                    quietly(|| self.rebuild_walk(child, previous, &range, false))
+                    let range = format!("{}..{rev}", last.at);
+                    quietly(|| self.rebuild_walk(child, last.rebuilt, &range, false))
                 });
             }
         }
@@ -783,9 +819,14 @@ impl Repo<'_> {
                 return Err(Fail::Said(message));
             }
         };
-        self.child_rebuilds.insert(
+        self.context.rebuild_cache().remember_nested_rebuild(
             child.to_string(),
-            (last_sync, rev.to_string(), made.clone()),
+            LastNestedRebuild {
+                last_sync,
+                at: rev.to_string(),
+                without_synced,
+                rebuilt: made.clone(),
+            },
         );
         Ok(made)
     }
@@ -795,7 +836,7 @@ impl Repo<'_> {
     /// rebuild. What an upstream commit's tree is compared with.
     pub fn published_tree(&mut self, rev: &str, path: &str) -> Res<Option<String>> {
         match self.content_tree(rev, path)? {
-            Some(tree) => Ok(Some(self.record_children(path, rev, &tree)?.0)),
+            Some(tree) => Ok(Some(self.published_tree_from(path, rev, &tree)?.0)),
             None => Ok(None),
         }
     }
@@ -904,7 +945,7 @@ impl Repo<'_> {
         let made = self.remake_synced_walk(path, upper, synced, name);
         if made {
             // The rebuilds kept so far may have found the commit missing.
-            self.forget_rebuilds();
+            self.context.forget_rebuilds();
         }
         made
     }
@@ -1011,7 +1052,7 @@ impl Repo<'_> {
         }
         let key = RebuildKey {
             path: path.to_string(),
-            rev: rev.to_string(),
+            at: rev.to_string(),
             name: name.to_string(),
             without_synced: self.rebuild_without_synced,
         };
@@ -1253,15 +1294,14 @@ impl Repo<'_> {
 
         // The walk goes on from where an earlier one on these commits ended,
         // if its rebuilt commit is still here.
-        let lower = range.split_once("..").map_or("", |(lower, _)| lower);
-        let key_start = prev.clone().unwrap_or_default();
-        let cached =
-            remember && is_fixed_lower(lower) && (key_start.is_empty() || is_id(&key_start));
-        let key = |commit: String| Key {
+        let after = range.split_once("..").map_or("", |(after, _)| after);
+        let onto = prev.clone().unwrap_or_default();
+        let cached = remember && is_fixed_after(after) && (onto.is_empty() || is_id(&onto));
+        let key = |commit: String| StepKey {
             path: path.to_string(),
-            start: key_start.clone(),
-            lower: lower.to_string(),
-            commit,
+            onto: onto.clone(),
+            after: after.to_string(),
+            at: commit,
         };
         let mut done = 0;
         let mut prev_tree = None;
@@ -1316,7 +1356,7 @@ impl Repo<'_> {
                 continue;
             };
             let tree = self.context.strip_state_tree(folder)?;
-            let (tree, children) = self.record_children(path, &hash_of(commit), &tree)?;
+            let (tree, children) = self.published_tree_from(path, &hash_of(commit), &tree)?;
             nested |= children;
             if Some(&tree) == prev_tree.as_ref() {
                 continue;
@@ -1388,20 +1428,54 @@ fn synced_above_between(child: &str, before: &str, rev: &str) -> bool {
 mod tests {
     use super::*;
     use crate::context::ExecutionContext;
-    use crate::util::test_repo::{git, mount_splice, with_repository};
+    use crate::rebuild_cache::diagram::assert_cache_diagram;
+    use crate::test_support::{git, mount_nested_splices, mount_splice, with_repository};
 
     #[test]
-    fn a_folder_tree_recorded_without_the_synced_commit_is_kept_apart() {
+    fn a_nested_rebuild_without_the_synced_commit_isnt_walked_on_from() {
+        with_repository(|| {
+            mount_nested_splices();
+            let mount = git(&["rev-parse", "HEAD^"]);
+            let change = git(&["rev-parse", "HEAD"]);
+            let mut context = ExecutionContext::new();
+            let mut repo = Repo::new(&mut context, Default::default());
+            repo.open().unwrap();
+            repo.rebuild_without_synced = true;
+            repo.child_rebuild("vendor/a/b", &mount).unwrap();
+            repo.rebuild_without_synced = false;
+            repo.child_rebuild("vendor/a/b", &change).unwrap();
+            assert_cache_diagram(
+                repo.context,
+                "b rebuilt as usual after a rebuild without its synced commit",
+                r#"walks' last steps, in the file:
+  vendor/a/b at "change b", walking the commits after - onto - -> B(change b)
+  vendor/a/b at "mount", walking the commits after - onto - -> B(mount)
+rebuilds, in memory:
+  vendor/a/b at "change b" -> B(change b), from "mount"
+  vendor/a/b at "mount" without synced -> B(mount), from "mount"
+published trees, in memory:
+  vendor/a/b at "change b": {file: two} -> {file: two}
+  vendor/a/b at "mount" without synced: {file: one} -> {file: one}
+last nested rebuilds, in memory:
+  vendor/a/b at "change b", last synced at "mount" -> B(change b)"#,
+            );
+        });
+    }
+
+    #[test]
+    fn a_published_tree_without_the_synced_commit_is_kept_apart() {
         with_repository(|| {
             let commit = mount_splice();
             let tree = git(&["rev-parse", "HEAD:vendor/a"]);
             let mut context = ExecutionContext::new();
             let mut repo = Repo::new(&mut context, Default::default());
             repo.open().unwrap();
-            repo.record_children("vendor/a", &commit, &tree).unwrap();
+            repo.published_tree_from("vendor/a", &commit, &tree)
+                .unwrap();
             repo.rebuild_without_synced = true;
-            repo.record_children("vendor/a", &commit, &tree).unwrap();
-            assert_eq!(repo.context.rebuild_cache().records_kept(), 2);
+            repo.published_tree_from("vendor/a", &commit, &tree)
+                .unwrap();
+            assert_eq!(repo.context.rebuild_cache().published_trees_kept(), 2);
         });
     }
 
