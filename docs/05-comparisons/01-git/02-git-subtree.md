@@ -28,16 +28,11 @@ $ git branch before-lib
 
 ## Problem 1: the library's whole history comes in
 
-The monorepo has 40 commits:
+The monorepo has 40 commits, the library has 30:
 
 ```scrut
 $ git rev-list --count HEAD
 40
-```
-
-The library has 30:
-
-```scrut
 $ git fetch -q https://git.example.com/lib.git main &&
 >   git rev-list --count FETCH_HEAD
 30
@@ -119,22 +114,12 @@ $ cd ../monorepo && git switch -q -c squashed before-lib
 ```scrut
 $ git rev-list --count HEAD
 40
-```
-
-`add` merges a single commit with the library's files:
-
-```scrut
 $ git subtree add --squash --prefix=vendor/lib \
 >   https://git.example.com/lib.git main
 git fetch https://git.example.com/lib.git main
 From $COMPARISON/upstream/lib
  * branch            main       -> FETCH_HEAD
 Added dir 'vendor/lib'
-```
-
-So the 40 commits become 42, not 71:
-
-```scrut
 $ git rev-list --count HEAD
 42
 ```
