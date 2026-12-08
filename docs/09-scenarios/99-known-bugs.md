@@ -21,6 +21,7 @@ A problem without a scenario is only in the
 | Scenario | Issue | What goes wrong today |
 | --- | --- | --- |
 | [up-to-date: a monorepo commit as the synced commit](01-everyday-sync/02-up-to-date/monorepo-commit-as-synced-commit.md) | [#7](https://github.com/roschaefer/git-splice/issues/7) | A push builds on the commit `.splice` names, so a monorepo commit there publishes the monorepo's history. |
+| [up-to-date: Git LFS only in the monorepo](01-everyday-sync/02-up-to-date/lfs-only-in-the-monorepo.md) | [#311](https://github.com/roschaefer/git-splice/issues/311) | A rule the monorepo adds after the splice stores the splice's new files in Git LFS. `push` gives the upstream LFS pointers without a rule that says so, and a clone of the upstream has the pointers, not the files. |
 | [monorepo-line-endings: attributes added later](02-starting-a-splice/08-clone-from-submodule/04-monorepo-line-endings/README.md) | [#311](https://github.com/roschaefer/git-splice/issues/311) | A `.gitattributes` rule added after the line `clone` asked for applies to the splice's files again, and no command says so; a push then stores line endings the upstream's own attributes wouldn't. |
 | [upstream-macro](02-starting-a-splice/08-clone-from-submodule/06-upstream-macro/README.md) | [#311](https://github.com/roschaefer/git-splice/issues/311) | `clone` refuses an upstream whose `.gitattributes` defines a macro; a copy of the definition in the monorepo's root `.gitattributes` gets past it. A macro a later pull brings in isn't checked, and a push stores its files as the upstream's attributes wouldn't. |
 | [lfs-upstream](04-upstreams/08-lfs-upstream/README.md) | [#407](https://github.com/roschaefer/git-splice/issues/407) | `clone` of an upstream that stores files in Git LFS fails; Git LFS isn't supported yet. |
@@ -66,6 +67,7 @@ $ source "$TESTDIR/readme-setup.sh"
 
 ```scrut {output_stream: combined}
 $ check_known_bugs
+ok 01-everyday-sync/02-up-to-date/lfs-only-in-the-monorepo.md bug #311
 ok 01-everyday-sync/02-up-to-date/monorepo-commit-as-synced-commit.md bug #7
 ok 02-starting-a-splice/08-clone-from-submodule/04-monorepo-line-endings/README.md bug #311
 ok 02-starting-a-splice/08-clone-from-submodule/06-upstream-macro/README.md bug #311
