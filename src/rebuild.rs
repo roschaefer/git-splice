@@ -7,11 +7,13 @@
 //! The words used here, and in the rebuild cache, which keeps their results:
 //!
 //! - **Rebuild**: the splice's history as its upstream gets it, on top of the
-//!   upstream commit it last synced with; what `git splice rebuild <path>`
-//!   prints. It can be asked for at any monorepo commit, not only HEAD.
+//!   upstream commit it last synced with, or before any sync a new root
+//!   commit; what `git splice rebuild <path>` prints. It can be asked for
+//!   at any monorepo commit, not only HEAD.
 //! - **Walk**: how a rebuild is made. It goes through the monorepo's
 //!   first-parent commits since the last sync, oldest first, and makes an
-//!   upstream commit for each one that changed the splice's folder.
+//!   upstream commit for each one whose published tree differs from the one
+//!   before.
 //! - **Step**: one monorepo commit of a walk. The rebuilt commit after a step
 //!   is the walk's tip so far.
 //! - **Folder tree**: the Git tree of the splice's folder in a monorepo
@@ -725,7 +727,7 @@ impl Repo<'_> {
     fn make_published_tree(
         &mut self,
         path: &str,
-        rev: &str,
+        at: &str,
         content_tree: &str,
     ) -> Res<(String, bool)> {
         let dirs = self.nested_splices(content_tree);
@@ -745,8 +747,8 @@ impl Repo<'_> {
         let mut files = Vec::new();
         for dir in direct {
             let child = format!("{path}/{dir}");
-            let recorded = splice_config(&child, "commit", rev);
-            let Some(rebuilt) = self.child_rebuild(&child, rev)? else {
+            let recorded = splice_config(&child, "commit", at);
+            let Some(rebuilt) = self.child_rebuild(&child, at)? else {
                 continue;
             };
             // Commits that changed nothing in the end, e.g. a change and its
@@ -755,11 +757,11 @@ impl Repo<'_> {
             // commit's files, by the same comparison: the record stays then.
             if rebuilt == recorded
                 || (commit_here(&recorded)
-                    && self.folder_is(rev, &child, tree_of(&recorded).as_ref())?)
+                    && self.folder_is(at, &child, tree_of(&recorded).as_ref())?)
             {
                 continue;
             }
-            let blob = state_blob_in(&child, rev, &[("commit", &rebuilt)])?;
+            let blob = state_blob_in(&child, at, &[("commit", &rebuilt)])?;
             folders.push((dir.clone(), Some(format!("{rebuilt}^{{tree}}"))));
             files.push((format!("{dir}/{STATE_FILE}"), blob));
         }

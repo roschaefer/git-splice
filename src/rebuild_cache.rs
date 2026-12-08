@@ -14,8 +14,10 @@
 //!   time only: each step is computed again.
 //! - **Rebuilds** ([`RebuildKey`]) and **published trees**
 //!   ([`PublishedTreeKey`]): kept in memory, until the command ends, fetches
-//!   or pushes. A splice inside another is rebuilt at the same commit for
-//!   each splice around it, and for each commit of their walks. A fetch or
+//!   or pushes, even where Git reads commits as others: a command sees the
+//!   same replace refs throughout. A splice inside another is rebuilt at
+//!   the same commit for each splice around it, and for each commit of
+//!   their walks. A fetch or
 //!   push updates the upstreams' refs, which tell whether an upstream
 //!   rewrote a commit, so a rebuild can come out differently after one.
 
@@ -54,8 +56,8 @@ pub(crate) struct RebuildCache {
     published_trees: HashMap<PublishedTreeKey, PublishedTree>,
 }
 
-/// The rebuild of splice <path> at monorepo commit <at>: what
-/// `git splice rebuild <path>` prints when HEAD is <at>.
+/// The rebuild of splice <path> at monorepo commit <at>, for the splice
+/// that is <name> in HEAD.
 #[derive(Hash, PartialEq, Eq)]
 pub(crate) struct RebuildKey {
     pub path: String,
@@ -261,7 +263,7 @@ mod tests {
     }
 
     #[test]
-    fn only_ids_and_their_first_parents_are_fixed_lowers() {
+    fn only_ids_and_their_first_parents_are_fixed_afters() {
         assert!(is_fixed_after(""));
         assert!(!is_fixed(""));
         assert!(is_fixed_after(A));
