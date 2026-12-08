@@ -290,7 +290,7 @@ impl Repo<'_> {
         if !pushed {
             return match refusal(&report) {
                 Some("[rejected] (stale info)") => fail(format!(
-                    "{path}: upstream's {label} moved since the last fetch -- run 'git splice fetch {option}{}'",
+                    "{path}: upstream's '{label}' isn't where the last fetch saw it -- run 'git splice fetch {option}{}'",
                     shell_path(path)
                 )),
                 Some(reason) => fail(format!("{path}: push failed -- {reason}")),
@@ -447,7 +447,8 @@ fn refusal(report: &str) -> Option<&str> {
     report
         .lines()
         .find_map(|line| line.strip_prefix("!\t"))
-        .and_then(|line| line.split('\t').nth(1))
+        .and_then(|line| line.split_once('\t'))
+        .map(|(_, reason)| reason)
 }
 
 /// The monorepo commits this clone pushed <tip> from, to the branch
@@ -669,6 +670,7 @@ mod tests {
             ("To up.git\n!\tHEAD:refs/heads/main\t[rejected] (stale info)\nDone", Some("[rejected] (stale info)")),
             ("To up.git\n!\tHEAD:refs/heads/main\t[remote rejected] (pre-receive hook declined)\nDone", Some("[remote rejected] (pre-receive hook declined)")),
             ("To up.git\n+\tHEAD:refs/heads/main\tab12...cd34 (forced update)\nDone", None),
+            ("To up.git\n!\tHEAD:refs/heads/main\t[remote rejected] (policy:\tsigned commits only)\nDone", Some("[remote rejected] (policy:\tsigned commits only)")),
             ("Done", None),
             ("", None),
         ];

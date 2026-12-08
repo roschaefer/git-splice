@@ -932,7 +932,7 @@ seed" ]
   [ "$(git -C "$upstream" rev-parse main)" = "$tip" ]
 }
 
-@test "push --force-if-includes: refuses when the upstream branch moved since the last fetch" {
+@test "push --force-if-includes: refuses when the upstream branch isn't where the last fetch saw it" {
   scenario_push_ahead "$monorepo" "$upstream"
   cd "$monorepo"
   splice push vendor/a >/dev/null
@@ -944,7 +944,7 @@ seed" ]
   theirs="$(git -C "$upstream" rev-parse main)"
   run splice push --force-if-includes vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"vendor/a: upstream's main moved since the last fetch -- run 'git splice fetch vendor/a'"* ]]
+  [[ "$output" == *"vendor/a: upstream's 'main' isn't where the last fetch saw it -- run 'git splice fetch vendor/a'"* ]]
   [ "$(git -C "$upstream" rev-parse main)" = "$theirs" ]
 }
 
@@ -963,7 +963,7 @@ seed" ]
   [ "$status" -eq 1 ]
   [[ "$output" == *"no pushes today"* ]]
   [[ "$output" == *"vendor/a: push failed -- [remote rejected] (pre-receive hook declined)"* ]]
-  [[ "$output" != *"moved since the last fetch"* ]]
+  [[ "$output" != *"where the last fetch saw it"* ]]
   [ "$(git -C "$upstream" rev-parse main)" = "$tip" ]
 }
 
