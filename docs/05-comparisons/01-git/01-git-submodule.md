@@ -78,10 +78,6 @@ vendor/lib/.git
 ```
 -->
 
-As the examples above show, the commit records the library's commit as
-a gitlink, an entry of mode `160000` in the tree. `.gitmodules`, committed
-too, maps the submodule's name to its path and URL.
-
 The index has the same entry as the commit. Git ignores its file stats: to see whether
 the submodule changed, it compares the submodule's `HEAD` with this
 commit:
@@ -171,8 +167,8 @@ parse()`), a commit in the library's own repository:
 
 So the monorepo's history of a library file is empty, though the
 library's own repository has one. Other commands stop at the folder too:
-`grep` counts the app's 40 lines, and the library's 30 only with
-`--recurse-submodules`, and `blame` doesn't know the file:
+`grep` finds `line` in 40 of the app's lines, and in 30 of the library's
+only with `--recurse-submodules`, and `blame` doesn't know the file:
 
 ```scrut
 $ git log --oneline -- vendor/lib/src/parse.txt
@@ -337,8 +333,7 @@ in each worktree. But the monorepo's settings for the submodule,
 which all worktrees share. A change in one worktree changes the others:
 
 ```scrut
-$ cd ../feature &&
->   git config submodule.vendor/lib.url \
+$ git config submodule.vendor/lib.url \
 >   https://git.example.com/lib-fork.git
 ```
 

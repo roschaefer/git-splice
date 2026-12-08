@@ -79,8 +79,7 @@ they relate is the [sync state](../06-command-reference/README.md#output):
 | no common ancestor | `!! unrelated history` |
 
 In the drawing, R and T meet at *k*. R adds *b'* and *d'*, which a push
-would send, and T adds *l*, *m* and *n*, which a pull would bring in.
-[`log`](../06-command-reference/03-log.md) lists them:
+would send, and T adds *l*, *m* and *n*, which a pull would bring in:
 
 ```scrut
 $ git splice status
@@ -88,6 +87,8 @@ On branch main
 
   ahead 2, behind 3  lib
 ```
+
+[`log`](../06-command-reference/03-log.md) lists them:
 
 ```scrut
 $ git splice log lib

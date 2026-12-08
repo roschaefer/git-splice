@@ -100,19 +100,18 @@ $ git log --graph --format=%s -3
 ## Problem 2: with `--squash`, `split` walks everything
 
 `--squash` keeps the library's history out. Back to the monorepo before
-the library:
+the library, with its 40 commits:
 
 ```scrut
 $ cd ../monorepo && git switch -q -c squashed before-lib
 ```
 
-`add` merges a single commit with the library's files, so the 40 commits
-become 42, not 71:
-
 ```scrut
 $ git rev-list --count HEAD
 40
 ```
+
+`add` merges a single commit with the library's files:
 
 ```scrut
 $ git subtree add --squash --prefix=vendor/lib \
@@ -122,6 +121,8 @@ From $COMPARISON/upstream/lib
  * branch            main       -> FETCH_HEAD
 Added dir 'vendor/lib'
 ```
+
+So the 40 commits become 42, not 71:
 
 ```scrut
 $ git rev-list --count HEAD
@@ -383,26 +384,40 @@ hold two rounds of their own work, pulled in after an app commit each:
 
 <!--
 ```scrut
-$ for r in x y z; do
+$ (for r in x y z; do
 >   for round in 1 2; do
 >     echo "fix $round" >>"../$r-work/README" &&
 >       command git -C "../$r-work" commit -q -a -m "$r fix $round" &&
->       command git -C "../$r-work" push -q "../upstream/$r.git" "HEAD:round-$round" || break 2
+>       command git -C "../$r-work" push -q "../upstream/$r.git" "HEAD:round-$round" || exit
 >   done
-> done
+> done)
 ```
 -->
 
 ```scrut
-$ git switch -q -c pulled three~8 &&
->   for round in 1 2; do
->     echo "app $round" >>app/main.txt &&
->       git commit -q -a -m "app: change $round" &&
->       for r in x y z; do
->         git subtree pull -q --squash --prefix="vendor/$r" \
->           "https://git.example.com/$r.git" "round-$round" >/dev/null || break 2
->       done
->   done
+$ git switch -q -c pulled three~8
+```
+
+```scrut
+$ echo "app 1" >>app/main.txt &&
+>   git commit -q -a -m "app: change 1" &&
+>   git subtree pull -q --squash --prefix=vendor/x \
+>     https://git.example.com/x.git round-1 >/dev/null &&
+>   git subtree pull -q --squash --prefix=vendor/y \
+>     https://git.example.com/y.git round-1 >/dev/null &&
+>   git subtree pull -q --squash --prefix=vendor/z \
+>     https://git.example.com/z.git round-1 >/dev/null
+```
+
+```scrut
+$ echo "app 2" >>app/main.txt &&
+>   git commit -q -a -m "app: change 2" &&
+>   git subtree pull -q --squash --prefix=vendor/x \
+>     https://git.example.com/x.git round-2 >/dev/null &&
+>   git subtree pull -q --squash --prefix=vendor/y \
+>     https://git.example.com/y.git round-2 >/dev/null &&
+>   git subtree pull -q --squash --prefix=vendor/z \
+>     https://git.example.com/z.git round-2 >/dev/null
 ```
 
 That's the same drawing, commit for commit:
