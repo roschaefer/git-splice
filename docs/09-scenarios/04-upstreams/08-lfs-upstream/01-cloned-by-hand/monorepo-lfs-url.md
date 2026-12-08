@@ -75,3 +75,48 @@ A clone of the upstream gets the file:
 $ git clone -q "file://$UPSTREAM" ../upstream-clone && cat ../upstream-clone/rules.bin
 rules, version 1
 ```
+
+## In Git config
+
+Git config may name the server instead of `.lfsconfig`, in any of its
+files:
+
+```scrut
+$ git rm -q .lfsconfig &&
+>   git commit -q -m "drop the .lfsconfig" &&
+>   git config lfs.pushurl https://lfs.example.com/monorepo
+```
+
+```scrut
+$ echo "rules, version 2" >vendor/a/rules.bin &&
+>   git commit -q -a -m "update the rules"
+```
+
+```scrut
+$ git splice push vendor/a
+!!   vendor/a: Git LFS would upload the content of 0e3e7f1's files to the LFS server that the monorepo's lfs.pushurl names, not to the upstream's
+!!   Failed: vendor/a
+[1]
+```
+
+`git config --show-origin` names the file that sets it:
+
+```scrut
+$ git config --show-origin lfs.pushurl
+file:.git/config\thttps://lfs.example.com/monorepo (escaped)
+```
+
+Take it out there for the push, and put it back:
+
+```scrut
+$ git config --unset lfs.pushurl
+```
+
+```scrut
+$ git splice push vendor/a
+ok   vendor/a: pushed 0e3e7f1 to main
+```
+
+```scrut
+$ git config lfs.pushurl https://lfs.example.com/monorepo
+```
