@@ -5,9 +5,6 @@
 
 use crate::util::*;
 
-/// The settings that name an LFS server.
-const SERVER_KEYS: [&str; 2] = ["lfs.url", "lfs.pushurl"];
-
 /// Whether Git LFS's pre-push hook would upload the content of any file
 /// on a push of <commit> to <url>, where the upstream has <fetched_ref>.
 /// Git LFS answers itself: it uploads every LFS pointer in the pushed
@@ -37,73 +34,26 @@ pub fn pushes_lfs_files(url: &str, commit: &str, fetched_ref: &str) -> bool {
     }
 }
 
-/// The (key, value) settings of SERVER_KEYS in `git config -z` output.
-fn server_settings(listing: &[u8]) -> Vec<(String, String)> {
-    nul_fields(listing)
-        .iter()
-        .filter_map(|entry| server_setting(entry))
-        .collect()
-}
-
-/// The (key, value) of one "key\nvalue" entry, if its key is in SERVER_KEYS.
-fn server_setting(entry: &str) -> Option<(String, String)> {
-    let (key, value) = entry.split_once('\n')?;
-    let key = key.to_ascii_lowercase();
-    SERVER_KEYS
-        .contains(&key.as_str())
-        .then(|| (key, value.to_string()))
-}
-
-/// The settings of an .lfsconfig with content <config> that name an LFS
-/// server. None when Git can't read it.
-fn lfsconfig_servers(config: Vec<u8>) -> Option<Vec<(String, String)>> {
-    git(&["config", "--file", "-", "-z", "--list"])
+/// The first setting that names an LFS server, lfs.url or lfs.pushurl,
+/// in the Git config that `git config <source>` reads.
+fn server_key(source: &[&str]) -> Option<String> {
+    let mut args = vec!["config"];
+    args.extend_from_slice(source);
+    args.extend_from_slice(&["-z", "--name-only", "--get-regexp", r"^lfs\.(push)?url$"]);
+    git(&args)
         .q()
-        .input(config)
         .bytes()
-        .map(|listing| server_settings(&listing))
+        .and_then(|keys| nul_fields(&keys).into_iter().next())
 }
 
 /// The first setting the monorepo's Git LFS reads that names an LFS
 /// server: Git config of any scope, else the monorepo's .lfsconfig. Git
 /// LFS reads .lfsconfig from the working tree, else from the index.
 pub fn monorepo_lfs_server() -> Option<String> {
-    let pattern = SERVER_KEYS
-        .map(|key| format!("^{}$", key.replace('.', "\\.")))
-        .join("|");
-    let listing = git(&["config", "-z", "--get-regexp", &pattern])
-        .q()
-        .bytes()
-        .unwrap_or_default();
-    if let Some((key, _)) = server_settings(&listing).into_iter().next() {
-        return Some(key);
-    }
-    let lfsconfig = std::fs::read(".lfsconfig")
-        .ok()
-        .or_else(|| git(&["cat-file", "blob", ":.lfsconfig"]).q().bytes())?;
-    let (key, _) = lfsconfig_servers(lfsconfig)?.into_iter().next()?;
-    Some(key)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn keeps_only_the_settings_that_name_an_lfs_server() {
-        let listing = b"lfs.url\nhttps://lfs.example.com/up\0lfs.locksverify\nfalse\0LFS.PushUrl\nhttps://push.example.com/up\0";
-        assert_eq!(
-            server_settings(listing),
-            vec![
-                (
-                    "lfs.url".to_string(),
-                    "https://lfs.example.com/up".to_string()
-                ),
-                (
-                    "lfs.pushurl".to_string(),
-                    "https://push.example.com/up".to_string()
-                ),
-            ]
-        );
-    }
+    let lfsconfig = if std::path::Path::new(".lfsconfig").exists() {
+        ["--file", ".lfsconfig"]
+    } else {
+        ["--blob", ":.lfsconfig"]
+    };
+    server_key(&[]).or_else(|| server_key(&lfsconfig))
 }
