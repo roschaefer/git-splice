@@ -128,8 +128,9 @@ setup() {
   [ "$status" -eq 1 ]
   [ "$output" = "!!   which splice?
      name one or more paths, or pass --all (splices: vendor/a vendor/b
-     vendor/c vendor/d vendor/e and 2 more -- 'git splice status' lists
-     them)" ]
+     vendor/c vendor/d vendor/e and 2 more)
+     to list them all:
+     git splice status" ]
 }
 
 @test "paths: splicing in or out needs paths or --all" {
@@ -459,7 +460,9 @@ assert_candidates() {
   mkdir .git/splice-keys.lock
   run record_upstream_key https://github.com/x/lib.git
   [ "$status" -eq 1 ]
-  [ "${output//$'\n     '/ }" = "!!   another git splice is recording an upstream key if none is running, remove $monorepo/.git/splice-keys.lock" ]
+  [ "$output" = "!!   another git splice is recording an upstream key
+     if none is running, remove this folder:
+     $monorepo/.git/splice-keys.lock" ]
   [ -z "$(git config --local --get-regexp '^splice\.' || true)" ]
 }
 
@@ -491,7 +494,8 @@ assert_candidates() {
   run record_upstream_key https://github.com/x/lib.git
   [ "$status" -eq 1 ]
   [[ "$output" == *"!!   splice.lib.url is set more than once in the repository's config
-     keep one: git config --local --edit"* ]]
+     keep one:
+     git config --local --edit"* ]]
 }
 
 @test "config check: refuses a URL with several keys" {
@@ -502,7 +506,8 @@ assert_candidates() {
   run record_upstream_key https://github.com/x/lib.git
   [ "$status" -eq 1 ]
   [[ "$output" == *"!!   keys 'lib' and 'x-lib' both name https://github.com/x/lib.git in the repository's config
-     remove one: git config --local --remove-section splice.x-lib"* ]]
+     remove one:
+     git config --local --remove-section splice.x-lib"* ]]
 }
 
 @test "config check: refuses an empty URL" {
@@ -512,7 +517,8 @@ assert_candidates() {
   run record_upstream_key https://github.com/x/lib.git
   [ "$status" -eq 1 ]
   [[ "$output" == *"!!   splice.lib.url in the repository's config is empty
-     remove it: git config --local --remove-section splice.lib"* ]]
+     remove it:
+     git config --local --remove-section splice.lib"* ]]
 }
 
 @test "config check: the printed commands fix the config" {

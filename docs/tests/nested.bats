@@ -978,7 +978,8 @@ b_moved_to_a_commit_upstream_lost() {
   run splice merge --all
   [ "$status" -eq 1 ]
   [[ "$output" == *"??   vendor/a/b: no upstream branches recorded
-     run 'git splice fetch vendor/a/b' first"* ]]
+     fetch first:
+     git splice fetch vendor/a/b"* ]]
   run splice pull vendor/a/b
   [ "$status" -eq 0 ]
 }
@@ -1030,7 +1031,8 @@ order_of() {
   run splice pull vendor/a
   [ "$status" -eq 1 ]
   [[ "$output" == *"vendor/a: not pulled, since vendor/a/b below it wasn't fetched
-     'git splice merge vendor/a' merges what was fetched anyway"* ]]
+     to merge what was fetched anyway:
+     git splice merge vendor/a"* ]]
   [[ "$output" == *"Not fetched: vendor/a/b"* ]]
   [ "$(git log -1 --format=%s)" = "break vendor/a/b" ]
 }
@@ -1044,8 +1046,8 @@ order_of() {
   run splice pull --branch dev vendor/a
   [ "$status" -eq 1 ]
   [[ "$output" == *"vendor/a: not pulled, since vendor/a/b below it wasn't fetched
-     'git splice merge --branch dev vendor/a' merges what was fetched
-     anyway"* ]]
+     to merge what was fetched anyway:
+     git splice merge --branch dev vendor/a"* ]]
   run splice merge --branch dev vendor/a
   [ "$status" -eq 0 ]
   [ -f vendor/a/dev.txt ]
@@ -1140,7 +1142,8 @@ order_of() {
   run splice pull vendor/a/b
   [ "$status" -eq 1 ]
   [[ "$output" == *"vendor/a/b: conflict
-     resolve it, then 'git commit'"* ]]
+     resolve it, then:
+     git commit"* ]]
   [ "$(git diff --name-only --diff-filter=U)" = "vendor/a/b/file.txt" ]
 }
 
@@ -1801,7 +1804,8 @@ commit_m1() {
   run splice pull --rebase --recursive vendor/a
   [ "$status" -eq 1 ]
   [[ "$output" == *"vendor/a/b: conflict
-     resolve it, then 'git commit'"* ]]
+     resolve it, then:
+     git commit"* ]]
   [[ "$output" == *"The pulls are on a detached HEAD, 'main' is as it was"* ]]
   [ "$(git rev-parse main)" = "$before" ]
   echo resolved >vendor/a/b/file.txt
@@ -1841,7 +1845,8 @@ commit_m1() {
   run splice pull --recursive vendor/a
   [ "$status" -ne 0 ]
   [[ "$output" == *"a 'pull --rebase --recursive' is under way for 'main'
-     re-run it, or 'git switch main' to give up"* ]]
+     re-run it, or to give up:
+     git switch main"* ]]
 }
 
 @test "nested: pull --rebase --recursive refuses a merge commit since the last pull, and changes nothing" {
@@ -2116,7 +2121,8 @@ pushed_above_alone() {
   splice fetch vendor/a >/dev/null
   run splice status vendor/a
   [[ "$output" == *"vendor/a/b: can't be rebuilt here, and the rebuild of the splice around it records it
-     'git splice fetch vendor/a/b' fetches what it needs"* ]]
+     to fetch what it needs:
+     git splice fetch vendor/a/b"* ]]
   [[ "$output" != *"ahead 1, behind 1"* ]]
   splice fetch vendor/a/b >/dev/null
   run splice status vendor/a
@@ -2134,7 +2140,8 @@ pushed_above_alone() {
   splice fetch vendor/a vendor/a/b >/dev/null
   run splice status vendor/a
   [[ "$output" == *"vendor/a/b/c: can't be rebuilt here, and the rebuild of the splice around it records it
-     'git splice fetch vendor/a/b/c' fetches what it needs"* ]]
+     to fetch what it needs:
+     git splice fetch vendor/a/b/c"* ]]
   [[ "$output" != *"'git splice fetch vendor/a/b'"* ]]
   splice fetch vendor/a/b/c >/dev/null
   run splice status vendor/a

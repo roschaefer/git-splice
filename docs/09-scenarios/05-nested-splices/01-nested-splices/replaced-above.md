@@ -86,8 +86,10 @@ ok   vendor/a/b fetched
 Auto-merging vendor/a/b/file.txt
 CONFLICT (content): Merge conflict in vendor/a/b/file.txt
 !!   vendor/a: conflict
-     resolve it, then 'git commit' (or 'git cherry-pick --abort' to give
-     up)
+     resolve it, then:
+     git commit
+     or to give up:
+     git cherry-pick --abort
 !!   vendor/a: pull failed
 ok   vendor/a/b fetched
 !!   Failed: vendor/a

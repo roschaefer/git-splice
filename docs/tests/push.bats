@@ -141,7 +141,8 @@ setup() {
   run splice push vendor/a
   [ "$status" -eq 1 ]
   [[ "$output" == *"synced commit $(splice_config vendor/a commit | cut -c1-7) isn't here
-     run 'git splice fetch vendor/a', or check that upstream has it"* ]]
+     fetch it, or check that upstream has it:
+     git splice fetch vendor/a"* ]]
   run splice push --force vendor/a
   [ "$status" -eq 0 ]
   [ "$(git -C "$upstream" log -1 --format=%s main)" = "local change" ]
@@ -419,7 +420,8 @@ setup() {
   run splice push --branch main vendor/a
   [ "$status" -eq 0 ]
   [ "$output" = "ok   vendor/a: nothing to push (upstream is ahead)
-     'git splice pull --branch main vendor/a' brings it in" ]
+     to bring it in:
+     git splice pull --branch main vendor/a" ]
 }
 
 @test "push: --branch needs a branch's name" {
@@ -600,7 +602,8 @@ lose_synced_commit() {
   run splice push "vendor/a;b"
   [ "$status" -eq 1 ]
   [[ "$output" == *"synced commit ${synced:0:7} isn't here
-     run 'git splice fetch 'vendor/a;b'', or check that upstream has it"* ]]
+     fetch it, or check that upstream has it:
+     git splice fetch 'vendor/a;b'"* ]]
 }
 
 @test "push --force --rebuilt-commit: refuses a commit older than the synced commit, which nothing could record" {
@@ -865,7 +868,8 @@ rebuilt_commit_shape() {
   run splice push --rebuilt-commit "$root" vendor/a
   [ "$status" -eq 1 ]
   [ "$output" = "!!   vendor/a: synced commit ${synced:0:7} isn't available locally
-     run 'git splice fetch vendor/a'" ]
+     to fetch it:
+     git splice fetch vendor/a" ]
   [ "$(git -C "$upstream" rev-parse main)" = "$synced" ]
 }
 
@@ -896,12 +900,13 @@ rebuilt_commit_shape() {
   run splice push vendor/a
   [ "$status" -eq 1 ]
   [ "${lines[0]}" = "!!   vendor/a: this shallow clone may cut off where its rebuild starts, at $(git rev-parse --short=7 HEAD)" ]
-  [ "${lines[1]}" = "     run 'git fetch --unshallow'" ]
-  [ "${lines[2]}" = "!!   Failed: vendor/a" ]
-  [ "${#lines[@]}" -eq 3 ]
+  [ "${lines[1]}" = "     fetch the whole history:" ]
+  [ "${lines[2]}" = "     git fetch --unshallow" ]
+  [ "${lines[3]}" = "!!   Failed: vendor/a" ]
+  [ "${#lines[@]}" -eq 4 ]
   run splice push --force vendor/a
   [ "$status" -eq 1 ]
-  [ "${#lines[@]}" -eq 3 ]
+  [ "${#lines[@]}" -eq 4 ]
   [ "$(git -C "$upstream" rev-parse main)" = "$before" ]
 }
 
@@ -917,7 +922,8 @@ rebuilt_commit_shape() {
   run splice push --rebuilt-commit "$given" vendor/a
   [ "$status" -eq 1 ]
   [ "$output" = "!!   vendor/a: this shallow clone may cut off where its rebuild starts, at $(git rev-parse --short=7 HEAD)
-     run 'git fetch --unshallow'" ]
+     fetch the whole history:
+     git fetch --unshallow" ]
   [ "$(git -C "$upstream" rev-parse main)" = "$before" ]
 }
 

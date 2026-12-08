@@ -192,7 +192,7 @@ setup() {
   run splice init lib/a "$upstream"
   [ "$status" -eq 1 ]
   [ "$output" = "!!   $upstream has commits already
-     to combine them with lib/a, use
+     to combine them with lib/a, use:
      git splice clone --merge $upstream lib/a" ]
 }
 
@@ -204,7 +204,8 @@ setup() {
   run splice init -- -a "$upstream"
   [ "$status" -eq 0 ]
   [[ "$output" == *"-a: initialized
-     'git splice push -- -a' publishes it"* ]]
+     to publish it:
+     git splice push -- -a"* ]]
   run splice push -- -a
   [ "$status" -eq 0 ]
 }
@@ -218,7 +219,7 @@ setup() {
   run splice init -- -a "$upstream"
   [ "$status" -eq 1 ]
   [ "$output" = "!!   $upstream has commits already
-     to combine them with -a, use
+     to combine them with -a, use:
      git splice clone --merge -- $upstream -a" ]
 }
 

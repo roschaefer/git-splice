@@ -37,7 +37,8 @@ In the [walkthrough's repositories](../01-getting-started/02-walkthrough.md), `l
 ```scrut
 $ git splice init libs/c https://git.example.com/lib-c.git
 ok   libs/c: initialized
-     'git splice push libs/c' publishes it
+     to publish it:
+     git splice push libs/c
 ```
 
 ```scrut

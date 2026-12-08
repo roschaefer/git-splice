@@ -101,8 +101,10 @@ ok   b fetched
 Auto-merging b/file.txt
 CONFLICT (content): Merge conflict in b/file.txt
 !!   b: conflict
-     resolve it, then 'git commit' (or 'git cherry-pick --abort' to give
-     up)
+     resolve it, then:
+     git commit
+     or to give up:
+     git cherry-pick --abort
 !!   b: pull failed
 !!   Failed: b
 [1]

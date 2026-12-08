@@ -12,7 +12,7 @@ pub enum Fail {
     Soft,
     /// Soft, with the message it printed, for a caller that ran the step
     /// quietly and gives the message itself.
-    Said(String),
+    Said(Status),
     /// Soft, as a synced commit isn't available locally: a fetch gets it.
     Unfetched,
     /// Ends the command.
@@ -24,15 +24,16 @@ pub enum Fail {
 pub type Res<T> = Result<T, Fail>;
 
 /// Ends the command with a message.
-pub fn die<T>(message: impl AsRef<str>) -> Res<T> {
+pub fn die<T>(message: impl Into<Status>) -> Res<T> {
     log_err(message);
     Err(Fail::Hard)
 }
 
 /// Fails this splice's step with a message.
-pub fn fail<T>(message: impl AsRef<str>) -> Res<T> {
-    log_err(&message);
-    Err(Fail::Said(message.as_ref().to_string()))
+pub fn fail<T>(message: impl Into<Status>) -> Res<T> {
+    let message = message.into();
+    log_err(message.clone());
+    Err(Fail::Said(message))
 }
 
 /// Keeps a failure from ending the command: the caller decides what it means.
@@ -85,82 +86,156 @@ fn column_after(text: &str, mut column: usize) -> usize {
     column
 }
 
-/// Where <text> has a space outside 'quotes', read as a shell reads them,
-/// except that an apostrophe between letters, as in "isn't", opens none.
-fn unquoted_spaces(text: &str) -> Vec<usize> {
-    let mut spaces = Vec::new();
-    let mut quoted = false;
-    let mut previous = ' ';
-    let mut chars = text.char_indices().peekable();
-    while let Some((at, mut c)) = chars.next() {
-        let next = chars.peek().map_or(' ', |&(_, next)| next);
-        match c {
-            '\'' if quoted => quoted = false,
-            '\'' if !(previous.is_alphanumeric() && next.is_alphanumeric()) => quoted = true,
-            '\\' if !quoted => c = chars.next().map_or(c, |(_, escaped)| escaped),
-            ' ' if !quoted => spaces.push(at),
-            _ => {}
-        }
-        previous = c;
-    }
-    spaces
+/// What a status line says: a fact, then hints below it, each a text or a
+/// command to run.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Status {
+    fact: String,
+    hints: Vec<Hint>,
 }
 
-/// A message is a fact, then a hint after " -- ". The hint goes on lines of
-/// its own, broken at spaces to fit 72 columns, but never inside 'quotes' or
-/// in a command: from an unquoted git to the end of the hint.
-pub fn status_message(marker: &str, message: impl AsRef<str>) -> String {
-    let message = message.as_ref();
-    let spaces = unquoted_spaces(message);
-    let Some(&fact_end) = spaces.iter().find(|&&at| message[at..].starts_with(" -- ")) else {
-        return format!("{marker:5}{message}");
-    };
-    let hint_start = fact_end + " -- ".len();
-    let hint = &message[hint_start..];
-    let mut output = format!("{marker:5}{}\n     ", &message[..fact_end]);
-    let mut breaks = Vec::new();
-    if !hint.starts_with("git ") {
-        for at in spaces.iter().filter_map(|&at| at.checked_sub(hint_start)) {
-            breaks.push(at);
-            if hint[at + 1..].starts_with("git ") {
-                break;
-            }
+#[derive(Debug, Clone, PartialEq)]
+enum Hint {
+    Text(String),
+    Line(String),
+}
+
+impl Status {
+    pub fn new(fact: impl Into<String>) -> Self {
+        Self {
+            fact: fact.into(),
+            hints: Vec::new(),
         }
     }
-    let mut column = 5;
-    let mut word_start = 0;
-    for at in breaks.into_iter().chain([hint.len()]) {
-        let word = &hint[word_start..at];
-        if word_start > 0 {
-            let first_line = word.split('\n').next().unwrap_or_default();
-            if column > 5 && column_after(first_line, column + 1) > 72 {
-                output.push_str("\n     ");
-                column = 5;
+
+    pub fn hint(mut self, text: impl Into<String>) -> Self {
+        self.hints.push(Hint::Text(text.into()));
+        self
+    }
+
+    /// A command to run, each word quoted as a shell needs it, except one
+    /// with a <placeholder> to fill in.
+    pub fn command<S: AsRef<str>>(self, words: impl IntoIterator<Item = S>) -> Self {
+        self.command_on(words, std::iter::empty::<&str>())
+    }
+
+    /// A command on <operands>, e.g. paths, after "--" if one of them reads
+    /// as an option.
+    pub fn command_on<S: AsRef<str>, T: AsRef<str>>(
+        self,
+        words: impl IntoIterator<Item = S>,
+        operands: impl IntoIterator<Item = T>,
+    ) -> Self {
+        let quote = |word: &str| {
+            if word.contains('<') && word.contains('>') {
+                word.to_string()
             } else {
-                output.push(' ');
-                column += 1;
+                shell_quote(word)
+            }
+        };
+        let mut line: Vec<String> = words.into_iter().map(|word| quote(word.as_ref())).collect();
+        let operands: Vec<String> = operands
+            .into_iter()
+            .map(|o| o.as_ref().to_string())
+            .collect();
+        if operands.iter().any(|operand| operand.starts_with('-')) {
+            line.push("--".to_string());
+        }
+        line.extend(operands.iter().map(|operand| quote(operand)));
+        self.line(line.join(" "))
+    }
+
+    /// A line to copy as it is, e.g. one to add to a file.
+    pub fn line(mut self, line: impl Into<String>) -> Self {
+        self.hints.push(Hint::Line(line.into()));
+        self
+    }
+
+    pub fn fact(&self) -> &str {
+        &self.fact
+    }
+
+    /// The same, with <prefix> before the fact.
+    pub fn prefix(mut self, prefix: &str) -> Self {
+        self.fact.insert_str(0, prefix);
+        self
+    }
+
+    /// The fact, with its hints after <separator>, for output that has no
+    /// lines of its own.
+    pub fn joined(&self, separator: &str) -> String {
+        let mut text = self.fact.clone();
+        for (index, hint) in self.hints.iter().enumerate() {
+            let (Hint::Text(hint) | Hint::Line(hint)) = hint;
+            text.push_str(if index == 0 { separator } else { " " });
+            text.push_str(hint);
+        }
+        text
+    }
+}
+
+impl From<String> for Status {
+    fn from(fact: String) -> Self {
+        Self::new(fact)
+    }
+}
+
+impl From<&str> for Status {
+    fn from(fact: &str) -> Self {
+        Self::new(fact)
+    }
+}
+
+impl From<&String> for Status {
+    fn from(fact: &String) -> Self {
+        Self::new(fact.as_str())
+    }
+}
+
+/// The fact on the marker's line, then each hint on lines of its own: a
+/// text broken between words to fit 72 columns, a line to copy never.
+pub fn status_message(marker: &str, message: impl Into<Status>) -> String {
+    let message = message.into();
+    let mut output = format!("{marker:5}{}", message.fact);
+    for hint in &message.hints {
+        match hint {
+            Hint::Line(line) => {
+                output.push_str("\n     ");
+                output.push_str(line);
+            }
+            Hint::Text(text) => {
+                let mut column = 72;
+                for word in text.split(' ') {
+                    let first_line = word.split('\n').next().unwrap_or_default();
+                    if column_after(first_line, column + 1) > 72 {
+                        output.push_str("\n     ");
+                        column = 5;
+                    } else {
+                        output.push(' ');
+                        column += 1;
+                    }
+                    output.push_str(word);
+                    column = column_after(word, column);
+                }
             }
         }
-        output.push_str(word);
-        column = column_after(word, column);
-        word_start = at + 1;
     }
     output
 }
 
-pub fn log_ok(message: impl AsRef<str>) {
+pub fn log_ok(message: impl Into<Status>) {
     say(status_message("ok", message));
 }
 
-pub fn log_step(message: impl AsRef<str>) {
+pub fn log_step(message: impl Into<Status>) {
     say(status_message("===", message));
 }
 
-pub fn log_warn(message: impl AsRef<str>) {
+pub fn log_warn(message: impl Into<Status>) {
     eprint_line(&status_message("??", message));
 }
 
-pub fn log_err(message: impl AsRef<str>) {
+pub fn log_err(message: impl Into<Status>) {
     eprint_line(&status_message("!!", message));
 }
 
@@ -490,69 +565,63 @@ pub fn git_merged_output(args: &[&str]) -> (bool, String) {
 mod tests {
 
     #[test]
-    fn status_puts_the_hint_after_the_first_unquoted_separator_on_a_line_of_its_own() {
-        assert_eq!(
-            status_message("!!", "vendor/a: conflict -- resolve it -- or give up"),
-            "!!   vendor/a: conflict\n     resolve it -- or give up"
+    fn status_keeps_a_fact_on_the_marker_line_however_long_and_whatever_it_says() {
+        let fact = format!(
+            "vendor/a: upstream 'a -- b' has no branch {}",
+            "x ".repeat(40)
         );
-        let fact = "vendor/a: upstream 'a -- b' has no branch";
-        assert_eq!(status_message("!!", fact), format!("!!   {fact}"));
-        let long = "x ".repeat(50);
-        assert_eq!(status_message("ok", &long), format!("ok   {long}"));
+        assert_eq!(status_message("!!", fact.as_str()), format!("!!   {fact}"));
     }
 
     #[test]
-    fn status_wraps_the_hint_between_words_at_72_columns() {
+    fn status_wraps_each_hint_between_words_at_72_columns_on_lines_of_its_own() {
+        let message = Status::new("vendor/a: conflict")
+            .hint(
+                "resolve it, then commit the result and re-run the command that stopped, as before",
+            )
+            .hint("or give up");
         assert_eq!(
-            status_message("!!", "vendor/a: conflict -- resolve it, then 'git commit' (or 'git cherry-pick --abort' to give up)"),
-            "!!   vendor/a: conflict\n     resolve it, then 'git commit' (or 'git cherry-pick --abort' to give\n     up)"
+            status_message("!!", message),
+            "!!   vendor/a: conflict\n     resolve it, then commit the result and re-run the command that\n     stopped, as before\n     or give up"
         );
         let word = "x".repeat(80);
         assert_eq!(
-            status_message("ok", format!("fact -- {word} next")),
+            status_message("ok", Status::new("fact").hint(format!("{word} next"))),
             format!("ok   fact\n     {word}\n     next")
         );
     }
 
     #[test]
-    fn status_never_breaks_inside_quotes_and_keeps_their_spaces_and_newlines() {
-        let subject = "word ".repeat(16);
-        let template = shell_quote(&format!("{subject} it's  {{command}}\n\n  body"));
+    fn status_puts_a_command_on_a_line_of_its_own_and_quotes_its_words_but_not_placeholders() {
+        let template = "subject:  it's {command}\n\n  body";
+        let message = Status::new("fact")
+            .hint("to follow a branch again:")
+            .command([
+                "git",
+                "config",
+                "--file",
+                "vendor/pkg b/.splice",
+                "upstream.<name>.default-pin",
+                "<branch>",
+            ])
+            .command(["git", "splice", "pull", "--message-template", template]);
         assert_eq!(
-            status_message(
-                "!!",
-                format!("fact -- use --message-template {template} next")
-            ),
-            format!("!!   fact\n     use --message-template\n     {template} next")
+            status_message("!!", message),
+            format!(
+                "!!   fact\n     to follow a branch again:\n     git config --file 'vendor/pkg b/.splice' upstream.<name>.default-pin <branch>\n     git splice pull --message-template {}",
+                shell_quote(template)
+            )
         );
     }
 
     #[test]
-    fn status_reads_a_quoted_path_inside_a_quoted_command_as_a_shell_would() {
+    fn status_puts_dash_dash_before_the_operands_of_a_command_when_one_reads_as_an_option() {
+        let message = Status::new("fact")
+            .command_on(["git", "splice", "fetch"], ["vendor/a"])
+            .command_on(["git", "splice", "fetch"], ["vendor/a", "-b"]);
         assert_eq!(
-            status_message("??", "vendor/a;b: run 'git splice pull --bump 'vendor/a;b'' first -- that records it"),
-            "??   vendor/a;b: run 'git splice pull --bump 'vendor/a;b'' first\n     that records it"
-        );
-    }
-
-    #[test]
-    fn status_reads_an_apostrophe_inside_a_word_as_no_quote() {
-        assert_eq!(
-            status_message("??", format!("fact -- it isn't {} there", "y".repeat(60))),
-            format!("??   fact\n     it isn't\n     {} there", "y".repeat(60))
-        );
-    }
-
-    #[test]
-    fn status_keeps_a_command_from_an_unquoted_git_to_the_end_of_the_hint_whole() {
-        let command = "git config --file vendor/pkg-b/.splice --unset upstream.origin.default-pin";
-        assert_eq!(
-            status_message("!!", format!("fact -- to follow a branch again: {command}")),
-            format!("!!   fact\n     to follow a branch again:\n     {command}")
-        );
-        assert_eq!(
-            status_message("!!", format!("fact -- {command}")),
-            format!("!!   fact\n     {command}")
+            status_message("ok", message),
+            "ok   fact\n     git splice fetch vendor/a\n     git splice fetch -- vendor/a -b"
         );
     }
 
@@ -561,15 +630,27 @@ mod tests {
         let prefix = "x".repeat(34);
         let wide = "漢".repeat(18);
         assert_eq!(
-            status_message("ok", format!("fact -- {prefix} {wide}")),
+            status_message("ok", Status::new("fact").hint(format!("{prefix} {wide}"))),
             format!("ok   fact\n     {prefix}\n     {wide}")
         );
         let prefix = "x".repeat(35);
         let combining = "e\u{301}".repeat(30);
         assert_eq!(
-            status_message("ok", format!("fact -- {prefix} {combining} end")),
+            status_message(
+                "ok",
+                Status::new("fact").hint(format!("{prefix} {combining} end"))
+            ),
             format!("ok   fact\n     {prefix} {combining}\n     end")
         );
+    }
+
+    #[test]
+    fn status_joins_its_hints_on_one_line_for_output_without_lines_of_its_own() {
+        let message = Status::new("fact")
+            .hint("fix it:")
+            .command(["git", "commit"]);
+        assert_eq!(message.joined("; "), "fact; fix it: git commit");
+        assert_eq!(Status::new("fact").joined("; "), "fact");
     }
 
     #[test]

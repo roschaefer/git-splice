@@ -422,7 +422,8 @@ known_keys="the keys are splice.id, splice.commit, splice.default-upstream,
   run splice merge --all
   [ "$status" -eq 1 ]
   [ "${lines[1]}" = "??   vendor/a/b: no upstream branches recorded" ]
-  [ "${lines[2]}" = "     run 'git splice fetch vendor/a/b' first" ]
+  [ "${lines[2]}" = "     fetch first:" ]
+  [ "${lines[3]}" = "     git splice fetch vendor/a/b" ]
   splice fetch vendor/a/b
   run splice merge vendor/a/b
   [ "$status" -eq 0 ]
@@ -510,7 +511,8 @@ known_keys="the keys are splice.id, splice.commit, splice.default-upstream,
   [ "$status" -eq 1 ]
   [[ "$output" != *"fetched from origin"* ]]
   [[ "$output" == *"!!   vendor/a: its synced commit ${synced:0:7} isn't on fork, the upstream this pull fetched
-     'git splice fetch vendor/a' fetches every upstream"* ]]
+     to fetch every upstream:
+     git splice fetch vendor/a"* ]]
   [[ "$output" != *"pick a side"* ]]
   splice fetch vendor/a
   run splice pull vendor/a

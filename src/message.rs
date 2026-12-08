@@ -130,20 +130,20 @@ impl Template {
                 shortlog: shortlog.unwrap_or(SHORTLOG_LIMIT),
                 ..template
             })),
-            Err(problem) => die(format!("{source}: {problem}")),
+            Err(problem) => die(problem.prefix(&format!("{source}: "))),
         }
     }
 
     /// One of the default templates above.
     pub fn default(text: &str) -> Res<Template> {
         Template::parse("default message", text)
-            .or_else(|problem| die(format!("default message: {problem}")))
+            .or_else(|problem| die(problem.prefix("default message: ")))
     }
 
     /// <text> as text and {placeholder}s; {{ and }} are literal braces.
-    fn parse(source: &'static str, text: &str) -> Result<Template, String> {
+    fn parse(source: &'static str, text: &str) -> Result<Template, Status> {
         if text.trim().is_empty() {
-            return Err("it's empty".to_string());
+            return Err("it's empty".into());
         }
         let mut pieces = Vec::new();
         let mut literal = String::new();
@@ -165,16 +165,17 @@ impl Template {
                             Some('}') => break,
                             Some(c) => name.push(c),
                             None => {
-                                return Err(format!(
-                                "'{{{name}' has no closing '}}' -- write '{{{{' for a literal '{{'"
-                            ))
+                                return Err(Status::new(format!("'{{{name}' has no closing '}}'"))
+                                    .hint("write '{{' for a literal '{'"))
                             }
                         }
                     }
                     if !PLACEHOLDERS.contains(&name.as_str()) {
-                        return Err(format!(
-                            "unknown placeholder {{{name}}} -- the placeholders are {}",
-                            PLACEHOLDERS.map(|p| format!("{{{p}}}")).join(" ")
+                        return Err(Status::new(format!("unknown placeholder {{{name}}}")).hint(
+                            format!(
+                                "the placeholders are {}",
+                                PLACEHOLDERS.map(|p| format!("{{{p}}}")).join(" ")
+                            ),
                         ));
                     }
                     if !literal.is_empty() {
@@ -182,7 +183,11 @@ impl Template {
                     }
                     pieces.push(Piece::Placeholder(name));
                 }
-                '}' => return Err("'}' has no opening '{' -- write '}}' for a literal '}'".into()),
+                '}' => {
+                    return Err(
+                        Status::new("'}' has no opening '{'").hint("write '}}' for a literal '}'")
+                    )
+                }
                 c => literal.push(c),
             }
         }
@@ -217,10 +222,11 @@ impl Template {
     /// which values it has.
     pub fn require(&self, message: &Message) -> Res<()> {
         match self.missing(message) {
-            Some(name) => die(format!(
-                "{}: {} has no value for {{{name}}} -- give the commit a message with -m",
+            Some(name) => die(Status::new(format!(
+                "{}: {} has no value for {{{name}}}",
                 self.source, message.command
-            )),
+            ))
+            .hint("give the commit a message with -m")),
             None => Ok(()),
         }
     }
@@ -229,10 +235,13 @@ impl Template {
     /// missing here, e.g. {old} for a splice with no synced commit yet.
     pub fn render(&self, message: &Message) -> Res<String> {
         if let Some(name) = self.missing(message) {
-            return fail(format!(
-                "{}: no value for {{{name}}} in {} -- give the commit a message with -m",
-                message.path, self.source
-            ));
+            return fail(
+                Status::new(format!(
+                    "{}: no value for {{{name}}} in {}",
+                    message.path, self.source
+                ))
+                .hint("give the commit a message with -m"),
+            );
         }
         let mut text = String::new();
         for piece in &self.pieces {

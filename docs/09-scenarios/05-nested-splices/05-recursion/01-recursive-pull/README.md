@@ -101,8 +101,10 @@ ok   vendor/a/d fetched (main moved 2c64d15..36c850e)
 Auto-merging vendor/a/file.txt
 CONFLICT (content): Merge conflict in vendor/a/file.txt
 !!   vendor/a: conflict
-     resolve it, then 'git commit' (or 'git cherry-pick --abort' to give
-     up)
+     resolve it, then:
+     git commit
+     or to give up:
+     git cherry-pick --abort
 !!   vendor/a: pull failed
 ok   vendor/a/e fetched
 !!   Not pulled yet: vendor/a/b vendor/a/b/c vendor/a/d
@@ -145,8 +147,10 @@ ok   vendor/a/b: pulled be68b59
 Auto-merging vendor/a/b/c/file.txt
 CONFLICT (content): Merge conflict in vendor/a/b/c/file.txt
 !!   vendor/a/b/c: conflict
-     resolve it, then 'git commit' (or 'git cherry-pick --abort' to give
-     up)
+     resolve it, then:
+     git commit
+     or to give up:
+     git cherry-pick --abort
 !!   vendor/a/b/c: pull failed
 !!   Not pulled yet: vendor/a/d vendor/a/e
      resolve the conflict, run 'git commit', then re-run pull

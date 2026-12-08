@@ -126,7 +126,8 @@ pinned_to_v1() {
   [ "$status" -eq 1 ]
   [ "$output" = "!!   vendor/a: default-pin names 'stable', a branch upstream, not a tag
      to follow it:
-     git config --file vendor/a/.splice upstream.origin.default-branch stable && git config --file vendor/a/.splice --unset upstream.origin.default-pin" ]
+     git config --file vendor/a/.splice upstream.origin.default-branch stable
+     git config --file vendor/a/.splice --unset upstream.origin.default-pin" ]
 }
 
 @test "pin: default-branch and default-pin for the same upstream are refused" {
@@ -166,7 +167,8 @@ pinned_to_v1() {
   run splice pull vendor/a
   [ "$status" -eq 1 ]
   [[ "$output" == *"!!   vendor/a: the tag 'v9' isn't here
-     run 'git splice fetch vendor/a', or check that upstream has it"* ]]
+     fetch it, or check that upstream has it:
+     git splice fetch vendor/a"* ]]
 }
 
 @test "pin: a feature branch fetches the tag too, so an unchanged splice in a fresh clone doesn't push as a new branch" {
@@ -220,5 +222,6 @@ pinned_to_v1() {
   run splice pull vendor/a
   [ "$status" -eq 1 ]
   [[ "$output" == *"!!   vendor/a: the tag 'v9' isn't here
-     run 'git splice fetch vendor/a', or check that upstream has it"* ]]
+     fetch it, or check that upstream has it:
+     git splice fetch vendor/a"* ]]
 }

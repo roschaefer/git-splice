@@ -95,7 +95,8 @@ more, and the fetch it suggests can't get it:
 ```scrut
 $ git splice rebuild vendor/a/b
 !!   vendor/a/b: synced commit 6719655 isn't available locally
-     run 'git splice fetch vendor/a/b'
+     to fetch it:
+     git splice fetch vendor/a/b
 [1]
 ```
 
@@ -107,7 +108,8 @@ ok   vendor/a/b fetched
 ```scrut
 $ git splice rebuild vendor/a/b
 !!   vendor/a/b: synced commit 6719655 isn't available locally
-     run 'git splice fetch vendor/a/b'
+     to fetch it:
+     git splice fetch vendor/a/b
 [1]
 ```
 
@@ -121,7 +123,8 @@ $ echo "b local" >>vendor/a/b/file.txt &&
 ```scrut
 $ git splice status
 !!   vendor/a/b: can't be rebuilt here, and the rebuild of the splice around it records it
-     'git splice fetch vendor/a/b' fetches what it needs
+     to fetch what it needs:
+     git splice fetch vendor/a/b
 [1]
 ```
 
@@ -130,7 +133,8 @@ That fetch is the one that didn't help above.
 ```scrut
 $ git splice push vendor/a/b
 !!   vendor/a/b: synced commit 6719655 isn't available locally
-     run 'git splice fetch vendor/a/b'
+     to fetch it:
+     git splice fetch vendor/a/b
 !!   Failed: vendor/a/b
 [1]
 ```

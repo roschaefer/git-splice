@@ -64,9 +64,9 @@ On branch main
 $ git splice pull vendor/a
 ok   vendor/a fetched
 !!   vendor/a: upstream rewrote 'patches' since f463f92, and the folder has changes 'patches' lacks
-     run 'git splice pull --rebase vendor/a' to redo them on top: a pull
-     now would publish the rewritten-away commits again with the next
-     push
+     a pull now would publish the rewritten-away commits again with the
+     next push; to redo the changes on top:
+     git splice pull --rebase vendor/a
 !!   Failed: vendor/a
 [1]
 ```

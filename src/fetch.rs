@@ -192,15 +192,20 @@ fn fetch_shared_upstream(
         if let Some((old, new)) = moved {
             err_lines.push(status_message(
                 "??",
-                format!(
-                    "{}: the tag '{}' moved upstream, from {} to {} -- kept {}; to take the new one: git update-ref refs/splices/{key}/tags/{} {new}",
+                Status::new(format!(
+                    "{}: the tag '{}' moved upstream, from {} to {}",
                     member.path,
                     member.tag,
                     short(old),
-                    short(new),
-                    short(old),
-                    member.tag
-                ),
+                    short(new)
+                ))
+                .hint(format!("kept {}; to take the new one:", short(old)))
+                .command([
+                    "git",
+                    "update-ref",
+                    &format!("refs/splices/{key}/tags/{}", member.tag),
+                    new,
+                ]),
             ));
         }
         reports.push((
