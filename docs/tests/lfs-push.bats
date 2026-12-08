@@ -36,8 +36,19 @@ has_lfs_content() {
   before="$(git -C "$upstream" rev-parse main)"
   run splice push vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"vendor/a: Git LFS would upload the content of "*"'s files to the LFS server that the monorepo's lfs.url names"* ]]
+  [[ "$output" == *"vendor/a: Git LFS would upload the content of "*"'s files to the LFS server that lfs.url in .lfsconfig names"* ]]
   [ "$(git -C "$upstream" rev-parse main)" = "$before" ]
+}
+
+@test "push: refuses where only the monorepo's last commit has the .lfsconfig that names its own LFS server" {
+  lfs_splice_with_a_new_file
+  git config --file .lfsconfig lfs.url https://lfs.example.invalid/monorepo
+  git add .lfsconfig
+  git commit -q -m "keep the LFS content on a server of its own"
+  git rm -q .lfsconfig
+  run splice push vendor/a
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"the LFS server that lfs.url in HEAD:.lfsconfig names"* ]]
 }
 
 @test "push: refuses where a file the monorepo's .lfsconfig includes names its own LFS server" {
@@ -48,7 +59,7 @@ has_lfs_content() {
   git commit -q -m "keep the LFS content on a server of its own"
   run splice push vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"the LFS server that the monorepo's lfs.url names"* ]]
+  [[ "$output" == *"the LFS server that lfs.url in lfs-server.cfg names"* ]]
 }
 
 @test "push: refuses where the monorepo's Git config names its own LFS push server" {
@@ -56,7 +67,27 @@ has_lfs_content() {
   git config lfs.pushurl https://lfs.example.invalid/monorepo
   run splice push vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"the LFS server that the monorepo's lfs.pushurl names"* ]]
+  [[ "$output" == *"the LFS server that lfs.pushurl in .git/config names"* ]]
+}
+
+@test "push: names the monorepo's own LFS server, though Git LFS verifies locks on it" {
+  lfs_splice_with_a_new_file
+  git config lfs.url https://lfs.example.invalid/monorepo
+  git config lfs.https://lfs.example.invalid/monorepo.locksverify true
+  run splice push vendor/a
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"the LFS server that lfs.url in .git/config names"* ]]
+}
+
+@test "push: names the setting Git LFS uploads to: Git config's lfs.pushurl before its lfs.url, local before global" {
+  lfs_splice_with_a_new_file
+  git config --global lfs.url https://lfs.example.invalid/company
+  git config lfs.url https://lfs.example.invalid/monorepo
+  run splice push vendor/a
+  [[ "$output" == *"the LFS server that lfs.url in .git/config names"* ]]
+  git config --global lfs.pushurl https://push.example.invalid/company
+  run splice push vendor/a
+  [[ "$output" == *"the LFS server that lfs.pushurl in $GIT_CONFIG_GLOBAL names"* ]]
 }
 
 @test "push: runs no --exec hook where it refuses to upload to the monorepo's own LFS server" {
@@ -99,7 +130,7 @@ has_lfs_content() {
   git commit -q -m "add the rules"
   run splice push vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"the LFS server that the monorepo's lfs.url names"* ]]
+  [[ "$output" == *"the LFS server that lfs.url in .git/config names"* ]]
 }
 
 @test "push: refuses where an earlier pushed commit stores a file in Git LFS, though the last one no longer says so" {
@@ -109,7 +140,15 @@ has_lfs_content() {
   git config lfs.url https://lfs.example.invalid/monorepo
   run splice push vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"the LFS server that the monorepo's lfs.url names"* ]]
+  [[ "$output" == *"the LFS server that lfs.url in .git/config names"* ]]
+}
+
+@test "push: names the global Git config where it sets the LFS server" {
+  lfs_splice_with_a_new_file
+  git config --global lfs.url https://lfs.example.invalid/company
+  run splice push vendor/a
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"the LFS server that lfs.url in $GIT_CONFIG_GLOBAL names"* ]]
 }
 
 @test "push: refuses where Git LFS can't tell which files the push would upload" {

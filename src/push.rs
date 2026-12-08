@@ -48,18 +48,19 @@ const PUSH_REFLOG_MESSAGE: &str = "git splice push";
 /// Git LFS picks the server in the monorepo, and the monorepo's lfs.url and
 /// lfs.pushurl win over the upstream's.
 fn refuse_monorepo_lfs_server(path: &str, url: &str, rebuilt: &str, fetched_ref: &str) -> Res<()> {
-    let Some(key) = monorepo_lfs_server() else {
+    let Some(server) = monorepo_lfs_server() else {
         return Ok(());
     };
-    match pushes_lfs_files(url, rebuilt, fetched_ref) {
+    match pushes_lfs_files(url, rebuilt, fetched_ref, &server.url) {
         Some(false) => Ok(()),
         None => fail(format!(
             "{path}: Git LFS can't tell which files a push of {} would upload to the LFS server that the monorepo's {key} names",
             short(rebuilt)
         )),
         Some(true) => fail(format!(
-            "{path}: Git LFS would upload the content of {}'s files to the LFS server that the monorepo's {key} names, not to the upstream's",
-            short(rebuilt)
+            "{path}: Git LFS would upload the content of {}'s files to the LFS server that {} names, not to the upstream's",
+            short(rebuilt),
+            server.name
         )),
     }
 }
