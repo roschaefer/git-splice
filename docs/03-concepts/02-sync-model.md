@@ -78,6 +78,30 @@ they relate is the [sync state](../06-command-reference/README.md#output):
 | neither, but with a common ancestor | `ahead N, behind M` |
 | no common ancestor | `!! unrelated history` |
 
+In the drawing, R and T meet at *k*. R adds *b'* and *d'*, which a push
+would send, and T adds *l*, *m* and *n*, which a pull would bring in:
+
+```scrut
+$ git splice status
+On branch main
+
+  ahead 2, behind 3  lib
+```
+
+[`log`](../06-command-reference/03-log.md) lists them:
+
+```scrut
+$ git splice log --graph lib
+===  lib (main)
+< d4da194 (R) d  (Test <test@example.com>)
+< 9ec734f b  (Test <test@example.com>)
+| > df79a48 (T) n  (Test <test@example.com>)
+| > d34c417 m  (Test <test@example.com>)
+| > 5ba0fc7 l  (Test <test@example.com>)
+|/  
+o ae8b31f k  (Test <test@example.com>)
+```
+
 U(H) and T may be missing: right after `init`, there's no U(H) yet, and R
 starts as a root commit. T is missing when no upstream branch is recorded
 locally. With no upstream key allocated, status can say `never fetched`.
@@ -150,7 +174,16 @@ the unpushed changes from *b* and *d*. Because the folder differs from
 *n*, *e* is not B: B stays at *a*, and U(B) stays at *k*.
 
 The rebuild preserves both histories: *e'* merges the unpushed changes
-ending at *d'* with the pulled history ending at *n*.
+ending at *d'* with the pulled history ending at *n*. R now contains T,
+so there's nothing left to pull, and three commits to push:
+
+```scrut
+$ git splice log lib
+===  lib (main)
+< 8430dba e  (Test <test@example.com>)
+< d4da194 d  (Test <test@example.com>)
+< 9ec734f b  (Test <test@example.com>)
+```
 
 The [scenario](../09-scenarios/01-everyday-sync/01-sync-model/01-after-pull/README.md)
 builds this state.
@@ -170,6 +203,13 @@ ok   lib: pushed 8430dba to main
 $ git splice pull --bump -m f lib
 ok   lib fetched
 ok   lib: bumped the synced commit to 8430dba
+```
+
+```scrut
+$ git splice status
+On branch main
+
+  up to date  lib
 ```
 
 <div align="center">

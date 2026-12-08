@@ -26,22 +26,29 @@ $ source "$TESTDIR/../scrut-setup.sh"
 $ git branch before-lib
 ```
 
+## Problem 1: the library's whole history comes in
+
+The monorepo has 40 commits:
+
 ```scrut
 $ git rev-list --count HEAD
 40
 ```
 
-## Problem 1: the library's whole history comes in
-
-Without `--squash`, `add` merges all of the library's commits into the
+Without `--squash`, `add` fetches the library and merges it into the
 monorepo:
 
 ```scrut
-$ git subtree add -q --prefix=vendor/lib https://git.example.com/lib.git main
+$ git subtree add --prefix=vendor/lib \
+>   https://git.example.com/lib.git main
 git fetch https://git.example.com/lib.git main
 From $COMPARISON/upstream/lib
  * branch            main       -> FETCH_HEAD
+Added dir 'vendor/lib'
 ```
+
+The merge brings in all of the library's commits. The monorepo had 40,
+now it has 71:
 
 ```scrut
 $ git rev-list --count HEAD
@@ -94,17 +101,30 @@ $ git log --graph --format=%s -3
 
 ## Problem 2: with `--squash`, `split` walks everything
 
-`--squash` keeps the library's history out: `add` merges a single commit
-with the library's files:
+`--squash` keeps the library's history out. Back to the monorepo before
+the library, with its 40 commits:
 
 ```scrut
-$ cd ../monorepo &&
->   git switch -q -c squashed before-lib &&
->   git subtree add -q --squash --prefix=vendor/lib https://git.example.com/lib.git main
+$ cd ../monorepo && git switch -q -c squashed before-lib
+```
+
+```scrut
+$ git rev-list --count HEAD
+40
+```
+
+`add` merges a single commit with the library's files:
+
+```scrut
+$ git subtree add --squash --prefix=vendor/lib \
+>   https://git.example.com/lib.git main
 git fetch https://git.example.com/lib.git main
 From $COMPARISON/upstream/lib
  * branch            main       -> FETCH_HEAD
+Added dir 'vendor/lib'
 ```
+
+So the 40 commits become 42, not 71:
 
 ```scrut
 $ git rev-list --count HEAD
@@ -193,12 +213,26 @@ back.
 ### `--rejoin`: a merge for every push
 
 `split --rejoin` merges the split result back into the monorepo, as a
-starting point for the next `split`:
+starting point for the next `split`. The merge's message names the
+monorepo commit it starts from, `lib fix 2`, as `git-subtree-mainline:`:
 
 ```scrut
 $ git subtree split --rejoin --squash --prefix=vendor/lib
 Merge made by the 'ort' strategy.
 48108daa0f798109c3e672ed47a7de6204cf4e02
+```
+
+```scrut
+$ git log -1 --format=%b
+git-subtree-dir: vendor/lib
+git-subtree-mainline: 9d3cc6061455cb38432ce9846218e1227e4771be
+git-subtree-split: 48108daa0f798109c3e672ed47a7de6204cf4e02
+
+```
+
+```scrut
+$ git log --oneline -1 HEAD^
+9d3cc60 lib fix 2
 ```
 
 `48108da` is the library commit with the two fixes, the same one
@@ -220,13 +254,6 @@ $ check_drawing "$TESTDIR/git-subtree-rejoin.drawio.svg" --alias HEAD=H \
 ok   git-subtree-rejoin.drawio.svg: 9 commits, 11 arrows, 1 boxes
 ```
 -->
-
-```scrut
-$ git log -1 --format=%B | grep '^git-subtree-'
-git-subtree-dir: vendor/lib
-git-subtree-mainline: 9d3cc6061455cb38432ce9846218e1227e4771be
-git-subtree-split: 48108daa0f798109c3e672ed47a7de6204cf4e02
-```
 
 After two more commits, *g* (`app commit 43`) and *h* (`lib fix 3`),
 `split` starts at *e* and walks only the few commits since:
@@ -352,8 +379,66 @@ ok   git-subtree-rejoin-three.drawio.svg: 21 commits, 27 arrows, 1 boxes
 ```
 -->
 
-None of these merges says anything about the app. They're there so that
-`split` stays fast.
+`--rejoin` isn't what braids it. `pull --squash` does the same: it puts
+each new squashed commit on top of the sub-repository's previous one and
+merges it in. Say the sub-repositories' branches `round-1` and `round-2`
+hold two rounds of their own work, pulled in after an app commit each:
+
+<!--
+```scrut
+$ (for r in x y z; do
+>   for round in 1 2; do
+>     echo "fix $round" >>"../$r-work/README" &&
+>       command git -C "../$r-work" commit -q -a -m "$r fix $round" &&
+>       command git -C "../$r-work" push -q "../upstream/$r.git" "HEAD:round-$round" || exit
+>   done
+> done)
+```
+-->
+
+```scrut
+$ git switch -q -c pulled three~8
+```
+
+```scrut
+$ echo "app 1" >>app/main.txt &&
+>   git commit -q -a -m "b: app change 1" &&
+>   git subtree pull -q --squash --prefix=vendor/x \
+>     https://git.example.com/x.git round-1 >/dev/null &&
+>   git subtree pull -q --squash --prefix=vendor/y \
+>     https://git.example.com/y.git round-1 >/dev/null &&
+>   git subtree pull -q --squash --prefix=vendor/z \
+>     https://git.example.com/z.git round-1 >/dev/null
+```
+
+```scrut
+$ echo "app 2" >>app/main.txt &&
+>   git commit -q -a -m "c: app change 2" &&
+>   git subtree pull -q --squash --prefix=vendor/x \
+>     https://git.example.com/x.git round-2 >/dev/null &&
+>   git subtree pull -q --squash --prefix=vendor/y \
+>     https://git.example.com/y.git round-2 >/dev/null &&
+>   git subtree pull -q --squash --prefix=vendor/z \
+>     https://git.example.com/z.git round-2 >/dev/null
+```
+
+That's the same drawing, commit for commit:
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/git-subtree-rejoin-three.drawio.svg" --alias HEAD=H \
+>   a=before-lib sX=HEAD~10 sY=HEAD~9 sZ=HEAD~8 b=HEAD~7 \
+>   jX1=HEAD~6 jY1=HEAD~5 jZ1=HEAD~4 c=HEAD~3 jX2=HEAD~2 jY2=HEAD~1 jZ2=HEAD \
+>   qX=HEAD~10^2 qY=HEAD~9^2 qZ=HEAD~8^2 rX1=HEAD~6^2 rY1=HEAD~5^2 rZ1=HEAD~4^2 \
+>   rX2=HEAD~2^2 rY2=HEAD~1^2 rZ2=HEAD^2
+ok   git-subtree-rejoin-three.drawio.svg: 21 commits, 27 arrows, 1 boxes
+```
+-->
+
+So any monorepo that pulls several squashed subtrees regularly braids its
+history, even if it never pushes. None of these merges says anything
+about the app: the pulls' merges are there to find the next pull's base,
+the rejoins' so that `split` stays fast.
 
 ### With `git-splice`: the walk starts at B
 
