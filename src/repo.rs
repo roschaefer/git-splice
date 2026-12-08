@@ -1612,10 +1612,10 @@ impl<'context> Repo<'context> {
             let key = key.strip_prefix("splice.").unwrap_or(key);
             let key = key.strip_suffix(".url").unwrap_or(key);
             if !valid_upstream_key(key) {
-                return die(format!(
+                return die(StatusLine::from(format!(
                     "splice.{key}.url in the repository's config: '{key}' isn't a valid key\nrename it: git config --local --rename-section {} splice.<new-key>",
                     shell_quote(&format!("splice.{key}"))
-                ));
+                )).literal(&shell_quote(&format!("splice.{key}"))));
             }
             if url.is_empty() {
                 return die(format!(
@@ -1695,10 +1695,11 @@ impl<'context> Repo<'context> {
             }
             std::thread::sleep(std::time::Duration::from_millis(100));
         }
-        die(format!(
+        die(StatusLine::from(format!(
             "another git splice is recording an upstream key\nif none is running, remove {}",
             lock.display()
         ))
+        .literal(&lock.display().to_string()))
     }
 
     /// Upstream <url>'s key, recording one in the repository's config first if
@@ -1732,10 +1733,10 @@ impl<'context> Repo<'context> {
             key = format!("{last}-{n}");
         }
         if !valid_upstream_key(&key) {
-            return die(format!(
+            return die(StatusLine::from(format!(
                 "couldn't make a valid key for {url}\nrecord one yourself: git config --local splice.<key>.url {}",
                 shell_quote(url)
-            ));
+            )).literal(&shell_quote(url)));
         }
         if !git(&["config", "--local", &format!("splice.{key}.url"), url]).ok() {
             return die(format!(

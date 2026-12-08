@@ -336,8 +336,9 @@ new_upstream() {
   run splice clone "$upstream" vendor/a
   [ "$status" -eq 1 ]
   [[ "$output" == *"vendor/a: attributes in .gitattributes or above it would change how Git checks out or stores some of its files, unlike in upstream
-     add 'vendor/a/** !text !eol !filter !ident !working-tree-encoding
-     !crlf' to .gitattributes, commit it, and run clone again"* ]]
+     add
+     'vendor/a/** !text !eol !filter !ident !working-tree-encoding !crlf'
+     to .gitattributes, commit it, and run clone again"* ]]
   [ "$(git rev-parse HEAD)" = "$before" ]
   [ ! -e vendor/a ]
   echo 'vendor/a/** !text !eol !filter !ident !working-tree-encoding !crlf' >>.gitattributes

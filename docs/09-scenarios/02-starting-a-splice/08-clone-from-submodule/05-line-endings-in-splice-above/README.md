@@ -44,12 +44,13 @@ ok   vendor/a: cloned 74902fd from the submodule
      pull brings in nothing and push refuses on main until it follows a
      branch: git config --file vendor/a/.splice --unset
      upstream.origin.default-pin
-===  vendor/a: the submodule's repository stays in /tmp/nix-shell.iSiIVS/execution.3obHKR/README.md/monorepo/.git/modules/vendor/a
+===  vendor/a: the submodule's repository stays in .*/monorepo/\.git/modules/vendor/a (regex)
      remove it once you don't need it
 ===  vendor/a/libs/inner: fetching https://git.example.com/inner.git
 !!   vendor/a/libs/inner: attributes in vendor/a/.gitattributes or above it would change how Git checks out or stores some of its files, unlike in upstream
-     add 'libs/inner/** !text !eol !filter !ident !working-tree-encoding
-     !crlf' to vendor/a/.gitattributes, commit it, and run clone again
+     add
+     'libs/inner/** !text !eol !filter !ident !working-tree-encoding !crlf'
+     to vendor/a/.gitattributes, commit it, and run clone again
 !!   vendor/a/libs/inner: not converted
      vendor/a and what was converted before stay; fix the above, then
      run 'git splice clone --from-submodule --recursive
@@ -74,7 +75,7 @@ ok   vendor/a/libs/inner: cloned 59ad078 from the submodule
      pull brings in nothing and push refuses on main until it follows a
      branch: git config --file vendor/a/libs/inner/.splice --unset
      upstream.origin.default-pin
-===  vendor/a/libs/inner: the submodule's repository stays in /tmp/nix-shell.iSiIVS/execution.3obHKR/README.md/monorepo/.git/modules/vendor/a/modules/libs/inner
+===  vendor/a/libs/inner: the submodule's repository stays in .*/monorepo/\.git/modules/vendor/a/modules/libs/inner (regex)
      remove it once you don't need it
 ===  vendor/a: upstream still has libs/inner as a submodule
      'git splice push vendor/a' turns it into a splice there too

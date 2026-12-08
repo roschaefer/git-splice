@@ -124,7 +124,7 @@ initial commit
 
 ```scrut
 $ git splice status
-!!   vendor/a: 3026f13 records 28d3fa4, which the upstream rewrote from f463f92, and has changes of its own
+!!   vendor/a: [0-9a-f]{7} records 28d3fa4, which the upstream rewrote from f463f92, and has changes of its own (regex)
      commit the folder's changes on top of the upstream branch yourself,
      push them there, then pull: the rebuild would publish the
      rewritten-away commits again
@@ -133,7 +133,7 @@ $ git splice status
 
 ```scrut
 $ git splice push vendor/a
-!!   vendor/a: 3026f13 records 28d3fa4, which the upstream rewrote from f463f92, and has changes of its own
+!!   vendor/a: [0-9a-f]{7} records 28d3fa4, which the upstream rewrote from f463f92, and has changes of its own (regex)
      commit the folder's changes on top of the upstream branch yourself,
      push them there, then pull: the rebuild would publish the
      rewritten-away commits again

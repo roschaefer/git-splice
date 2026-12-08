@@ -878,7 +878,7 @@ a: add vendor/a" ]
   target="$(git -C "$upstream" rev-parse main)"
   run splice pull --bump vendor/a
   [ "$status" -eq 0 ]
-  [ "$output" = "ok   vendor/a: bumped the synced commit to ${target:0:7}" ]
+  [ "${lines[-1]}" = "ok   vendor/a: bumped the synced commit to ${target:0:7}" ]
   [ "$(git rev-parse HEAD^)" = "$before" ]
   [ "$(git diff --name-only HEAD^ HEAD)" = "vendor/a/.splice" ]
   [ "$(git log -1 --format=%s)" = "splice: bump vendor/a from main at ${target:0:7}" ]

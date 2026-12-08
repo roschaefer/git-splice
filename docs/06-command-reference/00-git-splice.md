@@ -68,7 +68,8 @@ Progress, warnings and errors keep the fact on the line starting with
 `ok`, `===`, `??` or `!!`. Advice follows on its own lines, indented by
 five spaces and wrapped between words at 72 columns, including the
 indentation. The width is the same in a terminal and in redirected output;
-a single long word, such as a URL, stays whole.
+a single long word or a literal argument stays whole, even if it exceeds
+the target width. URLs and message templates keep their exact contents.
 
 ## Manual installation
 

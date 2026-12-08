@@ -85,11 +85,11 @@ fn rename_upstream_key(repo: &mut Repo, old: &str, new: &str) -> Res<()> {
         ])
         .ok()
         {
-            return die(format!(
+            return die(StatusLine::from(format!(
                 "couldn't rename key '{old}' in {name}\nrename it by hand (git config --local --fixed-value --replace-all {name} {} {})",
                 shell_quote(&renamed),
                 shell_quote(value)
-            ));
+            )).literal(&shell_quote(&renamed)).literal(&shell_quote(value)));
         }
     }
     Ok(())

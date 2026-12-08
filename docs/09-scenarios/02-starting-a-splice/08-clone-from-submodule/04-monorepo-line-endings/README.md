@@ -55,8 +55,9 @@ nothing changes:
 $ git splice clone --from-submodule vendor/a
 ===  vendor/a: fetching https://git.example.com/a.git
 !!   vendor/a: attributes in .gitattributes or above it would change how Git checks out or stores some of its files, unlike in upstream
-     add 'vendor/a/** !text !eol !filter !ident !working-tree-encoding
-     !crlf' to .gitattributes, commit it, and run clone again
+     add
+     'vendor/a/** !text !eol !filter !ident !working-tree-encoding !crlf'
+     to .gitattributes, commit it, and run clone again
 [1]
 ```
 
@@ -75,7 +76,7 @@ ok   vendor/a: cloned f758343 from the submodule
      pull brings in nothing and push refuses on main until it follows a
      branch: git config --file vendor/a/.splice --unset
      upstream.origin.default-pin
-===  vendor/a: the submodule's repository stays in /tmp/nix-shell.iSiIVS/execution.YRK6yg/README.md/monorepo/.git/modules/vendor/a
+===  vendor/a: the submodule's repository stays in .*/monorepo/\.git/modules/vendor/a (regex)
      remove it once you don't need it
 ```
 

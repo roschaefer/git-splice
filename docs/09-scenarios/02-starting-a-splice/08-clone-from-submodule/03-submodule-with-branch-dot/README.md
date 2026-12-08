@@ -36,7 +36,7 @@ $ cat .gitmodules
 $ git splice clone --from-submodule vendor/a
 ===  vendor/a: fetching https://git.example.com/a.git
 ok   vendor/a: cloned bde4164 from the submodule
-===  vendor/a: the submodule's repository stays in /tmp/nix-shell.iSiIVS/execution.S88Xp3/README.md/monorepo/.git/modules/vendor/a
+===  vendor/a: the submodule's repository stays in .*/monorepo/\.git/modules/vendor/a (regex)
      remove it once you don't need it
 ```
 
