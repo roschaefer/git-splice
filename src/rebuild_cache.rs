@@ -1,7 +1,7 @@
 //! What the rebuild computed already, in the words of the rebuild module:
-//! walks' steps, rebuilds and published trees. Each is kept by its inputs,
-//! its key: the same inputs read the kept result, new ones compute it and
-//! keep it.
+//! walks' steps, rebuilds, published trees and the last nested rebuilds.
+//! The first three are kept by their inputs, their key: the same inputs
+//! read the kept result, new ones compute it and keep it.
 //!
 //! - **Steps** ([`StepKey`]): where earlier runs' walks ended, kept in the
 //!   file `splice-rebuilds` in the repository's common Git directory, so a
@@ -13,12 +13,12 @@
 //!   doesn't use its commit-graph file then either. Losing the file costs
 //!   time only: each step is computed again.
 //! - **Rebuilds** ([`RebuildKey`]) and **published trees**
-//!   ([`PublishedTreeKey`]): kept in memory, until the command ends, fetches
-//!   or pushes, even where Git reads commits as others: a command sees the
-//!   same replace refs throughout. A splice inside another is rebuilt at
-//!   the same commit for each splice around it, and for each commit of
-//!   their walks; each walk of a splice around it asks for its published
-//!   tree again. Rebuilds aren't kept in the file: the steps are, and a
+//!   ([`PublishedTreeKey`]): kept in memory, until the command ends,
+//!   fetches, pushes or makes a synced commit again, even where Git reads
+//!   commits as others: a command sees the same replace refs throughout. A
+//!   splice inside another is rebuilt at the same commit for each splice
+//!   around it, and for each commit of their walks; each walk of a splice
+//!   around it asks for its published tree again. Rebuilds aren't kept in the file: the steps are, and a
 //!   later run goes on from them. A fetch or push updates the upstreams'
 //!   refs, which tell whether an upstream rewrote a commit, so a rebuild
 //!   can come out differently after one.
