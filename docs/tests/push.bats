@@ -944,8 +944,28 @@ seed" ]
   theirs="$(git -C "$upstream" rev-parse main)"
   run splice push --force-if-includes vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"vendor/a: upstream's main moved since the last fetch -- run 'git splice fetch vendor/a' and check what it brings"* ]]
+  [[ "$output" == *"vendor/a: upstream's main moved since the last fetch -- run 'git splice fetch vendor/a'"* ]]
   [ "$(git -C "$upstream" rev-parse main)" = "$theirs" ]
+}
+
+@test "push --force-if-includes: a push the upstream refuses for another reason fails as such" {
+  scenario_push_ahead "$monorepo" "$upstream"
+  cd "$monorepo"
+  splice push vendor/a >/dev/null
+  git commit -q --amend -m "local change, reworded"
+  echo "second" >>vendor/a/file.txt
+  git commit -q -am "second change"
+  printf '#!/bin/sh\necho "no pushes today" >&2\nexit 1\n' >"$upstream/hooks/pre-receive"
+  chmod +x "$upstream/hooks/pre-receive"
+  local tip
+  tip="$(git -C "$upstream" rev-parse main)"
+  run splice push --force-if-includes vendor/a
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"no pushes today"* ]]
+  [[ "$output" == *"[remote rejected] (pre-receive hook declined)"* ]]
+  [[ "$output" == *"vendor/a: push failed"* ]]
+  [[ "$output" != *"moved since the last fetch"* ]]
+  [ "$(git -C "$upstream" rev-parse main)" = "$tip" ]
 }
 
 @test "push --force-if-includes: refuses unrelated history, which only --force overwrites" {

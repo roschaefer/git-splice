@@ -281,26 +281,30 @@ impl Repo<'_> {
         if let Some(option) = &lease_option {
             args.push(option);
         }
+        if lease_option.is_some() {
+            args.push("--porcelain");
+        }
         args.extend_from_slice(&["--quiet", "--", url, &refspec]);
-        if git(&args).run() != 0 {
-            if let Some(expected) = &prepared.lease {
-                let remote_branch = format!("refs/heads/{}", prepared.branch);
-                let now = git(&["ls-remote", "--", url, &remote_branch])
-                    .q()
-                    .out()
-                    .map(|line| {
-                        line.split_whitespace()
-                            .next()
-                            .unwrap_or_default()
-                            .to_string()
-                    });
-                if now.is_some_and(|now| now != *expected) {
-                    return fail(format!(
-                        "{path}: upstream's {label} moved since the last fetch -- run 'git splice fetch {option}{}' and check what it brings",
-                        shell_path(path)
-                    ));
-                }
+        let pushed = if lease_option.is_some() {
+            let (ok, report) = git(&args)
+                .bytes_and_status()
+                .map_or((false, String::new()), |(status, stdout)| {
+                    (status.success(), text(&stdout))
+                });
+            if !ok && lease_refused(&report) {
+                return fail(format!(
+                    "{path}: upstream's {label} moved since the last fetch -- run 'git splice fetch {option}{}'",
+                    shell_path(path)
+                ));
             }
+            if !ok && !report.is_empty() {
+                eprint_text(&format!("{report}\n"));
+            }
+            ok
+        } else {
+            git(&args).run() == 0
+        };
+        if !pushed {
             return fail(format!("{path}: push failed"));
         }
         // Pushing to a URL updates no ref here, so record what upstream has
@@ -449,6 +453,14 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
 /// The monorepo commits this clone pushed <tip> from, to the branch
 /// <fetched_ref> records: an empty one for a push with --rebuilt-commit,
 /// whose reflog entry names none.
+/// Whether `git push --porcelain` reports a ref refused because the lease
+/// no longer names the upstream's tip.
+fn lease_refused(report: &str) -> bool {
+    report
+        .lines()
+        .any(|line| line.starts_with("!\t") && line.ends_with("\t[rejected] (stale info)"))
+}
+
 fn push_sources(fetched_ref: &str, tip: &str) -> Vec<String> {
     let push = format!("{tip} {PUSH_REFLOG_MESSAGE}");
     git(&["reflog", "show", "--format=%H %gs", fetched_ref])
@@ -658,6 +670,20 @@ impl Operation for PushProgress {
 mod tests {
     use super::*;
     use crate::test_support::{git, with_repository};
+
+    #[test]
+    fn lease_refused_only_for_a_ref_git_rejected_as_stale_info() {
+        let cases = [
+            ("To up.git\n!\tHEAD:refs/heads/main\t[rejected] (stale info)\nDone", true),
+            ("To up.git\n!\tHEAD:refs/heads/main\t[remote rejected] (pre-receive hook declined)\nDone", false),
+            ("To up.git\n!\tHEAD:refs/heads/main\t[rejected] (non-fast-forward)\nDone", false),
+            ("To up.git\n+\tHEAD:refs/heads/main\tab12...cd34 (forced update)\nDone", false),
+            ("", false),
+        ];
+        for (report, refused) in cases {
+            assert_eq!(lease_refused(report), refused, "{report}");
+        }
+    }
 
     struct SpliceFixture {
         path: &'static str,
