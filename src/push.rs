@@ -221,13 +221,13 @@ impl Repo<'_> {
         // that already happened.
         self.ensure_splice_key(path)?;
         let fetched_ref = self.splice_ref(path, &c.upstream_branch);
-        refuse_monorepo_lfs_server(path, &url, &rebuilt, &fetched_ref)?;
         // The tip the state and the check above saw, not a fresh read: a
         // concurrent fetch may have moved the ref to a tip nobody checked.
         let lease = c
             .target_commit
             .clone()
             .filter(|_| force == Force::IfIncludes);
+        refuse_monorepo_lfs_server(path, &url, &rebuilt, &fetched_ref)?;
         Ok(Some(PreparedPush {
             path: path.to_string(),
             url,
