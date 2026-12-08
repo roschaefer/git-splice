@@ -945,7 +945,6 @@ seed" ]
   run splice push --force-if-includes vendor/a
   [ "$status" -eq 1 ]
   [[ "$output" == *"vendor/a: upstream's main moved since the last fetch -- run 'git splice fetch vendor/a'"* ]]
-  [[ "$output" != *"failed to push"* ]]
   [ "$(git -C "$upstream" rev-parse main)" = "$theirs" ]
 }
 
@@ -963,8 +962,7 @@ seed" ]
   run splice push --force-if-includes vendor/a
   [ "$status" -eq 1 ]
   [[ "$output" == *"no pushes today"* ]]
-  [[ "$output" == *"[remote rejected]"*"(pre-receive hook declined)"* ]]
-  [[ "$output" == *"vendor/a: push failed"* ]]
+  [[ "$output" == *"vendor/a: push failed -- [remote rejected] (pre-receive hook declined)"* ]]
   [[ "$output" != *"moved since the last fetch"* ]]
   [ "$(git -C "$upstream" rev-parse main)" = "$tip" ]
 }

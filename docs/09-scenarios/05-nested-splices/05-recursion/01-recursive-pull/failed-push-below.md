@@ -56,15 +56,13 @@ splices around it:
 
 ```scrut
 $ git splice push --all
-To $UPSTREAM-c.git
- ! [rejected]        30bd30abe9a17ddfcf3e4f0626dedab790bc0e07 -> main (fetch first)
 error: failed to push some refs to '$UPSTREAM-c.git'
 hint: Updates were rejected because the remote contains work that you do not
 hint: have locally. This is usually caused by another repository pushing to
 hint: the same ref. If you want to integrate the remote changes, use
 hint: 'git pull' before pushing again.
 hint: See the 'Note about fast-forwards' in 'git push --help' for details.
-!!   vendor/a/b/c: push failed
+!!   vendor/a/b/c: push failed -- [rejected] (fetch first)
 !!   vendor/a/b: not pushed, since vendor/a/b/c below it failed
 ok   vendor/a/d: nothing to push
 !!   vendor/a: not pushed, since vendor/a/b/c below it failed

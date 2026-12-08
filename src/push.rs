@@ -281,19 +281,21 @@ impl Repo<'_> {
         if let Some(option) = &lease_option {
             args.push(option);
         }
-        args.extend_from_slice(&["--quiet", "--", url, &refspec]);
-        let (pushed, output) = git_merged_output(&args);
-        if !pushed && lease_refused(&output) {
-            return fail(format!(
-                "{path}: upstream's {label} moved since the last fetch -- run 'git splice fetch {option}{}'",
-                shell_path(path)
-            ));
-        }
-        if !output.is_empty() {
-            eprint_text(&format!("{output}\n"));
-        }
+        args.extend_from_slice(&["--porcelain", "--quiet", "--", url, &refspec]);
+        let (pushed, report) = git(&args)
+            .bytes_and_status()
+            .map_or((false, String::new()), |(status, stdout)| {
+                (status.success(), text(&stdout))
+            });
         if !pushed {
-            return fail(format!("{path}: push failed"));
+            return match refusal(&report) {
+                Some("[rejected] (stale info)") => fail(format!(
+                    "{path}: upstream's {label} moved since the last fetch -- run 'git splice fetch {option}{}'",
+                    shell_path(path)
+                )),
+                Some(reason) => fail(format!("{path}: push failed -- {reason}")),
+                None => fail(format!("{path}: push failed")),
+            };
         }
         // Pushing to a URL updates no ref here, so record what upstream has
         // now, and in the reflog which monorepo commit it came from.
@@ -438,12 +440,14 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
     start(context, argv)?.run()
 }
 
-/// Whether git push's output shows a ref refused because the lease no
-/// longer names the upstream's tip.
-fn lease_refused(output: &str) -> bool {
-    output
+/// Why `git push --porcelain` refused a ref, as its report says: e.g.
+/// "[rejected] (stale info)" when the lease no longer names the upstream's
+/// tip.
+fn refusal(report: &str) -> Option<&str> {
+    report
         .lines()
-        .any(|line| line.starts_with(" ! [rejected] ") && line.ends_with(" (stale info)"))
+        .find_map(|line| line.strip_prefix("!\t"))
+        .and_then(|line| line.split('\t').nth(1))
 }
 
 /// The monorepo commits this clone pushed <tip> from, to the branch
@@ -660,16 +664,16 @@ mod tests {
     use crate::test_support::{git, with_repository};
 
     #[test]
-    fn lease_refused_only_for_a_ref_git_rejected_as_stale_info() {
+    fn refusal_is_the_reason_git_push_porcelain_gives_for_a_refused_ref() {
         let cases = [
-            ("To up.git\n ! [rejected]        HEAD -> main (stale info)\nerror: failed to push some refs to 'up.git'", true),
-            ("To up.git\n ! [remote rejected] HEAD -> main (pre-receive hook declined)\nerror: failed to push some refs to 'up.git'", false),
-            ("To up.git\n ! [rejected]        HEAD -> main (non-fast-forward)\nerror: failed to push some refs to 'up.git'", false),
-            ("remote: (stale info)", false),
-            ("", false),
+            ("To up.git\n!\tHEAD:refs/heads/main\t[rejected] (stale info)\nDone", Some("[rejected] (stale info)")),
+            ("To up.git\n!\tHEAD:refs/heads/main\t[remote rejected] (pre-receive hook declined)\nDone", Some("[remote rejected] (pre-receive hook declined)")),
+            ("To up.git\n+\tHEAD:refs/heads/main\tab12...cd34 (forced update)\nDone", None),
+            ("Done", None),
+            ("", None),
         ];
-        for (output, refused) in cases {
-            assert_eq!(lease_refused(output), refused, "{output}");
+        for (report, reason) in cases {
+            assert_eq!(refusal(report), reason, "{report}");
         }
     }
 
