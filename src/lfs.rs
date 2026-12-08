@@ -35,9 +35,10 @@ pub fn pushes_lfs_files(url: &str, commit: &str, fetched_ref: &str) -> bool {
 }
 
 /// The first setting that names an LFS server, lfs.url or lfs.pushurl,
-/// in the Git config that `git config <source>` reads.
+/// in the Git config that `git config <source>` reads, includes followed
+/// as Git LFS follows them.
 fn server_key(source: &[&str]) -> Option<String> {
-    let mut args = vec!["config"];
+    let mut args = vec!["config", "--includes"];
     args.extend_from_slice(source);
     args.extend_from_slice(&["-z", "--name-only", "--get-regexp", r"^lfs\.(push)?url$"]);
     git(&args)
