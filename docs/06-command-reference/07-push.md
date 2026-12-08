@@ -181,7 +181,27 @@ $ cd ../edited
 ```
 
 ```scrut
+$ ls
+file.txt
+```
+
+```scrut
+$ git log --oneline -1
+b45e8d3 pkg-a: fix INTERNAL-123
+```
+
+```scrut
 $ git commit -q --amend -m "pkg-a: fix the parser"
+```
+
+```scrut
+$ git log --oneline -1
+f3dbe32 pkg-a: fix the parser
+```
+
+```scrut
+$ git diff --quiet $rebuilt && echo "same files"
+same files
 ```
 
 ```scrut
