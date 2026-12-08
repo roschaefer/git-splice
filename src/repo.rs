@@ -473,12 +473,21 @@ pub fn is_ancestor(ancestor: &str, descendant: &str) -> bool {
 
 /// Some entry in the reflog of <reference> here contains <commit>.
 pub fn reflog_had(reference: &str, commit: &str) -> bool {
-    git(&["rev-list", "--walk-reflogs", reference])
+    let entries = git(&["rev-list", "--walk-reflogs", reference])
         .q()
         .out()
-        .unwrap_or_default()
-        .lines()
-        .any(|entry| is_ancestor(commit, entry))
+        .unwrap_or_default();
+    if entries.is_empty() {
+        return false;
+    }
+    // One walk instead of a merge-base per entry: <commit> is left over
+    // only if no entry reaches it.
+    let excluded: String = entries.lines().map(|entry| format!("^{entry}\n")).collect();
+    git(&["rev-list", "-1", "--stdin", commit, "--"])
+        .input(excluded)
+        .q()
+        .out()
+        .is_some_and(|left| left.is_empty())
 }
 
 pub fn commit_of(rev: &str) -> Option<String> {
@@ -2219,6 +2228,105 @@ mod tests {
             default_branch_to_record("trunk", "main", "", "trunk"),
             Ok(Some("trunk".to_string()))
         );
+    }
+
+    /// main's reflog: "base", "dropped", "on top", then a reset back to
+    /// "base" and "other". Branch "elsewhere" adds "elsewhere" on "base".
+    /// Returns ("dropped", "other", "elsewhere").
+    fn reflog_with_a_dropped_commit() -> (String, String, String) {
+        use crate::test_support::git;
+        git(&["commit", "-q", "--allow-empty", "-m", "base"]);
+        git(&["commit", "-q", "--allow-empty", "-m", "dropped"]);
+        let dropped = git(&["rev-parse", "HEAD"]);
+        git(&["commit", "-q", "--allow-empty", "-m", "on top"]);
+        git(&["reset", "-q", "--hard", "HEAD~2"]);
+        git(&["commit", "-q", "--allow-empty", "-m", "other"]);
+        let other = git(&["rev-parse", "HEAD"]);
+        git(&["checkout", "-q", "-b", "elsewhere", "HEAD~1"]);
+        git(&["commit", "-q", "--allow-empty", "-m", "elsewhere"]);
+        let elsewhere = git(&["rev-parse", "HEAD"]);
+        (dropped, other, elsewhere)
+    }
+
+    #[test]
+    fn reflog_had_finds_the_commit_the_reference_points_at_now() {
+        crate::test_support::with_repository(|| {
+            let (_, other, _) = reflog_with_a_dropped_commit();
+            assert!(reflog_had("refs/heads/main", &other));
+        });
+    }
+
+    #[test]
+    fn reflog_had_finds_a_commit_only_an_earlier_entry_contains() {
+        crate::test_support::with_repository(|| {
+            let (dropped, _, _) = reflog_with_a_dropped_commit();
+            assert!(reflog_had("refs/heads/main", &dropped));
+        });
+    }
+
+    #[test]
+    fn reflog_had_misses_a_commit_only_another_branch_contains() {
+        crate::test_support::with_repository(|| {
+            let (_, _, elsewhere) = reflog_with_a_dropped_commit();
+            assert!(!reflog_had("refs/heads/main", &elsewhere));
+        });
+    }
+
+    #[test]
+    fn reflog_had_is_false_for_a_reference_without_a_reflog() {
+        crate::test_support::with_repository(|| {
+            let (_, other, _) = reflog_with_a_dropped_commit();
+            assert!(!reflog_had("refs/heads/missing", &other));
+        });
+    }
+
+    #[test]
+    fn reflog_had_is_false_for_a_commit_missing_from_the_repository() {
+        crate::test_support::with_repository(|| {
+            reflog_with_a_dropped_commit();
+            assert!(!reflog_had(
+                "refs/heads/main",
+                "0000000000000000000000000000000000000001"
+            ));
+        });
+    }
+
+    #[test]
+    fn reflog_had_runs_two_git_processes_however_long_the_reflog() {
+        use crate::test_support::git;
+        crate::test_support::with_repository(|| {
+            git(&["commit", "-q", "--allow-empty", "-m", "dropped"]);
+            let dropped = git(&["rev-parse", "HEAD"]);
+            git(&["checkout", "-q", "--orphan", "rewritten"]);
+            git(&["branch", "-q", "-D", "main"]);
+            git(&["checkout", "-q", "-b", "main"]);
+            for n in 0..50 {
+                git(&[
+                    "commit",
+                    "-q",
+                    "--allow-empty",
+                    "-m",
+                    &format!("commit {n}"),
+                ]);
+            }
+            assert_eq!(
+                git(&["rev-list", "--walk-reflogs", "main"]).lines().count(),
+                50
+            );
+            let trace = std::env::current_dir().unwrap().join("trace");
+            // Each test runs in a process of its own, so this reaches
+            // no other test.
+            std::env::set_var("GIT_TRACE", &trace);
+            let had = reflog_had("refs/heads/main", &dropped);
+            std::env::remove_var("GIT_TRACE");
+            assert!(!had);
+            let processes = std::fs::read_to_string(&trace)
+                .unwrap()
+                .lines()
+                .filter(|line| line.contains("trace: built-in: git"))
+                .count();
+            assert_eq!(processes, 2);
+        });
     }
 
     #[test]
