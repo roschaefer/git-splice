@@ -137,6 +137,10 @@ pushed commits that a rebase rewrote
 To discard commits pushed from another clone, or from work this
 branch lacks, use plain `--force`.
 
+When the upstream branch isn't where the last `fetch` or `push` saw it,
+Git refuses the lease with `(stale info)` and `push` fails:
+`git splice fetch <path>` shows what upstream has now.
+
 ### `--rebuilt-commit`
 
 ```scrut
