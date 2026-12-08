@@ -190,15 +190,15 @@ fn fetch_shared_upstream(
             .find(|(tag, _)| *tag == member.tag)
             .and_then(|(_, moved)| moved.as_ref());
         if let Some((old, new)) = moved {
-            err_lines.push(format!(
-                "??   {}: the tag '{}' moved upstream, from {} to {} -- kept {}; to take the new one: git update-ref refs/splices/{key}/tags/{} {new}",
+            err_lines.push(status_message("??", &format!(
+                "{}: the tag '{}' moved upstream, from {} to {}\nkept {}; to take the new one: git update-ref refs/splices/{key}/tags/{} {new}",
                 member.path,
                 member.tag,
                 short(old),
                 short(new),
                 short(old),
                 member.tag
-            ));
+            )));
         }
         reports.push((
             member.index,

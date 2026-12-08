@@ -101,7 +101,7 @@ impl ExecutionEvent {
                 format!(" of {path}")
             };
             log_err(format!(
-                "--exec stopped {operation} at {event}{of}, what it did so far stays -- re-run {operation} to go on"
+                "--exec stopped {operation} at {event}{of}, what it did so far stays\nre-run {operation} to go on"
             ));
             return Err(Fail::Code(status_code(status)));
         }
@@ -255,7 +255,7 @@ impl PausedRepository {
     fn validate(&self, operation: &str) -> Res<()> {
         if *self != Self::capture(self.tracked.is_some())? {
             return die(format!(
-                "repository state changed at a {operation} checkpoint -- start a new {operation}"
+                "repository state changed at a {operation} checkpoint\nstart a new {operation}"
             ));
         }
         Ok(())

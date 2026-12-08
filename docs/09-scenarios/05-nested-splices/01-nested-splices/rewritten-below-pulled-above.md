@@ -119,7 +119,8 @@ $ cd ../a-work
 ```scrut
 $ git splice pull -m "r: pull b again" b
 ok   b fetched (main moved 6719655..cd461a8)
-ok   b: recorded cd461a8 as the synced commit -- the folder already has its files
+ok   b: recorded cd461a8 as the synced commit
+     the folder already has its files
 ```
 
 ```scrut

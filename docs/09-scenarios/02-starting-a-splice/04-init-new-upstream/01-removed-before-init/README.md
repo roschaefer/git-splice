@@ -45,12 +45,14 @@ first version
 
 ```scrut
 $ git splice init lib/a "$UPSTREAM"
-ok   lib/a: initialized -- 'git splice push lib/a' publishes it
+ok   lib/a: initialized
+     'git splice push lib/a' publishes it
 ```
 
 ```scrut
 $ git splice push lib/a
-===  lib/a: no upstream branches recorded -- attempting push to 'main'
+===  lib/a: no upstream branches recorded
+     attempting push to 'main'
 ok   lib/a: pushed 905f2b9 to main
 ```
 

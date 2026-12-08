@@ -64,6 +64,12 @@ command overview.
 Use `git splice <command> --help` for a command's full reference, and
 `git splice <command> -h` for a short summary of its options.
 
+Progress, warnings and errors keep the fact on the line starting with
+`ok`, `===`, `??` or `!!`. Advice follows on its own lines, indented by
+five spaces and wrapped between words at 72 columns, including the
+indentation. The width is the same in a terminal and in redirected output;
+a single long word, such as a URL, stays whole.
+
 ## Manual installation
 
 The Nix package installs the manual. With a release archive or a source

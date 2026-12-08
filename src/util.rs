@@ -69,20 +69,46 @@ pub fn say(line: impl AsRef<str>) {
     let _ = out.flush();
 }
 
+/// A newline separates a status fact from its advice. Keep the fact intact,
+/// and wrap advice at 72 columns including its five-space indentation.
+pub fn status_message(marker: &str, message: &str) -> String {
+    let mut parts = message.split('\n');
+    let mut output = format!("{marker:5}{}", parts.next().unwrap_or_default());
+    for hint in parts {
+        let mut width = 5;
+        output.push_str("\n     ");
+        for word in hint.split_whitespace() {
+            let length = word.chars().count();
+            if width > 5 {
+                if width + 1 + length > 72 {
+                    output.push_str("\n     ");
+                    width = 5;
+                } else {
+                    output.push(' ');
+                    width += 1;
+                }
+            }
+            output.push_str(word);
+            width += length;
+        }
+    }
+    output
+}
+
 pub fn log_ok(message: impl AsRef<str>) {
-    say(format!("ok   {}", message.as_ref()));
+    say(status_message("ok", message.as_ref()));
 }
 
 pub fn log_step(message: impl AsRef<str>) {
-    say(format!("===  {}", message.as_ref()));
+    say(status_message("===", message.as_ref()));
 }
 
 pub fn log_warn(message: impl AsRef<str>) {
-    eprint_line(&format!("??   {}", message.as_ref()));
+    eprint_line(&status_message("??", message.as_ref()));
 }
 
 pub fn log_err(message: impl AsRef<str>) {
-    eprint_line(&format!("!!   {}", message.as_ref()));
+    eprint_line(&status_message("!!", message.as_ref()));
 }
 
 /// Prints text to stderr as it is.
@@ -409,6 +435,40 @@ pub fn git_merged_output(args: &[&str]) -> (bool, String) {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn status_keeps_facts_and_literal_dash_separators_on_one_line() {
+        let fact = "vendor/a: upstream 'a -- b' has no branch";
+        assert_eq!(status_message("!!", fact), format!("!!   {fact}"));
+        let long = "x".repeat(100);
+        assert_eq!(status_message("ok", &long), format!("ok   {long}"));
+    }
+
+    #[test]
+    fn status_indents_and_wraps_hints_between_words_at_72_columns() {
+        assert_eq!(
+            status_message("!!", "vendor/a: conflict\nresolve it, then 'git commit' (or 'git cherry-pick --abort' to give up)"),
+            "!!   vendor/a: conflict\n     resolve it, then 'git commit' (or 'git cherry-pick --abort' to give\n     up)"
+        );
+        assert_eq!(
+            status_message("??", "fact\nabcdefghijklmnopqrstuvwxyz abcdefghijklmnopqrstuvwxyz abcdefghijklmnopqrstuvwxyz"),
+            "??   fact\n     abcdefghijklmnopqrstuvwxyz abcdefghijklmnopqrstuvwxyz\n     abcdefghijklmnopqrstuvwxyz"
+        );
+    }
+
+    #[test]
+    fn status_counts_characters_and_keeps_long_words_whole() {
+        let word = "é".repeat(67);
+        assert_eq!(
+            status_message("===", &format!("fact\n{word} next")),
+            format!("===  fact\n     {word}\n     next")
+        );
+        let url = "x".repeat(80);
+        assert_eq!(
+            status_message("ok", &format!("fact\n{url} next")),
+            format!("ok   fact\n     {url}\n     next")
+        );
+    }
 
     #[test]
     fn commits_counts_one_commit_and_any_other_number_of_commits() {

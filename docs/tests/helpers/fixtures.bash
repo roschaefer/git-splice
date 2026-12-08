@@ -261,6 +261,7 @@ discovered_splices() {
   if output="$(splice push 2>&1)"; then
     return 1
   fi
+  output="${output//$'\n     '/ }"
   case "$output" in
     *"(splices: "*)
       output="${output##*"(splices: "}"

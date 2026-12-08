@@ -56,7 +56,8 @@ $ git splice pull vendor/a
 ok   vendor/a fetched
 ??   vendor/a: could not fetch commit bde4164 from upstream
 !!   vendor/a: its synced commit bde4164 isn't on its upstream any more
-??   vendor/a: upstream and the splice share no history -- pick a side:
+??   vendor/a: upstream and the splice share no history
+     pick a side:
 
   # keep the upstream version, discarding local changes under vendor/a:
   git rm -r -q -- vendor/a && git commit -m 'remove vendor/a'

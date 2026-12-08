@@ -86,7 +86,8 @@ that changes only `.splice`:
 
 ```scrut
 $ git splice merge vendor/a
-ok   vendor/a: recorded 5cc12da as the synced commit -- the folder already has its files
+ok   vendor/a: recorded 5cc12da as the synced commit
+     the folder already has its files
 ```
 
 ```scrut

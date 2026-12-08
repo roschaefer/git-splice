@@ -608,7 +608,8 @@ EOF2
   cd "$monorepo"
   run splice status
   [ "$status" -eq 1 ]
-  [ "$output" = "!!   '$BATS_TEST_TMPDIR/repo-"$'\xef\xbf\xbd'"/monorepo' isn't supported as the repository's path -- rename the folder: its name isn't valid UTF-8" ]
+  [ "$output" = "!!   '$BATS_TEST_TMPDIR/repo-"$'\xef\xbf\xbd'"/monorepo' isn't supported as the repository's path
+     rename the folder: its name isn't valid UTF-8" ]
 }
 
 @test "status: keeps the same tree order when an independent splice becomes more urgent" {

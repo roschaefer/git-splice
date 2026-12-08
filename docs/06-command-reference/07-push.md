@@ -182,7 +182,8 @@ as it is, as with `git push`:
 ```scrut
 $ git splice push --rebuilt-commit "$(git -C ../edited rev-parse HEAD)" vendor/pkg-a
 ok   vendor/pkg-a: pushed f3dbe32 to main
-??   vendor/pkg-a: run 'git splice pull --bump vendor/pkg-a' before the next change to it -- that records f3dbe32 as the synced commit
+??   vendor/pkg-a: run 'git splice pull --bump vendor/pkg-a' before the next change to it
+     that records f3dbe32 as the synced commit
 ```
 
 ```scrut
@@ -199,7 +200,8 @@ it:
 ```scrut
 $ git splice pull --bump vendor/pkg-a
 ok   vendor/pkg-a fetched
-ok   vendor/pkg-a: recorded f3dbe32 as the synced commit -- the folder already has its files
+ok   vendor/pkg-a: recorded f3dbe32 as the synced commit
+     the folder already has its files
 ```
 
 ```scrut

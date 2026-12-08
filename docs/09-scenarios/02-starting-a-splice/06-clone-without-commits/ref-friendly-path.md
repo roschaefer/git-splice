@@ -22,7 +22,8 @@ The first command gives it the commit this example needs:
 
 ```scrut
 $ git commit -q --allow-empty -m "initial commit" && git splice clone "$UPSTREAM" "my lib"
-!!   'my lib' isn't supported as a splice path yet -- choose another folder name (e.g. no spaces)
+!!   'my lib' isn't supported as a splice path yet
+     choose another folder name (e.g. no spaces)
 [1]
 ```
 

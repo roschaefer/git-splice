@@ -129,7 +129,7 @@ fn log_one(repo: &mut Repo, path: &str, branch: &str) -> Res<()> {
             // As a PR from the branch push creates would: against the default
             // branch.
             log_step(format!(
-                "{path} (upstream has no '{label}' branch -- compared with '{}')",
+                "{path} (upstream has no '{label}' branch)\ncompared with '{}'",
                 d.default_branch
             ));
             let target = commit_of(&d.default_ref).unwrap_or_default();
@@ -151,7 +151,7 @@ fn log_one(repo: &mut Repo, path: &str, branch: &str) -> Res<()> {
         }
         State::MissingPin => {
             return fail(format!(
-                "{path}: {} isn't here -- run 'git splice fetch {option}{}', or check that upstream has it",
+                "{path}: {} isn't here\nrun 'git splice fetch {option}{}', or check that upstream has it",
                 c.target.description(),
                 shell_path(path)
             ));
