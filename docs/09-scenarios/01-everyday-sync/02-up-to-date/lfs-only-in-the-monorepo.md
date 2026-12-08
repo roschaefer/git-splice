@@ -13,7 +13,9 @@ upstream the file as an LFS pointer, without a rule that says so.
 
 <!--
 ```scrut {fail_fast: true, output_stream: combined}
-$ source "$TESTDIR/../../readme-setup.sh" && export GIT_CONFIG_GLOBAL="$PWD/.gitconfig" && git lfs install --skip-repo >/dev/null
+$ source "$TESTDIR/../../readme-setup.sh" &&
+>   export GIT_CONFIG_GLOBAL="$PWD/.gitconfig" &&
+>   git lfs install --skip-repo >/dev/null
 ```
 -->
 
@@ -28,13 +30,18 @@ The monorepo stores `.bin` files in Git LFS. No command checks the new
 rule against the splice:
 
 ```scrut
-$ echo '*.bin filter=lfs diff=lfs merge=lfs -text' >.gitattributes && git add .gitattributes && git commit -q -m "store .bin files in Git LFS"
+$ echo '*.bin filter=lfs diff=lfs merge=lfs -text' >.gitattributes &&
+>   git add .gitattributes &&
+>   git commit -q -m "store .bin files in Git LFS"
 ```
 
 A new `.bin` file in the splice is stored as an LFS pointer:
 
 ```scrut
-$ echo "rules, version 1" >vendor/a/rules.bin && git add vendor/a/rules.bin && git commit -q -m "add the rules" && git show HEAD:vendor/a/rules.bin
+$ echo "rules, version 1" >vendor/a/rules.bin &&
+>   git add vendor/a/rules.bin &&
+>   git commit -q -m "add the rules" &&
+>   git show HEAD:vendor/a/rules.bin
 version https://git-lfs.github.com/spec/v1
 oid sha256:a3f7781bfe7ed96e5c83f8e43b302f7a1721dd5873ae08837248f16f34b7f463
 size 17
@@ -51,7 +58,8 @@ But no `.gitattributes` in the upstream stores `.bin` files in Git LFS,
 so a clone of it has the pointer, not the file:
 
 ```scrut
-$ git clone -q "file://$UPSTREAM" ../upstream-clone && cat ../upstream-clone/rules.bin
+$ git clone -q "file://$UPSTREAM" ../upstream-clone &&
+>   cat ../upstream-clone/rules.bin
 version https://git-lfs.github.com/spec/v1
 oid sha256:a3f7781bfe7ed96e5c83f8e43b302f7a1721dd5873ae08837248f16f34b7f463
 size 17
