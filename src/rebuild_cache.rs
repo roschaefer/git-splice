@@ -17,9 +17,11 @@
 //!   or pushes, even where Git reads commits as others: a command sees the
 //!   same replace refs throughout. A splice inside another is rebuilt at
 //!   the same commit for each splice around it, and for each commit of
-//!   their walks. A fetch or
-//!   push updates the upstreams' refs, which tell whether an upstream
-//!   rewrote a commit, so a rebuild can come out differently after one.
+//!   their walks; each walk of a splice around it asks for its published
+//!   tree again. Rebuilds aren't kept in the file: the steps are, and a
+//!   later run goes on from them. A fetch or push updates the upstreams'
+//!   refs, which tell whether an upstream rewrote a commit, so a rebuild
+//!   can come out differently after one.
 
 use crate::util::*;
 use serde::{Deserialize, Serialize};
@@ -69,7 +71,8 @@ pub(crate) struct RebuildKey {
     pub without_synced: bool,
 }
 
-/// The rebuilt commit, and the monorepo commit its walk started from.
+/// The rebuilt commit, and the monorepo commit the rebuild starts from: the
+/// last sync, or the mount before any sync.
 pub(crate) type Rebuilt = (Option<String>, Option<String>);
 
 /// The published tree of splice <path>'s content tree <content_tree> at

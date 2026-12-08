@@ -11,9 +11,10 @@
 //!   commit; what `git splice rebuild <path>` prints. It can be asked for
 //!   at any monorepo commit, not only HEAD.
 //! - **Walk**: how a rebuild is made. It goes through the monorepo's
-//!   first-parent commits since the last sync, oldest first, and makes an
-//!   upstream commit for each one whose published tree differs from the one
-//!   before.
+//!   first-parent commits since the last sync, or since the mount before
+//!   any sync, oldest first, and makes an upstream commit for each one whose
+//!   published tree differs from the one before. A splice that moved gets
+//!   one walk per path it had.
 //! - **Step**: one monorepo commit of a walk. The rebuilt commit after a step
 //!   is the walk's tip so far.
 //! - **Folder tree**: the Git tree of the splice's folder in a monorepo
