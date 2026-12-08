@@ -20,8 +20,7 @@ $ source "$TESTDIR/../scrut-setup.sh"
 ```
 -->
 
-Adding the submodule clones the library into `vendor/lib`. The commit
-creates two entries: `.gitmodules`, and `vendor/lib` with mode `160000`:
+Adding the submodule clones the library into `vendor/lib`:
 
 ```scrut
 $ git submodule add \
@@ -29,6 +28,9 @@ $ git submodule add \
 Cloning into '$COMPARISON/monorepo/vendor/lib'...
 done.
 ```
+
+The commit creates two entries: `.gitmodules`, and `vendor/lib` with mode
+`160000`:
 
 ```scrut
 $ git commit -m "add lib as a submodule"
@@ -39,7 +41,7 @@ $ git commit -m "add lib as a submodule"
 ```
 
 The commit's tree has files for `.gitmodules` and the app, but at
-`vendor/lib` only the library's commit. `.gitmodules` maps that path to
+`vendor/lib` only the library's commit, a gitlink. `.gitmodules` maps that path to
 the library's URL:
 
 ```scrut
@@ -121,8 +123,7 @@ Each worktree adds its own index, pointer file and repository, see
 
 ## Problem 1: the monorepo doesn't see the library's files
 
-You fix the library and use the fix in the app, in one go. `status` names
-the changed app file, but only the submodule, not the file in it:
+You fix the library and use the fix in the app, in one go:
 
 ```scrut
 $ echo "fix" >>vendor/lib/src/parse.txt
@@ -131,6 +132,9 @@ $ echo "fix" >>vendor/lib/src/parse.txt
 ```scrut
 $ echo "call parse()" >>app/main.txt
 ```
+
+`status` names the changed app file, but only the submodule, not the file
+in it:
 
 ```scrut
 $ git status --short
@@ -309,18 +313,25 @@ there is a separate step, `git splice push`, for when the fix is ready.
 ## Problem 3: worktrees barely support submodules
 
 `git worktree add` checks out another branch next to this one. The
-submodule stays empty there, and each worktree initializes its submodules
-on its own, with its own clone of the library, under
-`.git/worktrees/<name>/modules/`:
+submodule stays empty there:
 
 ```scrut
 $ git worktree add -q ../feature -b feature && ls -A ../feature/vendor/lib
 ```
 
+The next commands run in the new worktree, `feature`:
+
 ```scrut
-$ cd ../feature && git submodule status
+$ cd ../feature
+```
+
+```scrut
+$ git submodule status
 -a6152f5cee8b2bfd6b5dfc7bbb2bf5d8a7562325 vendor/lib
 ```
+
+Each worktree initializes its submodules on its own, with its own clone
+of the library, under `.git/worktrees/<name>/modules/`:
 
 ```scrut
 $ git submodule update -q --init && cat vendor/lib/.git
@@ -330,7 +341,8 @@ gitdir: ../../../monorepo/.git/worktrees/feature/modules/vendor/lib
 The submodule's own repository, with its own `.git/config`, is separate
 in each worktree. But the monorepo's settings for the submodule,
 `submodule.<name>.*` like its URL, live in the monorepo's `.git/config`,
-which all worktrees share. A change in one worktree changes the others:
+which all worktrees share. A change here, in `feature`, changes the
+others:
 
 ```scrut
 $ git config submodule.vendor/lib.url \

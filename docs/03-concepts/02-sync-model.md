@@ -91,13 +91,15 @@ On branch main
 [`log`](../06-command-reference/03-log.md) lists them:
 
 ```scrut
-$ git splice log lib
+$ git splice log --graph lib
 ===  lib (main)
-< d4da194 d  (Test <test@example.com>)
-> df79a48 n  (Test <test@example.com>)
+< d4da194 (R) d  (Test <test@example.com>)
 < 9ec734f b  (Test <test@example.com>)
-> d34c417 m  (Test <test@example.com>)
-> 5ba0fc7 l  (Test <test@example.com>)
+| > df79a48 (T) n  (Test <test@example.com>)
+| > d34c417 m  (Test <test@example.com>)
+| > 5ba0fc7 l  (Test <test@example.com>)
+|/  
+o ae8b31f k  (Test <test@example.com>)
 ```
 
 U(H) and T may be missing: right after `init`, there's no U(H) yet, and R

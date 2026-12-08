@@ -28,13 +28,15 @@ $ git branch before-lib
 
 ## Problem 1: the library's whole history comes in
 
-The monorepo has 40 commits. Without `--squash`, `add` fetches the
-library and merges it into the monorepo:
+The monorepo has 40 commits:
 
 ```scrut
 $ git rev-list --count HEAD
 40
 ```
+
+Without `--squash`, `add` fetches the library and merges it into the
+monorepo:
 
 ```scrut
 $ git subtree add --prefix=vendor/lib \
@@ -400,7 +402,7 @@ $ git switch -q -c pulled three~8
 
 ```scrut
 $ echo "app 1" >>app/main.txt &&
->   git commit -q -a -m "app: change 1" &&
+>   git commit -q -a -m "b: app change 1" &&
 >   git subtree pull -q --squash --prefix=vendor/x \
 >     https://git.example.com/x.git round-1 >/dev/null &&
 >   git subtree pull -q --squash --prefix=vendor/y \
@@ -411,7 +413,7 @@ $ echo "app 1" >>app/main.txt &&
 
 ```scrut
 $ echo "app 2" >>app/main.txt &&
->   git commit -q -a -m "app: change 2" &&
+>   git commit -q -a -m "c: app change 2" &&
 >   git subtree pull -q --squash --prefix=vendor/x \
 >     https://git.example.com/x.git round-2 >/dev/null &&
 >   git subtree pull -q --squash --prefix=vendor/y \
