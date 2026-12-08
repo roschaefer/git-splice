@@ -307,7 +307,7 @@ impl Repo<'_> {
                 shell_path(path)
             ));
         }
-        self.forget_rebuilds();
+        self.context.forget_rebuilds();
         log_ok(format!("{path}: pushed {} to {label}", short(rebuilt)));
         if prepared.without_synced && !self.context.supplied_rebuilds.contains_key(path) {
             remind_bump(path, &selection, rebuilt);

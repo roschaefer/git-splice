@@ -48,7 +48,8 @@ impl ExecutionContext {
         self.forget_rebuilds();
     }
 
-    /// Forgets the rebuilds kept so far: a fetch or push can change them.
+    /// Forgets the rebuilds kept so far: a fetch, a push, or a commit made
+    /// again can change them.
     pub(crate) fn forget_rebuilds(&mut self) {
         if let Some(cache) = &mut self.rebuild_cache {
             cache.forget_rebuilds();

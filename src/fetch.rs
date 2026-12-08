@@ -231,7 +231,7 @@ impl Repo<'_> {
     /// Downloads what <plan> fetches.
     pub(crate) fn download(&mut self, plan: FetchPlan) -> FetchResults {
         let results = plan.download();
-        self.forget_rebuilds();
+        self.context.forget_rebuilds();
         results
     }
 
