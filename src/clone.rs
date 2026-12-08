@@ -118,10 +118,11 @@ impl Repo<'_> {
             if !refs.is_empty() {
                 return die(no_branches_but(url, &refs));
             }
-            return die(format!(
+            return die(StatusLine::from(format!(
                 "{url} has no branches yet\nto publish {path} there, use 'git splice init {}'",
                 shell_args(&[path, url])
-            ));
+            ))
+            .literal(&shell_quote(url)));
         }
         let symref = git(&["ls-remote", "--symref", "--", url, "HEAD"])
             .q()
@@ -515,9 +516,9 @@ fn refuse_monorepo_attributes(path: &str, commit: &str, tree: &str) -> Res<()> {
         }
     }
     if let (Some(line), Some(file)) = (line, file) {
-        return die(format!(
+        return die(StatusLine::from(format!(
             "{path}: attributes in {file} or above it would change how Git checks out or stores some of its files, unlike in upstream\nadd '{line}' to {file}, commit it, and run clone again"
-        ));
+        )).literal(&format!("'{line}'")));
     }
     let content = git(&["cat-file", "blob", &format!("{commit}:.gitattributes")])
         .q()
@@ -967,10 +968,10 @@ fn clone_from_submodule(repo: &mut Repo, path: &str, recursive: bool) -> Res<i32
                 shell_quote(&repo.args.message_template)
             )
         };
-        return die(format!(
+        return die(StatusLine::from(format!(
             "{sub}: not converted\n{path} and what was converted before stay; fix the above, then run 'git splice clone --from-submodule --recursive {template}{}'",
             shell_path(sub)
-        ));
+        )).literal(&shell_quote(&repo.args.message_template)));
     }
     Ok(0)
 }

@@ -361,3 +361,14 @@ setup() {
   [ "$status" -eq 0 ]
   [ -e lib/a/.splice ]
 }
+
+@test "init: the clone hint preserves a URL with repeated spaces as one argument" {
+  upstream="$BATS_TEST_TMPDIR/up  stream.git"
+  scenario_init_new_upstream "$monorepo" "$upstream"
+  seed_bare_repo "$upstream" seed
+  cd "$monorepo"
+  run splice init lib/a "$upstream"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"'$upstream'"* ]]
+  [[ "$output" == *"git splice clone --merge"* ]]
+}

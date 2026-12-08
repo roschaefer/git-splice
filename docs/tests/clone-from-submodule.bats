@@ -476,9 +476,11 @@ add_nested_submodule_with_branch() {
   git -C "$tmp" push -q origin main
   git -C vendor/a pull -q origin main
   git commit -q -a -m "bump vendor/a"
-  run splice clone --from-submodule --recursive --message-template 'chore: {command} {path}' vendor/a
+  local template=$'chore:  {command}\n\n  {path}'
+  run splice clone --from-submodule --recursive --message-template "$template" vendor/a
   [ "$status" -eq 1 ]
-  [[ "${output//$'\n     '/ }" == *"fix the above, then run 'git splice clone --from-submodule --recursive --message-template 'chore: {command} {path}' vendor/a/libs/inner'"* ]]
+  [[ "$output" == *"'$template'"* ]]
+  [[ "${output//$'\n     '/ }" == *"fix the above, then run 'git splice clone --from-submodule --recursive --message-template"* ]]
 }
 
 @test "clone: --recursive needs --from-submodule" {
@@ -925,8 +927,9 @@ commit_attributes() {
   run splice clone --from-submodule vendor/a
   [ "$status" -eq 1 ]
   [[ "$output" == *"vendor/a: attributes in .gitattributes or above it would change how Git checks out or stores some of its files, unlike in upstream
-     add 'vendor/a/** !text !eol !filter !ident !working-tree-encoding
-     !crlf' to .gitattributes, commit it, and run clone again"* ]]
+     add
+     'vendor/a/** !text !eol !filter !ident !working-tree-encoding !crlf'
+     to .gitattributes, commit it, and run clone again"* ]]
   [ "$(git rev-parse HEAD)" = "$before" ]
   [ "$(path_mode HEAD vendor/a)" = 160000 ]
   [ -z "$(git status --porcelain)" ]
@@ -957,8 +960,9 @@ commit_attributes() {
   run splice clone --from-submodule --recursive vendor/a
   [ "$status" -eq 1 ]
   [[ "$output" == *"vendor/a/libs/inner: attributes in vendor/a/.gitattributes or above it would change how Git checks out or stores some of its files, unlike in upstream
-     add 'libs/inner/** !text !eol !filter !ident !working-tree-encoding
-     !crlf' to vendor/a/.gitattributes, commit it, and run clone again"* ]]
+     add
+     'libs/inner/** !text !eol !filter !ident !working-tree-encoding !crlf'
+     to vendor/a/.gitattributes, commit it, and run clone again"* ]]
   [ "$(path_mode HEAD vendor/a)" = 040000 ]
   [ "$(path_mode HEAD vendor/a/libs/inner)" = 160000 ]
   echo 'libs/inner/** !text !eol !filter !ident !working-tree-encoding !crlf' >>vendor/a/.gitattributes

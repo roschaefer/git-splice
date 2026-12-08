@@ -99,7 +99,7 @@ $ git -C ../a-work log --graph --format=%s
 
 ```scrut
 $ git splice merge --rebuilt-commit work-on-a vendor/a
-!!   vendor/a: 2431d5c has d2c4626, a commit of its upstream that the rebuild lacks, which would come in as a local change
+!!   vendor/a: [0-9a-f]{7} has d2c4626, a commit of its upstream that the rebuild lacks, which would come in as a local change (regex)
      'git splice pull vendor/a' takes the upstream's commits in instead
 [1]
 ```

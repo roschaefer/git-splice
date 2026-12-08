@@ -41,7 +41,7 @@ $ mv ../monorepo ../$'repo-\xff' &&
 
 ```scrut
 $ git splice status
-!!   '/tmp/nix-shell.iSiIVS/execution.iG0lWT/README.md/repo-�' isn't supported as the repository's path
+!!   '.*/repo-�' isn't supported as the repository's path (regex)
      rename the folder: its name isn't valid UTF-8
 [1]
 ```

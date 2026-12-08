@@ -24,14 +24,14 @@ pub enum Fail {
 pub type Res<T> = Result<T, Fail>;
 
 /// Ends the command with a message.
-pub fn die<T>(message: impl AsRef<str>) -> Res<T> {
+pub fn die<T>(message: impl Into<StatusLine>) -> Res<T> {
     log_err(message);
     Err(Fail::Hard)
 }
 
 /// Fails this splice's step with a message.
 pub fn fail<T>(message: impl AsRef<str>) -> Res<T> {
-    log_err(&message);
+    log_err(message.as_ref());
     Err(Fail::Said(message.as_ref().to_string()))
 }
 
@@ -69,46 +69,154 @@ pub fn say(line: impl AsRef<str>) {
     let _ = out.flush();
 }
 
-/// A newline separates a status fact from its advice. Keep the fact intact,
-/// and wrap advice at 72 columns including its five-space indentation.
-pub fn status_message(marker: &str, message: &str) -> String {
-    let mut parts = message.split('\n');
-    let mut output = format!("{marker:5}{}", parts.next().unwrap_or_default());
-    for hint in parts {
-        let mut width = 5;
-        output.push_str("\n     ");
-        for word in hint.split_whitespace() {
-            let length = word.chars().count();
-            if width > 5 {
-                if width + 1 + length > 72 {
-                    output.push_str("\n     ");
-                    width = 5;
-                } else {
-                    output.push(' ');
-                    width += 1;
-                }
-            }
-            output.push_str(word);
-            width += length;
+#[derive(Debug)]
+pub struct StatusLine {
+    text: String,
+    literals: Vec<std::ops::Range<usize>>,
+}
+
+impl From<String> for StatusLine {
+    fn from(text: String) -> Self {
+        Self {
+            text,
+            literals: Vec::new(),
         }
     }
+}
+
+impl From<&str> for StatusLine {
+    fn from(text: &str) -> Self {
+        text.to_string().into()
+    }
+}
+
+impl From<&String> for StatusLine {
+    fn from(text: &String) -> Self {
+        text.as_str().into()
+    }
+}
+
+impl StatusLine {
+    /// Keep a known literal argument intact wherever it occurs in the advice.
+    pub fn literal(mut self, literal: &str) -> Self {
+        if !literal.is_empty() {
+            if let Some(start) = self.text.find('\n').map(|at| at + 1) {
+                self.literals.extend(
+                    self.text[start..]
+                        .match_indices(literal)
+                        .map(|(at, _)| start + at..start + at + literal.len()),
+                );
+                self.literals.sort_by_key(|range| range.start);
+                let mut merged: Vec<std::ops::Range<usize>> = Vec::new();
+                for range in self.literals {
+                    if let Some(last) = merged.last_mut().filter(|last| range.start <= last.end) {
+                        last.end = last.end.max(range.end);
+                    } else {
+                        merged.push(range);
+                    }
+                }
+                self.literals = merged;
+            }
+        }
+        self
+    }
+}
+
+fn column_after(text: &str, mut column: usize) -> usize {
+    use unicode_width::UnicodeWidthStr;
+    for (line_index, line) in text.split('\n').enumerate() {
+        if line_index > 0 {
+            column = 0;
+        }
+        for (tab_index, part) in line.split('\t').enumerate() {
+            if tab_index > 0 {
+                column += 8 - column % 8;
+            }
+            column += part.width();
+        }
+    }
+    column
+}
+
+/// A newline separates the fact from its advice. Only unprotected spaces
+/// can become line breaks; literal arguments retain their original bytes.
+pub fn status_message(marker: &str, message: impl Into<StatusLine>) -> String {
+    let message = message.into();
+    let text = &message.text;
+    let Some(fact_end) = text.find('\n') else {
+        return format!("{marker:5}{text}");
+    };
+    let mut output = format!("{marker:5}{}\n     ", &text[..fact_end]);
+    let mut at = fact_end + 1;
+    let mut column = 5;
+    let mut has_content = false;
+    let mut spaces = 0;
+    let mut literals = message.literals.iter().peekable();
+    while at < text.len() {
+        while literals.peek().is_some_and(|range| range.end <= at) {
+            literals.next();
+        }
+        if literals.peek().is_none_or(|range| range.start != at) {
+            match text.as_bytes()[at] {
+                b' ' => {
+                    spaces += 1;
+                    at += 1;
+                    continue;
+                }
+                b'\n' => {
+                    output.extend(std::iter::repeat_n(' ', spaces));
+                    spaces = 0;
+                    output.push_str("\n     ");
+                    column = 5;
+                    has_content = false;
+                    at += 1;
+                    continue;
+                }
+                _ => {}
+            }
+        }
+        let start = at;
+        while at < text.len() {
+            if let Some(range) = literals.peek().filter(|range| range.start == at) {
+                at = range.end;
+                literals.next();
+            } else if matches!(text.as_bytes()[at], b' ' | b'\n') {
+                break;
+            } else {
+                at += 1;
+            }
+        }
+        let word = &text[start..at];
+        let first_line = word.split('\n').next().unwrap_or_default();
+        if spaces > 0 && has_content && column_after(first_line, column + spaces) > 72 {
+            output.push_str("\n     ");
+            column = 5;
+            spaces -= 1;
+        }
+        output.extend(std::iter::repeat_n(' ', spaces));
+        column = column_after(word, column + spaces);
+        spaces = 0;
+        output.push_str(word);
+        has_content = !word.ends_with('\n');
+    }
+    output.extend(std::iter::repeat_n(' ', spaces));
     output
 }
 
-pub fn log_ok(message: impl AsRef<str>) {
-    say(status_message("ok", message.as_ref()));
+pub fn log_ok(message: impl Into<StatusLine>) {
+    say(status_message("ok", message));
 }
 
-pub fn log_step(message: impl AsRef<str>) {
-    say(status_message("===", message.as_ref()));
+pub fn log_step(message: impl Into<StatusLine>) {
+    say(status_message("===", message));
 }
 
-pub fn log_warn(message: impl AsRef<str>) {
-    eprint_line(&status_message("??", message.as_ref()));
+pub fn log_warn(message: impl Into<StatusLine>) {
+    eprint_line(&status_message("??", message));
 }
 
-pub fn log_err(message: impl AsRef<str>) {
-    eprint_line(&status_message("!!", message.as_ref()));
+pub fn log_err(message: impl Into<StatusLine>) {
+    eprint_line(&status_message("!!", message));
 }
 
 /// Prints text to stderr as it is.
@@ -437,6 +545,65 @@ pub fn git_merged_output(args: &[&str]) -> (bool, String) {
 mod tests {
 
     #[test]
+    fn status_preserves_original_spaces_tabs_and_nonbreaking_spaces() {
+        let hint = "keep  both\tand\u{a0}these spaces";
+        assert_eq!(
+            status_message("!!", format!("fact\n{hint}")),
+            format!("!!   fact\n     {hint}")
+        );
+        let prefix = "x".repeat(65);
+        assert_eq!(
+            status_message("ok", format!("fact\n{prefix}  next")),
+            format!("ok   fact\n     {prefix}\n      next")
+        );
+    }
+
+    #[test]
+    fn status_never_changes_spaces_or_newlines_inside_literal_arguments() {
+        let literal = shell_quote("subject:  {command}\n\n  body\t{path}");
+        let message = StatusLine::from(format!(
+            "fact\nresume with --message-template {literal} next"
+        ))
+        .literal(&literal);
+        assert!(status_message("!!", message).contains(&literal));
+        let url = shell_quote(&format!("/tmp/{}  upstream.git", "x".repeat(70)));
+        let message = StatusLine::from(format!("fact\nuse {url} next")).literal(&url);
+        assert_eq!(
+            status_message("!!", message),
+            format!("!!   fact\n     use\n     {url}\n     next")
+        );
+    }
+
+    #[test]
+    fn status_protects_repeated_literals_and_merges_overlapping_spans() {
+        let literal = "some  literal value";
+        let message = StatusLine::from(format!("fact\n{literal} and {literal}"))
+            .literal("literal value")
+            .literal(literal)
+            .literal("");
+        assert_eq!(
+            status_message("!!", message),
+            format!("!!   fact\n     {literal} and {literal}")
+        );
+    }
+
+    #[test]
+    fn status_wraps_by_terminal_columns_for_wide_and_combining_characters() {
+        let prefix = "x".repeat(34);
+        let wide = "漢".repeat(18);
+        assert_eq!(
+            status_message("ok", format!("fact\n{prefix} {wide}")),
+            format!("ok   fact\n     {prefix}\n     {wide}")
+        );
+        let prefix = "x".repeat(35);
+        let combining = "e\u{301}".repeat(30);
+        assert_eq!(
+            status_message("ok", format!("fact\n{prefix} {combining} end")),
+            format!("ok   fact\n     {prefix} {combining}\n     end")
+        );
+    }
+
+    #[test]
     fn status_keeps_facts_and_literal_dash_separators_on_one_line() {
         let fact = "vendor/a: upstream 'a -- b' has no branch";
         assert_eq!(status_message("!!", fact), format!("!!   {fact}"));
@@ -460,12 +627,12 @@ mod tests {
     fn status_counts_characters_and_keeps_long_words_whole() {
         let word = "é".repeat(67);
         assert_eq!(
-            status_message("===", &format!("fact\n{word} next")),
+            status_message("===", format!("fact\n{word} next")),
             format!("===  fact\n     {word}\n     next")
         );
         let url = "x".repeat(80);
         assert_eq!(
-            status_message("ok", &format!("fact\n{url} next")),
+            status_message("ok", format!("fact\n{url} next")),
             format!("ok   fact\n     {url}\n     next")
         );
     }

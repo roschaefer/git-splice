@@ -67,10 +67,10 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
         return die(format!("{path}: can't reach {url}"));
     };
     if refs.iter().any(|name| name.starts_with("refs/heads/")) {
-        return die(format!(
+        return die(StatusLine::from(format!(
             "{url} has commits already\nto combine them with {path}, use 'git splice clone --merge {}'",
             shell_args(&[&url, &path])
-        ));
+        )).literal(&shell_quote(&url)));
     }
     if !refs.is_empty() {
         return die(format!(

@@ -32,7 +32,7 @@ ok   vendor/a: cloned bde4164 from the submodule
      pull brings in nothing and push refuses on main until it follows a
      branch: git config --file vendor/a/.splice --unset
      upstream.origin.default-pin
-===  vendor/a: the submodule's repository stays in /tmp/nix-shell.iSiIVS/execution.MuGu9j/README.md/monorepo/.git/modules/vendor/a
+===  vendor/a: the submodule's repository stays in .*/monorepo/\.git/modules/vendor/a (regex)
      remove it once you don't need it
 ```
 
