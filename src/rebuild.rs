@@ -204,7 +204,7 @@ fn refuse_shallow_start(name: &str, commit: &str) -> Res<()> {
                 short(commit)
             ))
             .hint("fetch the whole history:")
-            .command(["git", "fetch", "--unshallow"]),
+            .command(cmd(["git", "fetch", "--unshallow"])),
         );
     }
     Ok(())
@@ -811,7 +811,7 @@ impl Repo<'_> {
                     // A splice inside this one may be what failed: its message
                     // is already this one's.
                     Fail::Said(message) => message,
-                    Fail::Unfetched => Status::new(format!("{child}: can't be rebuilt here, and the rebuild of the splice around it records it")).hint("to fetch what it needs:").command_on(["git", "splice", "fetch"], [child]),
+                    Fail::Unfetched => Status::new(format!("{child}: can't be rebuilt here, and the rebuild of the splice around it records it")).hint("to fetch what it needs:").command(cmd(["git", "splice", "fetch"]).operands([child])),
                     _ => Status::new(format!(
                         "{child}: can't be rebuilt here, and the rebuild of the splice around it records it"
                     )),
@@ -1091,7 +1091,7 @@ impl Repo<'_> {
                         short(&lineage.synced)
                     ))
                     .hint("to fetch it:")
-                    .command_on(["git", "splice", "fetch"], [name]),
+                    .command(cmd(["git", "splice", "fetch"]).operands([name])),
                 );
                 return Err(Fail::Unfetched);
             }

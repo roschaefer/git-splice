@@ -113,36 +113,9 @@ impl Status {
         self
     }
 
-    /// A command to run, each word quoted as a shell needs it, except one
-    /// with a <placeholder> to fill in.
-    pub fn command<S: AsRef<str>>(self, words: impl IntoIterator<Item = S>) -> Self {
-        self.command_on(words, std::iter::empty::<&str>())
-    }
-
-    /// A command on <operands>, e.g. paths, after "--" if one of them reads
-    /// as an option.
-    pub fn command_on<S: AsRef<str>, T: AsRef<str>>(
-        self,
-        words: impl IntoIterator<Item = S>,
-        operands: impl IntoIterator<Item = T>,
-    ) -> Self {
-        let quote = |word: &str| {
-            if word.contains('<') && word.contains('>') {
-                word.to_string()
-            } else {
-                shell_quote(word)
-            }
-        };
-        let mut line: Vec<String> = words.into_iter().map(|word| quote(word.as_ref())).collect();
-        let operands: Vec<String> = operands
-            .into_iter()
-            .map(|o| o.as_ref().to_string())
-            .collect();
-        if operands.iter().any(|operand| operand.starts_with('-')) {
-            line.push("--".to_string());
-        }
-        line.extend(operands.iter().map(|operand| quote(operand)));
-        self.line(line.join(" "))
+    /// A command to run, on a line of its own.
+    pub fn command(self, command: Cmd) -> Self {
+        self.line(command.words.join(" "))
     }
 
     /// A line to copy as it is, e.g. one to add to a file.
@@ -171,6 +144,43 @@ impl Status {
             text.push_str(hint);
         }
         text
+    }
+}
+
+/// A command a hint suggests: each word quoted as a shell needs it, except
+/// a placeholder for the reader to fill in.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Cmd {
+    words: Vec<String>,
+}
+
+pub fn cmd<S: AsRef<str>>(words: impl IntoIterator<Item = S>) -> Cmd {
+    Cmd { words: Vec::new() }.args(words)
+}
+
+impl Cmd {
+    pub fn args<S: AsRef<str>>(mut self, words: impl IntoIterator<Item = S>) -> Self {
+        self.words
+            .extend(words.into_iter().map(|word| shell_quote(word.as_ref())));
+        self
+    }
+
+    /// A word for the reader to fill in, e.g. "<name>", printed as it is.
+    pub fn fill_in(mut self, placeholder: &'static str) -> Self {
+        self.words.push(placeholder.to_string());
+        self
+    }
+
+    /// <operands>, e.g. paths, after "--" if one of them reads as an option.
+    pub fn operands<S: AsRef<str>>(mut self, operands: impl IntoIterator<Item = S>) -> Self {
+        let operands: Vec<String> = operands
+            .into_iter()
+            .map(|operand| operand.as_ref().to_string())
+            .collect();
+        if operands.iter().any(|operand| operand.starts_with('-')) {
+            self.words.push("--".to_string());
+        }
+        self.args(operands)
     }
 }
 
@@ -592,33 +602,50 @@ mod tests {
     }
 
     #[test]
-    fn status_puts_a_command_on_a_line_of_its_own_and_quotes_its_words_but_not_placeholders() {
-        let template = "subject:  it's {command}\n\n  body";
+    fn status_puts_a_command_on_a_line_of_its_own_and_quotes_every_word_but_a_placeholder() {
+        let template = "chore(<scope>):  it's {command}\n\n  body";
         let message = Status::new("fact")
             .hint("to follow a branch again:")
-            .command([
+            .command(
+                cmd(["git", "config", "--file", "vendor/pkg b/.splice"])
+                    .fill_in("upstream.<name>.default-pin")
+                    .fill_in("<branch>"),
+            )
+            .command(cmd([
                 "git",
-                "config",
-                "--file",
-                "vendor/pkg b/.splice",
-                "upstream.<name>.default-pin",
-                "<branch>",
-            ])
-            .command(["git", "splice", "pull", "--message-template", template]);
+                "splice",
+                "pull",
+                "--message-template",
+                template,
+                "v<1>",
+            ]));
         assert_eq!(
             status_message("!!", message),
             format!(
-                "!!   fact\n     to follow a branch again:\n     git config --file 'vendor/pkg b/.splice' upstream.<name>.default-pin <branch>\n     git splice pull --message-template {}",
+                "!!   fact\n     to follow a branch again:\n     git config --file 'vendor/pkg b/.splice' upstream.<name>.default-pin <branch>\n     git splice pull --message-template {} 'v<1>'",
                 shell_quote(template)
             )
         );
     }
 
     #[test]
+    fn status_quotes_each_word_of_a_command_once() {
+        let message = Status::new("fact").command(
+            cmd(["git", "splice", "merge"])
+                .args(["--branch", "feat/a&b"])
+                .operands(["vendor/a"]),
+        );
+        assert_eq!(
+            status_message("!!", message),
+            "!!   fact\n     git splice merge --branch 'feat/a&b' vendor/a"
+        );
+    }
+
+    #[test]
     fn status_puts_dash_dash_before_the_operands_of_a_command_when_one_reads_as_an_option() {
         let message = Status::new("fact")
-            .command_on(["git", "splice", "fetch"], ["vendor/a"])
-            .command_on(["git", "splice", "fetch"], ["vendor/a", "-b"]);
+            .command(cmd(["git", "splice", "fetch"]).operands(["vendor/a"]))
+            .command(cmd(["git", "splice", "fetch"]).operands(["vendor/a", "-b"]));
         assert_eq!(
             status_message("ok", message),
             "ok   fact\n     git splice fetch vendor/a\n     git splice fetch -- vendor/a -b"
@@ -648,7 +675,7 @@ mod tests {
     fn status_joins_its_hints_on_one_line_for_output_without_lines_of_its_own() {
         let message = Status::new("fact")
             .hint("fix it:")
-            .command(["git", "commit"]);
+            .command(cmd(["git", "commit"]));
         assert_eq!(message.joined("; "), "fact; fix it: git commit");
         assert_eq!(Status::new("fact").joined("; "), "fact");
     }

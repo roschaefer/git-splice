@@ -68,9 +68,9 @@ impl Repo<'_> {
         }
         let c = self.classify_splice(path, branch)?;
         let label = c.upstream_label.clone();
-        let selection = self.selection_options(path);
+        let selection = self.selection_words(path);
         if c.target.kind != TargetKind::Branch {
-            return fail(Status::new(format!("{path}: pinned at {}", c.target.description())).hint(format!("a {} isn't pushed to: push from a feature branch, or follow a branch again:", c.target.kind_name())).command(["git", "config", "--file", &format!("{path}/{STATE_FILE}"), "--unset", &format!("upstream.{}.default-pin", self.name_of(path))]));
+            return fail(Status::new(format!("{path}: pinned at {}", c.target.description())).hint(format!("a {} isn't pushed to: push from a feature branch, or follow a branch again:", c.target.kind_name())).command(cmd(["git", "config", "--file", &format!("{path}/{STATE_FILE}"), "--unset", &format!("upstream.{}.default-pin", self.name_of(path))])));
         }
         let mut rebuilt = c.rebuilt.clone();
         let mut without_synced = false;
@@ -112,9 +112,10 @@ impl Repo<'_> {
                 log_ok(
                     Status::new(format!("{path}: nothing to push (upstream is ahead)"))
                         .hint("to bring it in:")
-                        .command_on(
-                            format!("git splice pull {selection}").split_whitespace(),
-                            [path],
+                        .command(
+                            cmd(["git", "splice", "pull"])
+                                .args(&selection)
+                                .operands([path]),
                         ),
                 );
                 return Ok(None);
@@ -275,8 +276,8 @@ impl Repo<'_> {
         let rebuilt = &prepared.rebuilt_commit;
         let url = &prepared.url;
         let label = &prepared.label;
-        let option = self.upstream_option(path);
-        let selection = self.selection_options(path);
+        let option = self.upstream_words(path);
+        let selection = self.selection_words(path);
         let refspec = format!("{rebuilt}:refs/heads/{}", prepared.branch);
         let lease_option = prepared.lease.as_ref().map(|expected| {
             format!(
@@ -317,9 +318,10 @@ impl Repo<'_> {
                     "{path}: pushed, but couldn't record it in {fetched}"
                 ))
                 .hint("to record it:")
-                .command_on(
-                    format!("git splice fetch {option}").split_whitespace(),
-                    [path],
+                .command(
+                    cmd(["git", "splice", "fetch"])
+                        .args(&option)
+                        .operands([path]),
                 ),
             );
         }
@@ -345,7 +347,7 @@ impl Repo<'_> {
     /// was given and the monorepo's rebuild isn't that commit already. Also
     /// after a retry that finds it upstream: the earlier push may have gone
     /// through without its reminder.
-    fn remind_pull(&mut self, path: &str, selection: &str) -> Res<()> {
+    fn remind_pull(&mut self, path: &str, selection: &[String]) -> Res<()> {
         let Some(given) = self.context.supplied_rebuilds.get(path).cloned() else {
             return Ok(());
         };
@@ -403,9 +405,10 @@ impl Repo<'_> {
                     short(&synced)
                 ))
                 .hint("to fetch it:")
-                .command_on(
-                    format!("git splice fetch {}", self.upstream_option(path)).split_whitespace(),
-                    [path],
+                .command(
+                    cmd(["git", "splice", "fetch"])
+                        .args(self.upstream_words(path))
+                        .operands([path]),
                 ));
             }
             if !is_ancestor(&synced, &rebuilt) {
@@ -426,16 +429,17 @@ impl Repo<'_> {
 
 /// The monorepo's record names another commit than <pushed>, and a push
 /// writes nothing to the monorepo: the bump records <pushed>.
-fn remind_bump(path: &str, selection: &str, pushed: &str) {
+fn remind_bump(path: &str, selection: &[String], pushed: &str) {
     log_warn(
         Status::new(format!(
-            "{path}: run 'git splice pull --bump {selection}{}' before the next change to it",
-            shell_path(path)
-        ))
-        .hint(format!(
-            "that records {} as the synced commit",
+            "{path}: record {} as the synced commit before the next change to it",
             short(pushed)
-        )),
+        ))
+        .command(
+            cmd(["git", "splice", "pull", "--bump"])
+                .args(selection)
+                .operands([path]),
+        ),
     );
 }
 

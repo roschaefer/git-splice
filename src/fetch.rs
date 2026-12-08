@@ -200,12 +200,12 @@ fn fetch_shared_upstream(
                     short(new)
                 ))
                 .hint(format!("kept {}; to take the new one:", short(old)))
-                .command([
+                .command(cmd([
                     "git",
                     "update-ref",
                     &format!("refs/splices/{key}/tags/{}", member.tag),
                     new,
-                ]),
+                ])),
             ));
         }
         reports.push((

@@ -168,9 +168,10 @@ impl Repo<'_> {
     pub fn missing_synced_message(&self, path: &str, synced: &str) -> Status {
         Status::new(format!("synced commit {} isn't here", short(synced)))
             .hint("fetch it, or check that upstream has it:")
-            .command_on(
-                format!("git splice fetch {}", self.upstream_option(path)).split_whitespace(),
-                [path],
+            .command(
+                cmd(["git", "splice", "fetch"])
+                    .args(self.upstream_words(path))
+                    .operands([path]),
             )
     }
 
@@ -426,9 +427,9 @@ pub fn splice_in(
         log_err(
             Status::new(format!("{path}: conflict"))
                 .hint("resolve it, then:")
-                .command(["git", "commit"])
+                .command(cmd(["git", "commit"]))
                 .hint("or to give up:")
-                .command(["git", "cherry-pick", "--abort"]),
+                .command(cmd(["git", "cherry-pick", "--abort"])),
         );
     }
     Err(Fail::Soft)

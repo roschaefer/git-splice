@@ -111,8 +111,8 @@ impl PullProgress {
                 return die(Status::new(format!(
                     "a 'pull --rebase --recursive' is under way for '{branch}'"
                 ))
-                .hint("re-run it, or to give up:")
-                .command(["git", "switch", branch]));
+                .hint("re-run it to go on; to give up:")
+                .command(cmd(["git", "switch", branch])));
             }
             repo.monorepo_branch = branch.clone();
         }
@@ -261,10 +261,10 @@ impl PullProgress {
                         "{path}: not pulled, since {failed} below it wasn't fetched"
                     ))
                     .hint("to merge what was fetched anyway:")
-                    .command_on(
-                        format!("git splice merge {}", repo.selection_options(path))
-                            .split_whitespace(),
-                        [path],
+                    .command(
+                        cmd(["git", "splice", "merge"])
+                            .args(repo.selection_words(path))
+                            .operands([path]),
                     ),
                 ),
             }
@@ -345,8 +345,8 @@ impl PullProgress {
                 Status::new(format!(
                     "The pulls are on a detached HEAD, '{branch}' is as it was"
                 ))
-                .hint("re-run pull to go on, or to give up:")
-                .command(["git", "switch", branch]),
+                .hint("re-run pull to go on; to give up:")
+                .command(cmd(["git", "switch", branch])),
             );
         }
         Ok(())
@@ -474,9 +474,9 @@ fn replay_own_commits(branch: &str) -> Res<bool> {
             log_err(
                 Status::new("conflict while rebasing onto the pull")
                     .hint("resolve it, then:")
-                    .command(["git", "rebase", "--continue"])
+                    .command(cmd(["git", "rebase", "--continue"]))
                     .hint("or to give up:")
-                    .command(["git", "rebase", "--abort"]),
+                    .command(cmd(["git", "rebase", "--abort"])),
             );
             return Ok(false);
         }

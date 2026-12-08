@@ -55,7 +55,7 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
     if folder_tree("HEAD", &path).is_none() {
         return die(Status::new(format!("{path}: no committed folder here"))
             .hint("to splice in an existing repository, use:")
-            .command(["git", "splice", "clone"]));
+            .command(cmd(["git", "splice", "clone"])));
     }
     let state_file = format!("{path}/{STATE_FILE}");
     if std::fs::symlink_metadata(&state_file).is_ok() {
@@ -70,7 +70,7 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
     if refs.iter().any(|name| name.starts_with("refs/heads/")) {
         return die(Status::new(format!("{url} has commits already"))
             .hint(format!("to combine them with {path}, use:"))
-            .command_on(["git", "splice", "clone", "--merge"], [&url, &path]));
+            .command(cmd(["git", "splice", "clone", "--merge"]).operands([&url, &path])));
     }
     if !refs.is_empty() {
         return die(Status::new(no_branches_but(&url, &refs))
@@ -174,7 +174,7 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
     log_ok(
         Status::new(format!("{path}: initialized"))
             .hint("to publish it:")
-            .command_on(["git", "splice", "push"], [&path]),
+            .command(cmd(["git", "splice", "push"]).operands([&path])),
     );
     for (inner, name, branch) in &kept {
         log_ok(format!(

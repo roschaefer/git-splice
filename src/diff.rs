@@ -9,7 +9,7 @@ pub const USAGE: &str = include_str!("usage/diff.txt");
 
 fn diff_one(repo: &mut Repo, path: &str, branch: &str) -> Res<()> {
     let c = repo.classify_splice(path, branch)?;
-    let option = repo.upstream_option(path);
+    let option = repo.upstream_words(path);
     let mut old_tree = None;
     match c.state {
         State::UpToDate | State::Pull => return Ok(()),
@@ -31,9 +31,10 @@ fn diff_one(repo: &mut Repo, path: &str, branch: &str) -> Res<()> {
             return fail(
                 Status::new(format!("{path}: {} isn't here", c.target.description()))
                     .hint("fetch it, or check that upstream has it:")
-                    .command_on(
-                        format!("git splice fetch {option}").split_whitespace(),
-                        [path],
+                    .command(
+                        cmd(["git", "splice", "fetch"])
+                            .args(&option)
+                            .operands([path]),
                     ),
             );
         }

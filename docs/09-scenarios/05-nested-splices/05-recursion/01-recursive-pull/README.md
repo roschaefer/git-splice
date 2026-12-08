@@ -108,7 +108,9 @@ CONFLICT (content): Merge conflict in vendor/a/file.txt
 !!   vendor/a: pull failed
 ok   vendor/a/e fetched
 !!   Not pulled yet: vendor/a/b vendor/a/b/c vendor/a/d
-     resolve the conflict, run 'git commit', then re-run pull
+     resolve the conflict, then:
+     git commit
+     and re-run pull
 !!   Failed: vendor/a
 [1]
 ```
@@ -153,7 +155,9 @@ CONFLICT (content): Merge conflict in vendor/a/b/c/file.txt
      git cherry-pick --abort
 !!   vendor/a/b/c: pull failed
 !!   Not pulled yet: vendor/a/d vendor/a/e
-     resolve the conflict, run 'git commit', then re-run pull
+     resolve the conflict, then:
+     git commit
+     and re-run pull
 !!   Failed: vendor/a/b/c
 [1]
 ```

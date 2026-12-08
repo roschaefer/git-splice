@@ -1845,7 +1845,7 @@ commit_m1() {
   run splice pull --recursive vendor/a
   [ "$status" -ne 0 ]
   [[ "$output" == *"a 'pull --rebase --recursive' is under way for 'main'
-     re-run it, or to give up:
+     re-run it to go on; to give up:
      git switch main"* ]]
 }
 

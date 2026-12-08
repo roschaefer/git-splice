@@ -20,12 +20,18 @@ fn rename_upstream_key(repo: &mut Repo, old: &str, new: &str) -> Res<()> {
     if repo.url_for_key(old).is_none() {
         return die(Status::new(format!("key '{old}' is gone"))
             .hint("run it again:")
-            .command(["git", "splice", "key"]));
+            .command(cmd(["git", "splice", "key"])));
     }
     if repo.key_taken(new)? {
         return die(Status::new(format!("key '{new}' is taken"))
             .hint("to list the keys:")
-            .command(["git", "config", "--local", "--get-regexp", r"^splice\."]));
+            .command(cmd([
+                "git",
+                "config",
+                "--local",
+                "--get-regexp",
+                r"^splice\.",
+            ])));
     }
     let Some(refs) = git(&[
         "for-each-ref",
@@ -57,7 +63,7 @@ fn rename_upstream_key(repo: &mut Repo, old: &str, new: &str) -> Res<()> {
     ])
     .ok()
     {
-        return die(Status::new(format!("moved the refs to refs/splices/{new}/, but couldn't rename splice.{old} in the repository's config")).hint("rename it by hand:").command(["git", "config", "--local", "--rename-section", &format!("splice.{old}"), &format!("splice.{new}")]));
+        return die(Status::new(format!("moved the refs to refs/splices/{new}/, but couldn't rename splice.{old} in the repository's config")).hint("rename it by hand:").command(cmd(["git", "config", "--local", "--rename-section", &format!("splice.{old}"), &format!("splice.{new}")])));
     }
     // In every upstream branch tracked on a monorepo branch.
     let tracked = git(&["config", "--local", "--get-regexp", r"^branch\..*\.splice$"])
@@ -86,7 +92,7 @@ fn rename_upstream_key(repo: &mut Repo, old: &str, new: &str) -> Res<()> {
             return die(
                 Status::new(format!("couldn't rename key '{old}' in {name}"))
                     .hint("rename it by hand:")
-                    .command([
+                    .command(cmd([
                         "git",
                         "config",
                         "--local",
@@ -95,7 +101,7 @@ fn rename_upstream_key(repo: &mut Repo, old: &str, new: &str) -> Res<()> {
                         name,
                         &renamed,
                         value,
-                    ]),
+                    ])),
             );
         }
     }
@@ -116,7 +122,7 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
     if key.is_empty() {
         return die(Status::new(format!("{path}: its upstream has no key yet"))
             .hint("to record one:")
-            .command_on(["git", "splice", "fetch"], [&path]));
+            .command(cmd(["git", "splice", "fetch"]).operands([&path])));
     }
     if new.is_empty() {
         say(&key);

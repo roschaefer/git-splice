@@ -309,9 +309,11 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
     repo.open()?;
     if repo.all_paths.is_empty() && repo.args.paths.is_empty() {
         log_ok(
-            Status::new("no splices")
-                .hint("to add one:")
-                .command(["git", "splice", "clone", "<url>", "<path>"]),
+            Status::new("no splices").hint("to add one:").command(
+                cmd(["git", "splice", "clone"])
+                    .fill_in("<url>")
+                    .fill_in("<path>"),
+            ),
         );
         return Ok(0);
     }

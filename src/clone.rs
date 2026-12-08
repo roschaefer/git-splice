@@ -120,7 +120,7 @@ impl Repo<'_> {
             }
             return die(Status::new(format!("{url} has no branches yet"))
                 .hint(format!("to publish {path} there, use:"))
-                .command_on(["git", "splice", "init"], [path, url]));
+                .command(cmd(["git", "splice", "init"]).operands([path, url])));
         }
         let symref = git(&["ls-remote", "--symref", "--", url, "HEAD"])
             .q()
@@ -189,10 +189,10 @@ impl Repo<'_> {
         if self.monorepo_default_branch().is_empty() {
             match &follows {
                 Follows::Commit { .. } => {
-                    return die(Status::new(format!("{path}: the submodule stays at {}, and a pin applies on the monorepo's default branch, which can't be determined", short(commit))).hint("set it, then re-run:").command(["git", "config", "init.defaultBranch", "<branch>"]).hint("or:").command(["git", "remote", "set-head", "origin", "--auto"]));
+                    return die(Status::new(format!("{path}: the submodule stays at {}, and a pin applies on the monorepo's default branch, which can't be determined", short(commit))).hint("set it, then re-run:").command(cmd(["git", "config", "init.defaultBranch"]).fill_in("<branch>")).hint("or:").command(cmd(["git", "remote", "set-head", "origin", "--auto"])));
                 }
                 Follows::Branch(branch) => {
-                    return die(Status::new(format!("{path}: the submodule follows '{branch}', and a default-branch applies on the monorepo's default branch, which can't be determined")).hint("set it, then re-run:").command(["git", "config", "init.defaultBranch", "<branch>"]).hint("or:").command(["git", "remote", "set-head", "origin", "--auto"]));
+                    return die(Status::new(format!("{path}: the submodule follows '{branch}', and a default-branch applies on the monorepo's default branch, which can't be determined")).hint("set it, then re-run:").command(cmd(["git", "config", "init.defaultBranch"]).fill_in("<branch>")).hint("or:").command(cmd(["git", "remote", "set-head", "origin", "--auto"])));
                 }
                 Follows::Usual => {}
             }
@@ -582,7 +582,7 @@ fn clone_url(repo: &mut Repo, merge: bool) -> Res<i32> {
     if is_submodule("HEAD", &path) {
         return die(Status::new(format!("{path} is a submodule"))
             .hint("to turn it into a splice:")
-            .command_on(["git", "splice", "clone", "--from-submodule"], [&path]));
+            .command(cmd(["git", "splice", "clone", "--from-submodule"]).operands([&path])));
     }
     if git(&["cat-file", "-e", &format!("HEAD:{path}")]).q().ok()
         && folder_tree("HEAD", &path).is_none()
@@ -915,14 +915,14 @@ fn clone_from_submodule(repo: &mut Repo, path: &str, recursive: bool) -> Res<i32
                 "pull brings in nothing and push refuses on {} until it follows a branch:",
                 repo.monorepo_default_branch()
             ))
-            .command([
+            .command(cmd([
                 "git",
                 "config",
                 "--file",
                 &state_file,
                 "--unset",
                 &format!("upstream.{DEFAULT_UPSTREAM}.default-pin"),
-            ]),
+            ])),
         );
     }
     if let Some(gitdir) = &gitdir {
@@ -940,7 +940,7 @@ fn clone_from_submodule(repo: &mut Repo, path: &str, recursive: bool) -> Res<i32
                 path.strip_prefix(&format!("{above}/")).unwrap_or(&path)
             ))
             .hint("to turn it into a splice there too:")
-            .command_on(["git", "splice", "push"], [above]),
+            .command(cmd(["git", "splice", "push"]).operands([above])),
         );
     }
     if !recursive {
@@ -985,11 +985,13 @@ fn clone_from_submodule(repo: &mut Repo, path: &str, recursive: bool) -> Res<i32
             .hint(format!(
                 "{path} and what was converted before stay; fix the above, then run:"
             ))
-            .command_on(
-                ["git", "splice", "clone", "--from-submodule", "--recursive"]
-                    .into_iter()
-                    .chain(template),
-                [sub],
+            .command(
+                cmd(
+                    ["git", "splice", "clone", "--from-submodule", "--recursive"]
+                        .into_iter()
+                        .chain(template),
+                )
+                .operands([sub]),
             ));
     }
     Ok(0)

@@ -64,8 +64,8 @@ ok   vendor/a fetched
 ```scrut
 $ git splice push --force vendor/a
 ok   vendor/a: pushed 8b786b7 to main
-??   vendor/a: run 'git splice pull --bump vendor/a' before the next change to it
-     that records 8b786b7 as the synced commit
+??   vendor/a: record 8b786b7 as the synced commit before the next change to it
+     git splice pull --bump vendor/a
 ```
 
 `pull --bump` fetches first, still asking for *k*, then records the

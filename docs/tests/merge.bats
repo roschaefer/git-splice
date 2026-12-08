@@ -426,8 +426,9 @@ a: add vendor/a" ]
   run splice merge --rebase --all
   [ "$status" -eq 1 ]
   [[ "$output" == *"!!   Not merged yet: vendor/b
-     resolve the conflict, run 'git rebase --continue', then re-run
-     merge"* ]]
+     resolve the conflict, then:
+     git rebase --continue
+     and re-run merge"* ]]
 }
 
 @test "merge --rebase: refuses a splice that init made and push published, which has no synced commit to rebase onto" {

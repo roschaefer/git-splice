@@ -105,9 +105,11 @@ CONFLICT (content): Merge conflict in vendor/a/b/c/file.txt
      git cherry-pick --abort
 !!   vendor/a/b/c: pull failed
 !!   Not pulled yet: vendor/a/d
-     resolve the conflict, run 'git commit', then re-run pull
+     resolve the conflict, then:
+     git commit
+     and re-run pull
 !!   The pulls are on a detached HEAD, 'main' is as it was
-     re-run pull to go on, or to give up:
+     re-run pull to go on; to give up:
      git switch main
 !!   Failed: vendor/a/b/c
 [1]
@@ -138,7 +140,7 @@ ok   vendor/a: 4 pulls made one commit, 0c8813b
 !!   --exec stopped pull at after-fold, what it did so far stays
      re-run pull to go on
 !!   The pulls are on a detached HEAD, 'main' is as it was
-     re-run pull to go on, or to give up:
+     re-run pull to go on; to give up:
      git switch main
 [1]
 ```
