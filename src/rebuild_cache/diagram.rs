@@ -6,8 +6,8 @@ use crate::test_support::git;
 
 impl RebuildCache {
     /// What the cache holds, a line per entry, with each id as <name> has
-    /// it: the walks' steps kept in the file, then the rebuilds and published
-    /// trees kept in memory.
+    /// it: the walks' steps kept in the file, then the rebuilds, published
+    /// trees and last nested rebuilds kept in memory.
     pub(crate) fn diagram(&self, name: impl Fn(&str) -> String) -> String {
         let name = |id: &str| {
             if id.is_empty() {
@@ -66,6 +66,19 @@ impl RebuildCache {
                 )
             })
             .collect();
+        let nested_rebuilds: Vec<String> = self
+            .nested_rebuilds
+            .iter()
+            .map(|(path, last)| {
+                format!(
+                    "  {path} at {}{}, last synced at {} -> {}",
+                    name(&last.at),
+                    without(last.without_synced),
+                    name(&last.last_sync),
+                    name(last.rebuilt.as_deref().unwrap_or_default())
+                )
+            })
+            .collect();
         let section = |title: &str, mut lines: Vec<String>| {
             lines.sort();
             if lines.is_empty() {
@@ -77,6 +90,7 @@ impl RebuildCache {
             section("walks' last steps, in the file:", steps),
             section("rebuilds, in memory:", rebuilds),
             section("published trees, in memory:", published_trees),
+            section("last nested rebuilds, in memory:", nested_rebuilds),
         ]
         .join("\n")
     }

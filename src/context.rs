@@ -48,7 +48,8 @@ impl ExecutionContext {
         self.forget_rebuilds();
     }
 
-    /// Forgets the rebuilds kept so far: a fetch or push can change them.
+    /// Forgets the rebuilds kept so far: a fetch, a push, or a commit made
+    /// again can change them.
     pub(crate) fn forget_rebuilds(&mut self) {
         if let Some(cache) = &mut self.rebuild_cache {
             cache.forget_rebuilds();
@@ -166,7 +167,9 @@ published trees, in memory:
   vendor/a at "change b": {b/.splice: records -, b/file: two, file: one} -> {b/.splice: records B(change b), b/file: two, file: one}, splices inside
   vendor/a at "mount": {b/.splice: records -, b/file: one, file: one} -> {b/.splice: records B(mount), b/file: one, file: one}, splices inside
   vendor/a/b at "change b": {file: two} -> {file: two}
-  vendor/a/b at "mount": {file: one} -> {file: one}"#,
+  vendor/a/b at "mount": {file: one} -> {file: one}
+last nested rebuilds, in memory:
+  vendor/a/b at "change b", last synced at "mount" -> B(change b)"#,
             );
 
             repo.select_paths(Kind::Overview, "fetch").unwrap();
@@ -177,6 +180,8 @@ published trees, in memory:
 rebuilds, in memory:
   none
 published trees, in memory:
+  none
+last nested rebuilds, in memory:
   none"#;
             assert_cache_diagram(repo.context, "fetched, here unsuccessfully", forgotten);
 
@@ -192,7 +197,9 @@ rebuilds, in memory:
 published trees, in memory:
   vendor/a at "change b": {b/.splice: records -, b/file: two, file: one} -> {b/.splice: records B(change b), b/file: two, file: one}, splices inside
   vendor/a at "mount": {b/.splice: records -, b/file: one, file: one} -> {b/.splice: records B(mount), b/file: one, file: one}, splices inside
-  vendor/a/b at "change b": {file: two} -> {file: two}"#,
+  vendor/a/b at "change b": {file: two} -> {file: two}
+last nested rebuilds, in memory:
+  vendor/a/b at "change b", last synced at "mount" -> B(change b)"#,
             );
 
             Repo::new(&mut context, Default::default());

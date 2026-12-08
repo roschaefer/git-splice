@@ -231,7 +231,7 @@ impl Repo<'_> {
     /// Downloads what <plan> fetches.
     pub(crate) fn download(&mut self, plan: FetchPlan) -> FetchResults {
         let results = plan.download();
-        self.forget_rebuilds();
+        self.context.forget_rebuilds();
         results
     }
 
@@ -561,12 +561,23 @@ mod tests {
             let mut repo = repo(&mut context);
             repo.rebuild_splice("vendor/a", &commit).unwrap();
             assert_eq!(repo.context.rebuild_cache().rebuilds_kept(), 1);
-            repo.child_rebuilds
-                .insert("vendor/a/b".into(), ("sync".into(), commit.clone(), None));
+            repo.context.rebuild_cache().remember_nested_rebuild(
+                "vendor/a/b".into(),
+                crate::rebuild_cache::LastNestedRebuild {
+                    last_sync: "sync".into(),
+                    at: commit.clone(),
+                    without_synced: false,
+                    rebuilt: None,
+                },
+            );
             let entries = repo.used_upstream_entry(&repo.selected.clone());
             repo.fetch_all("main", &entries).unwrap();
             assert_eq!(repo.context.rebuild_cache().rebuilds_kept(), 0);
-            assert!(repo.child_rebuilds.is_empty());
+            assert!(repo
+                .context
+                .rebuild_cache()
+                .last_nested_rebuild("vendor/a/b")
+                .is_none());
         });
     }
 
