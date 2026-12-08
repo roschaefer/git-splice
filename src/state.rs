@@ -73,7 +73,7 @@ impl Repo<'_> {
                 .out()
                 .unwrap_or_default();
             log_warn(format!(
-                "{path}: synced commit {} isn't on {} -- made it again here: {} and {} on top",
+                "{path}: synced commit {} isn't on {}\nmade it again here: {} and {} on top",
                 short(&c.synced),
                 c.upstream_label,
                 short(&fetched),
@@ -162,7 +162,7 @@ impl Repo<'_> {
     /// unless upstream lacks it.
     pub fn missing_synced_message(&self, path: &str, synced: &str) -> String {
         format!(
-            "synced commit {} isn't here -- run 'git splice fetch {}{}', or check that upstream has it",
+            "synced commit {} isn't here\nrun 'git splice fetch {}{}', or check that upstream has it",
             short(synced),
             self.upstream_option(path),
             shell_path(path)
@@ -176,7 +176,7 @@ impl Repo<'_> {
         let q_path = shell_quote(path);
         let q_url = shell_quote(&self.url_in_use(path));
         log_warn(format!(
-            "{path}: upstream and the splice share no history -- pick a side:"
+            "{path}: upstream and the splice share no history\npick a side:"
         ));
         eprint_text(&format!(
             "\n  # keep the upstream version, discarding local changes under {path}:\n  git rm -r -q -- {q_path} && git commit -m {}\n  git splice clone -- {q_url} {q_path}\n\n  # OR: keep both, resolving every file that differs as a conflict:\n  git rm -q -- {} && git commit -m {}\n  git splice clone --merge -- {q_url} {q_path}\n\n  # OR: keep the monorepo version, overwriting upstream's branch:\n  git splice push {}--force -- {q_path}\n\n",
@@ -418,7 +418,7 @@ pub fn splice_in(
         .ok()
     {
         log_err(format!(
-            "{path}: conflict -- resolve it, then 'git commit' (or 'git cherry-pick --abort' to give up)"
+            "{path}: conflict\nresolve it, then 'git commit' (or 'git cherry-pick --abort' to give up)"
         ));
     }
     Err(Fail::Soft)

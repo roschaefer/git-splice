@@ -95,7 +95,8 @@ setup() {
   seed_bare_repo "$upstream" "new upstream content"
   run splice pull --all
   [ "$status" -eq 0 ]
-  [[ "$output" == *"lib/empty: upstream has no 'main' branch -- nothing to pull"* ]]
+  [[ "$output" == *"lib/empty: upstream has no 'main' branch
+     nothing to pull"* ]]
   [[ "$(cat vendor/a/file.txt)" == *"new upstream content"* ]]
 }
 
@@ -190,7 +191,8 @@ setup() {
   cd "$monorepo"
   run splice init lib/a "$upstream"
   [ "$status" -eq 1 ]
-  [[ "$output" == *"has commits already -- to combine them with lib/a, use 'git splice clone --merge"* ]]
+  [[ "$output" == *"has commits already
+     to combine them with lib/a, use 'git splice clone --merge"* ]]
 }
 
 @test "init: puts -- before a folder that starts with a dash in its hints, and the commands they name run" {
@@ -200,7 +202,8 @@ setup() {
   git commit -qm "move lib/a"
   run splice init -- -a "$upstream"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"-a: initialized -- 'git splice push -- -a' publishes it"* ]]
+  [[ "$output" == *"-a: initialized
+     'git splice push -- -a' publishes it"* ]]
   run splice push -- -a
   [ "$status" -eq 0 ]
 }
@@ -213,7 +216,7 @@ setup() {
   git commit -qm "move lib/a"
   run splice init -- -a "$upstream"
   [ "$status" -eq 1 ]
-  [[ "$output" == *"use 'git splice clone --merge -- $upstream -a'"* ]]
+  [[ "${output//$'\n     '/ }" == *"use 'git splice clone --merge -- $upstream -a'"* ]]
 }
 
 @test "init: refuses an upstream whose commits are only reachable through a tag" {
@@ -226,7 +229,8 @@ setup() {
   before="$(git rev-parse HEAD)"
   run splice init lib/a "$upstream"
   [ "$status" -eq 1 ]
-  [[ "$output" == *"$upstream has no branches, but refs/tags/v1 -- 'git splice init' needs an upstream without any refs"* ]]
+  [[ "$output" == *"$upstream has no branches, but refs/tags/v1
+     'git splice init' needs an upstream without any refs"* ]]
   [ "$(git rev-parse HEAD)" = "$before" ]
 }
 

@@ -181,10 +181,12 @@ Upstream: $old..$new" ]
   before="$(git rev-parse HEAD)"
   run splice pull --shortlog=5 vendor/a
   [ "$status" -eq 1 ]
-  [ "$output" = "!!   --shortlog limits {shortlog} in the template --message-template gives -- add --message-template <template>" ]
+  [ "$output" = "!!   --shortlog limits {shortlog} in the template --message-template gives
+     add --message-template <template>" ]
   run splice pull --shortlog=5 -m "take the upstream change" vendor/a
   [ "$status" -eq 1 ]
-  [ "$output" = "!!   --shortlog limits {shortlog} in the template --message-template gives -- add --message-template <template>" ]
+  [ "$output" = "!!   --shortlog limits {shortlog} in the template --message-template gives
+     add --message-template <template>" ]
   [ "$(git rev-parse HEAD)" = "$before" ]
 }
 
@@ -205,7 +207,8 @@ Upstream: $old..$new" ]
   before="$(git rev-parse HEAD)"
   run splice pull -m "take the upstream change" --message-template '{command} {path}' vendor/a
   [ "$status" -eq 1 ]
-  [ "$output" = "!!   -m and --message-template both give the message -- give one" ]
+  [ "$output" = "!!   -m and --message-template both give the message
+     give one" ]
   [ "$(git rev-parse HEAD)" = "$before" ]
 }
 
@@ -216,7 +219,9 @@ Upstream: $old..$new" ]
   before="$(git rev-parse HEAD)"
   run splice pull --all --message-template '{comand} {path}'
   [ "$status" -eq 1 ]
-  [ "$output" = "!!   --message-template: unknown placeholder {comand} -- the placeholders are {command} {path} {upstream} {old} {new} {full-old} {full-new} {count} {shortlog}" ]
+  [ "$output" = "!!   --message-template: unknown placeholder {comand}
+     the placeholders are {command} {path} {upstream} {old} {new}
+     {full-old} {full-new} {count} {shortlog}" ]
   [ "$(git rev-parse HEAD)" = "$before" ]
 }
 
@@ -225,10 +230,12 @@ Upstream: $old..$new" ]
   cd "$monorepo"
   run splice pull --message-template 'pull {path' vendor/a
   [ "$status" -eq 1 ]
-  [ "$output" = "!!   --message-template: '{path' has no closing '}' -- write '{{' for a literal '{'" ]
+  [ "$output" = "!!   --message-template: '{path' has no closing '}'
+     write '{{' for a literal '{'" ]
   run splice pull --message-template 'pull } {path}' vendor/a
   [ "$status" -eq 1 ]
-  [ "$output" = "!!   --message-template: '}' has no opening '{' -- write '}}' for a literal '}'" ]
+  [ "$output" = "!!   --message-template: '}' has no opening '{'
+     write '}}' for a literal '}'" ]
   splice pull --message-template '{{{path}}}' vendor/a
   [ "$(git log -1 --format=%B)" = "{vendor/a}" ]
 }
@@ -281,7 +288,8 @@ Upstream: $old..$new" ]
   cd "$monorepo"
   run splice clone --message-template '{command} {path}: {shortlog}' "$upstream" vendor/a
   [ "$status" -eq 1 ]
-  [ "$output" = "!!   --message-template: clone has no value for {shortlog} -- give the commit a message with -m" ]
+  [ "$output" = "!!   --message-template: clone has no value for {shortlog}
+     give the commit a message with -m" ]
   [ -z "$(git for-each-ref refs/splices/)" ]
   [ -z "$(git config --get-regexp '^splice\..*\.url$')" ]
   run splice clone -m "add vendor/a" "$upstream" vendor/a
@@ -295,7 +303,8 @@ Upstream: $old..$new" ]
   before="$(git rev-parse HEAD)"
   run splice init --message-template '{command} {path} at {new}' lib/a "$upstream"
   [ "$status" -eq 1 ]
-  [ "$output" = "!!   --message-template: init has no value for {new} -- give the commit a message with -m" ]
+  [ "$output" = "!!   --message-template: init has no value for {new}
+     give the commit a message with -m" ]
   [ "$(git rev-parse HEAD)" = "$before" ]
   splice init --message-template 'chore: {command} {path}' lib/a "$upstream"
   [ "$(git log -1 --format=%B)" = "chore: init lib/a" ]
@@ -317,7 +326,8 @@ Upstream: $old..$new" ]
   before="$(git rev-parse HEAD)"
   run splice pull --message-template '{command} {path} from {old}' lib/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   lib/a: no value for {old} in --message-template -- give the commit a message with -m"* ]]
+  [[ "$output" == *"!!   lib/a: no value for {old} in --message-template
+     give the commit a message with -m"* ]]
   [ "$(git rev-parse HEAD)" = "$before" ]
 }
 
@@ -332,7 +342,8 @@ Upstream: $old..$new" ]
   git -C "$work" commit -q -m "fix: the parser"
   run splice merge --message-template '{command} {path}' --rebuilt-commit "$(git -C "$work" rev-parse HEAD)" vendor/a
   [ "$status" -eq 1 ]
-  [ "$output" = "!!   --rebuilt-commit keeps the message of the commit it merges -- -m replaces it, --message-template doesn't go with it" ]
+  [ "$output" = "!!   --rebuilt-commit keeps the message of the commit it merges
+     -m replaces it, --message-template doesn't go with it" ]
   run splice merge --rebuilt-commit "$(git -C "$work" rev-parse HEAD)" vendor/a
   [ "$status" -eq 0 ]
   [ "$(git log -1 --format=%B)" = "fix: the parser" ]

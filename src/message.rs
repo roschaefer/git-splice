@@ -166,14 +166,14 @@ impl Template {
                             Some(c) => name.push(c),
                             None => {
                                 return Err(format!(
-                                "'{{{name}' has no closing '}}' -- write '{{{{' for a literal '{{'"
+                                "'{{{name}' has no closing '}}'\nwrite '{{{{' for a literal '{{'"
                             ))
                             }
                         }
                     }
                     if !PLACEHOLDERS.contains(&name.as_str()) {
                         return Err(format!(
-                            "unknown placeholder {{{name}}} -- the placeholders are {}",
+                            "unknown placeholder {{{name}}}\nthe placeholders are {}",
                             PLACEHOLDERS.map(|p| format!("{{{p}}}")).join(" ")
                         ));
                     }
@@ -182,7 +182,7 @@ impl Template {
                     }
                     pieces.push(Piece::Placeholder(name));
                 }
-                '}' => return Err("'}' has no opening '{' -- write '}}' for a literal '}'".into()),
+                '}' => return Err("'}' has no opening '{'\nwrite '}}' for a literal '}'".into()),
                 c => literal.push(c),
             }
         }
@@ -218,7 +218,7 @@ impl Template {
     pub fn require(&self, message: &Message) -> Res<()> {
         match self.missing(message) {
             Some(name) => die(format!(
-                "{}: {} has no value for {{{name}}} -- give the commit a message with -m",
+                "{}: {} has no value for {{{name}}}\ngive the commit a message with -m",
                 self.source, message.command
             )),
             None => Ok(()),
@@ -230,7 +230,7 @@ impl Template {
     pub fn render(&self, message: &Message) -> Res<String> {
         if let Some(name) = self.missing(message) {
             return fail(format!(
-                "{}: no value for {{{name}}} in {} -- give the commit a message with -m",
+                "{}: no value for {{{name}}} in {}\ngive the commit a message with -m",
                 message.path, self.source
             ));
         }

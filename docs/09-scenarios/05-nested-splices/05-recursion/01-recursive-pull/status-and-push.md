@@ -64,7 +64,8 @@ push sends that record:
 
 ```scrut
 $ git splice push --all --exec 'test "$GIT_SPLICE_EVENT" != after-rebuild'
-!!   --exec stopped push at after-rebuild of vendor/a/b/c, what it did so far stays -- re-run push to go on
+!!   --exec stopped push at after-rebuild of vendor/a/b/c, what it did so far stays
+     re-run push to go on
 [1]
 ```
 
@@ -81,7 +82,8 @@ Run again, the push publishes that commit and stops after it:
 ```scrut
 $ git splice push --all --exec 'test "$GIT_SPLICE_EVENT" != after-push'
 ok   vendor/a/b/c: pushed c36e473 to main
-!!   --exec stopped push at after-push of vendor/a/b/c, what it did so far stays -- re-run push to go on
+!!   --exec stopped push at after-push of vendor/a/b/c, what it did so far stays
+     re-run push to go on
 [1]
 ```
 

@@ -73,7 +73,8 @@ upstream gets its copy:
 ```scrut
 $ git splice push vendor/a/b/c vendor/a/b vendor/a --exec 'test "$GIT_SPLICE_EVENT" != after-push'
 ok   vendor/a/b/c: pushed 5437766 to main
-!!   --exec stopped push at after-push of vendor/a/b/c, what it did so far stays -- re-run push to go on
+!!   --exec stopped push at after-push of vendor/a/b/c, what it did so far stays
+     re-run push to go on
 [1]
 ```
 
@@ -93,7 +94,8 @@ ok   push-pushed-c.drawio.svg: a tree of 4 rows
 $ git splice push vendor/a/b/c vendor/a/b vendor/a --exec 'test "$GIT_SPLICE_EVENT" != after-push'
 ok   vendor/a/b/c: nothing to push
 ok   vendor/a/b: pushed 9fa0509 to main
-!!   --exec stopped push at after-push of vendor/a/b, what it did so far stays -- re-run push to go on
+!!   --exec stopped push at after-push of vendor/a/b, what it did so far stays
+     re-run push to go on
 [1]
 ```
 

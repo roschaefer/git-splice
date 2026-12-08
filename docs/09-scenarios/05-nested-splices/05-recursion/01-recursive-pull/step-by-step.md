@@ -73,7 +73,8 @@ ok   vendor/a fetched (main moved 764d9c4..6d12ed8)
 ok   vendor/a/b fetched (main moved f815a3c..59ed2fb)
 ok   vendor/a/b/c fetched (main moved 8c169b6..94cad5e)
 ok   vendor/a/d fetched (main moved 2c64d15..36c850e)
-!!   --exec stopped pull at after-fetch, what it did so far stays -- re-run pull to go on
+!!   --exec stopped pull at after-fetch, what it did so far stays
+     re-run pull to go on
 [1]
 ```
 
@@ -89,7 +90,8 @@ ok   vendor/a/b fetched
 ok   vendor/a/b/c fetched
 ok   vendor/a/d fetched
 ok   vendor/a: pulled 6d12ed8
-!!   --exec stopped pull at after-merge of vendor/a, what it did so far stays -- re-run pull to go on
+!!   --exec stopped pull at after-merge of vendor/a, what it did so far stays
+     re-run pull to go on
 [1]
 ```
 
@@ -117,7 +119,8 @@ ok   vendor/a/d fetched
 ok   vendor/a/e fetched
 ok   vendor/a: nothing to pull
 ok   vendor/a/b: pulled 59ed2fb
-!!   --exec stopped pull at after-merge of vendor/a/b, what it did so far stays -- re-run pull to go on
+!!   --exec stopped pull at after-merge of vendor/a/b, what it did so far stays
+     re-run pull to go on
 [1]
 ```
 
@@ -158,7 +161,8 @@ ok   vendor/a/e fetched
 ok   vendor/a: nothing to pull
 ok   vendor/a/b: nothing to pull
 ok   vendor/a/b/c: pulled 94cad5e
-!!   --exec stopped pull at after-merge of vendor/a/b/c, what it did so far stays -- re-run pull to go on
+!!   --exec stopped pull at after-merge of vendor/a/b/c, what it did so far stays
+     re-run pull to go on
 [1]
 ```
 
@@ -184,7 +188,8 @@ ok   vendor/a: nothing to pull
 ok   vendor/a/b: nothing to pull
 ok   vendor/a/b/c: nothing to pull
 ok   vendor/a/d: pulled 36c850e
-!!   --exec stopped pull at after-merge of vendor/a/d, what it did so far stays -- re-run pull to go on
+!!   --exec stopped pull at after-merge of vendor/a/d, what it did so far stays
+     re-run pull to go on
 [1]
 ```
 
@@ -213,7 +218,8 @@ ok   vendor/a/b: nothing to pull
 ok   vendor/a/b/c: nothing to pull
 ok   vendor/a/d: nothing to pull
 ok   vendor/a/e: nothing to pull
-!!   --exec stopped pull at before-fold, what it did so far stays -- re-run pull to go on
+!!   --exec stopped pull at before-fold, what it did so far stays
+     re-run pull to go on
 [1]
 ```
 
@@ -248,7 +254,8 @@ ok   vendor/a/b/c: nothing to pull
 ok   vendor/a/d: nothing to pull
 ok   vendor/a/e: nothing to pull
 ok   vendor/a: 4 pulls made one commit, 9b51e79
-!!   --exec stopped pull at after-fold, what it did so far stays -- re-run pull to go on
+!!   --exec stopped pull at after-fold, what it did so far stays
+     re-run pull to go on
 [1]
 ```
 

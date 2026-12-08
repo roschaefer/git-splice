@@ -13,18 +13,18 @@ pub const USAGE: &str = include_str!("usage/key.txt");
 fn rename_upstream_key(repo: &mut Repo, old: &str, new: &str) -> Res<()> {
     if !valid_upstream_key(new) {
         return die(format!(
-            "'{new}' isn't a valid key -- use lower-case letters, digits, '.', '_' and '-', at most 64, starting and ending with a letter or digit"
+            "'{new}' isn't a valid key\nuse lower-case letters, digits, '.', '_' and '-', at most 64, starting and ending with a letter or digit"
         ));
     }
     let _lock = repo.lock_upstream_keys()?;
     repo.reread_upstream_keys()?;
     // Another command may have renamed it since this one read the config.
     if repo.url_for_key(old).is_none() {
-        return die(format!("key '{old}' is gone -- run 'git splice key' again"));
+        return die(format!("key '{old}' is gone\nrun 'git splice key' again"));
     }
     if repo.key_taken(new)? {
         return die(format!(
-            "key '{new}' is taken -- 'git config --local --get-regexp ^splice\\.' lists the keys"
+            "key '{new}' is taken\n'git config --local --get-regexp ^splice\\.' lists the keys"
         ));
     }
     let Some(refs) = git(&[
@@ -58,7 +58,7 @@ fn rename_upstream_key(repo: &mut Repo, old: &str, new: &str) -> Res<()> {
     .ok()
     {
         return die(format!(
-            "moved the refs to refs/splices/{new}/, but couldn't rename splice.{old} in the repository's config -- rename it by hand (git config --local --rename-section splice.{old} splice.{new})"
+            "moved the refs to refs/splices/{new}/, but couldn't rename splice.{old} in the repository's config\nrename it by hand (git config --local --rename-section splice.{old} splice.{new})"
         ));
     }
     // In every upstream branch tracked on a monorepo branch.
@@ -86,7 +86,7 @@ fn rename_upstream_key(repo: &mut Repo, old: &str, new: &str) -> Res<()> {
         .ok()
         {
             return die(format!(
-                "couldn't rename key '{old}' in {name} -- rename it by hand (git config --local --fixed-value --replace-all {name} {} {})",
+                "couldn't rename key '{old}' in {name}\nrename it by hand (git config --local --fixed-value --replace-all {name} {} {})",
                 shell_quote(&renamed),
                 shell_quote(value)
             ));
@@ -108,7 +108,7 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
     let key = repo.key_of(&path);
     if key.is_empty() {
         return die(format!(
-            "{path}: its upstream has no key yet -- 'git splice fetch {}' records one",
+            "{path}: its upstream has no key yet\n'git splice fetch {}' records one",
             shell_path(&path)
         ));
     }

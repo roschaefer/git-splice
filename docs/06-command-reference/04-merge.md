@@ -332,7 +332,8 @@ On a feature branch the upstream doesn't have, there's nothing to merge:
 ```scrut
 $ git switch -q -c feature &&
 >   git splice merge vendor/pkg-a
-ok   vendor/pkg-a: upstream has no 'feature' branch -- nothing to merge
+ok   vendor/pkg-a: upstream has no 'feature' branch
+     nothing to merge
 ```
 
 `--branch main` would merge the default branch there. `status` and

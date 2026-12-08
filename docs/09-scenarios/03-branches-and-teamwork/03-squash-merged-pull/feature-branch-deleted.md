@@ -104,7 +104,8 @@ On branch main
 
 ```scrut
 $ git splice push vendor/a
-??   vendor/a: synced commit 1ee7bf7 isn't here -- run 'git splice fetch vendor/a', or check that upstream has it
+??   vendor/a: synced commit 1ee7bf7 isn't here
+     run 'git splice fetch vendor/a', or check that upstream has it
 !!   Failed: vendor/a
 [1]
 ```
@@ -164,7 +165,8 @@ On branch main
 
 ```scrut
 $ git splice push vendor/a
-??   vendor/a: synced commit 1ee7bf7 isn't here -- run 'git splice fetch vendor/a', or check that upstream has it
+??   vendor/a: synced commit 1ee7bf7 isn't here
+     run 'git splice fetch vendor/a', or check that upstream has it
 !!   Failed: vendor/a
 [1]
 ```

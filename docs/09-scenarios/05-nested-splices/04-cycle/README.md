@@ -83,7 +83,8 @@ ok   vendor/a/i fetched
 ok   vendor/a/i/vendor/a fetched
 ok   vendor/a: nothing to pull
 ok   vendor/a/i: nothing to pull
-ok   vendor/a/i/vendor/a: a copy of vendor/a, which it's inside -- not pulled
+ok   vendor/a/i/vendor/a: a copy of vendor/a, which it's inside
+     not pulled
 ```
 
 ```scrut

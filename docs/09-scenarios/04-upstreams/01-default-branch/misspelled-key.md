@@ -72,7 +72,10 @@ ok   misspelled-key-after.drawio.svg: 5 commits, 6 arrows, 3 boxes, 1 lanes
 
 ```scrut
 $ git splice status
-??   vendor/a/.splice: unknown key upstream.origin.defualt-branch -- the keys are splice.id, splice.commit, splice.default-upstream, upstream.<name>.url, upstream.<name>.default-branch, upstream.<name>.default-pin
+??   vendor/a/.splice: unknown key upstream.origin.defualt-branch
+     the keys are splice.id, splice.commit, splice.default-upstream,
+     upstream.<name>.url, upstream.<name>.default-branch,
+     upstream.<name>.default-pin
 On branch main
 
   new, ahead 2  vendor/a  push attempts to publish the branch

@@ -69,7 +69,9 @@ command refuses:
 
 ```scrut
 $ git splice pull vendor/a vendor/a/d
-!!   vendor/a/d is inside vendor/a, whose pull decides what's there -- pull vendor/a with --recursive, or vendor/a/d in a command of its own
+!!   vendor/a/d is inside vendor/a, whose pull decides what's there
+     pull vendor/a with --recursive, or vendor/a/d in a command of its
+     own
 [1]
 ```
 
