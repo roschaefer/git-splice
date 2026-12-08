@@ -3,6 +3,7 @@
 use crate::args::parse_args;
 use crate::context::ExecutionContext;
 use crate::execution::{Execution, ExecutionEvent, ExecutionOutcome, Operation};
+use crate::lfs::{monorepo_lfs_server, pushes_lfs_files};
 use crate::merge::EqualTree;
 use crate::repo::*;
 use crate::util::*;
@@ -41,6 +42,23 @@ enum Force {
 /// follows when the pushed commit was rebuilt from that monorepo commit. A
 /// fetch's entries differ.
 const PUSH_REFLOG_MESSAGE: &str = "git splice push";
+
+/// Refuses a push of <rebuilt> to <url> where Git LFS's pre-push hook
+/// would upload the content of its files to the monorepo's own LFS server.
+/// Git LFS picks the server in the monorepo, and the monorepo's lfs.url and
+/// lfs.pushurl win over the upstream's.
+fn refuse_monorepo_lfs_server(path: &str, url: &str, rebuilt: &str, fetched_ref: &str) -> Res<()> {
+    let Some(key) = monorepo_lfs_server() else {
+        return Ok(());
+    };
+    if !pushes_lfs_files(url, rebuilt, fetched_ref) {
+        return Ok(());
+    }
+    fail(format!(
+        "{path}: Git LFS would upload the content of {}'s files to the LFS server that the monorepo's {key} names, not to the upstream's",
+        short(rebuilt)
+    ))
+}
 
 impl Repo<'_> {
     fn prepare_push(
@@ -203,6 +221,7 @@ impl Repo<'_> {
         // that already happened.
         self.ensure_splice_key(path)?;
         let fetched_ref = self.splice_ref(path, &c.upstream_branch);
+        refuse_monorepo_lfs_server(path, &url, &rebuilt, &fetched_ref)?;
         // The tip the state and the check above saw, not a fresh read: a
         // concurrent fetch may have moved the ref to a tip nobody checked.
         let lease = c
