@@ -880,7 +880,7 @@ pub fn default_branch_to_record(
 pub fn current_branch() -> Res<String> {
     match git(&["symbolic-ref", "--quiet", "--short", "HEAD"]).out() {
         Some(branch) => Ok(branch),
-        None => die("not on a branch (detached HEAD) -- git splice requires a named branch"),
+        None => die("not on a branch (detached HEAD) -- every git splice command needs a named branch"),
     }
 }
 

@@ -68,7 +68,7 @@ Moving with Sapling detaches Git's `HEAD`, so syncing refuses:
 $ sl prev -q && git splice status
 [5646f5] add vendor/lib
 !!   not on a branch (detached HEAD)
-     git splice requires a named branch
+     every git splice command needs a named branch
 [1]
 ```
 
