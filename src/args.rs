@@ -40,7 +40,8 @@ impl Args {
     /// -m names one splice's commit.
     pub fn require_one_splice_for_message(&self) -> Res<()> {
         if !self.message.is_empty() && (self.all || self.paths.len() > 1) {
-            return die("-m names one splice's commit -- name one path, not several or --all");
+            return die(Status::new("-m names one splice's commit")
+                .hint("name one path, not several or --all"));
         }
         Ok(())
     }
@@ -48,10 +49,14 @@ impl Args {
     /// --track tracks the branch --branch names.
     pub fn require_branch_for_track(&self) -> Res<()> {
         if self.has_flag("--track") && self.has_flag("--no-track") {
-            return die("--track and --no-track contradict each other -- give one");
+            return die(
+                Status::new("--track and --no-track contradict each other").hint("give one")
+            );
         }
         if self.has_flag("--track") && self.branch.is_empty() {
-            return die("--track tracks the branch --branch names -- add --branch <name>");
+            return die(
+                Status::new("--track tracks the branch --branch names").hint("add --branch <name>")
+            );
         }
         Ok(())
     }
@@ -179,12 +184,15 @@ pub fn parse_args(usage: &str, allowed: &str, argv: &[String]) -> Res<Args> {
         .map(|option| option.to_string())
         .collect();
     if !args.message.is_empty() && !args.message_template.is_empty() {
-        return die("-m and --message-template both give the message -- give one");
+        return die(
+            Status::new("-m and --message-template both give the message").hint("give one"),
+        );
     }
     if args.shortlog.is_some() && args.message_template.is_empty() {
-        return die(
-            "--shortlog limits {shortlog} in the template --message-template gives -- add --message-template <template>",
-        );
+        return die(Status::new(
+            "--shortlog limits {shortlog} in the template --message-template gives",
+        )
+        .hint("add --message-template <template>"));
     }
     Ok(args)
 }

@@ -210,7 +210,7 @@ new_upstream() {
   run splice clone "$BATS_TEST_TMPDIR/empty.git" vendor/b
   [ "$status" -eq 1 ]
   [ "${lines[1]}" = "!!   $BATS_TEST_TMPDIR/empty.git has no branches yet" ]
-  [ "${lines[2]}" = "     to publish vendor/b there, use" ]
+  [ "${lines[2]}" = "     to publish vendor/b there, use:" ]
   [ "${lines[3]}" = "     git splice init vendor/b $BATS_TEST_TMPDIR/empty.git" ]
 }
 
@@ -337,9 +337,8 @@ new_upstream() {
   run splice clone "$upstream" vendor/a
   [ "$status" -eq 1 ]
   [[ "$output" == *"vendor/a: attributes in .gitattributes or above it would change how Git checks out or stores some of its files, unlike in upstream
-     add
-     'vendor/a/** !text !eol !filter !ident !working-tree-encoding !crlf'
-     to .gitattributes, commit it, and run clone again"* ]]
+     add this line to .gitattributes, commit it, and run clone again:
+     vendor/a/** !text !eol !filter !ident !working-tree-encoding !crlf"* ]]
   [ "$(git rev-parse HEAD)" = "$before" ]
   [ ! -e vendor/a ]
   echo 'vendor/a/** !text !eol !filter !ident !working-tree-encoding !crlf' >>.gitattributes
@@ -360,7 +359,8 @@ new_upstream() {
   git commit -q -m "notes, and a link to them"
   run splice clone "$upstream" vendor/a
   [ "$status" -eq 1 ]
-  [[ "${output//$'\n     '/ }" == *"add 'vendor/a/** !text !eol !filter !ident !working-tree-encoding !crlf' to .gitattributes,"* ]]
+  [[ "$output" == *"
+     vendor/a/** !text !eol !filter !ident !working-tree-encoding !crlf"* ]]
 }
 
 @test "clone: says upstream's .gitattributes defines macros, which Git reads only at the top of a repository" {

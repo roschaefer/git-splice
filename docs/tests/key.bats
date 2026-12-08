@@ -23,7 +23,8 @@ setup() {
   run splice key vendor/a
   [ "$status" -eq 1 ]
   [ "$output" = "!!   vendor/a: its upstream has no key yet
-     'git splice fetch vendor/a' records one" ]
+     to record one:
+     git splice fetch vendor/a" ]
   [ -z "$(git config --local --get-regexp '^splice\.' || true)" ]
 }
 
@@ -144,7 +145,8 @@ setup() {
   run splice key vendor/a lib
   [ "$status" -eq 1 ]
   [ "$output" = "!!   key 'upstream' is gone
-     run 'git splice key' again" ]
+     run it again:
+     git splice key" ]
   [ ! -e .git/splice-keys.lock ]
 }
 

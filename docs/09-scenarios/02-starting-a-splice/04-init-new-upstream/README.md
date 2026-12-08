@@ -28,7 +28,8 @@ $ build_scenario scenario_init_new_upstream
 ```scrut
 $ git splice init lib/a "$UPSTREAM"
 ok   lib/a: initialized
-     'git splice push lib/a' publishes it
+     to publish it:
+     git splice push lib/a
 ```
 
 ```scrut

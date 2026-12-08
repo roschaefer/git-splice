@@ -141,7 +141,8 @@ setup() {
   run splice push vendor/a
   [ "$status" -eq 1 ]
   [[ "$output" == *"synced commit $(splice_config vendor/a commit | cut -c1-7) isn't here
-     run 'git splice fetch vendor/a', or check that upstream has it"* ]]
+     fetch it, or check that upstream has it:
+     git splice fetch vendor/a"* ]]
   run splice push --force vendor/a
   [ "$status" -eq 0 ]
   [ "$(git -C "$upstream" log -1 --format=%s main)" = "local change" ]
@@ -174,8 +175,8 @@ setup() {
   run splice push --force vendor/a
   [ "$status" -eq 0 ]
   pushed="$(git -C "$upstream" rev-parse main)"
-  [ "$output" = "$(printf '%s\n' "ok   vendor/a: pushed ${pushed:0:7} to main" "??   vendor/a: run 'git splice pull --bump vendor/a' before the next change to it
-     that records ${pushed:0:7} as the synced commit")" ]
+  [ "$output" = "$(printf '%s\n' "ok   vendor/a: pushed ${pushed:0:7} to main" "??   vendor/a: record ${pushed:0:7} as the synced commit before the next change to it
+     git splice pull --bump vendor/a")" ]
   [ "$(git rev-parse HEAD)" = "$head" ]
   [ "$(splice_config vendor/a commit)" = "$synced" ]
   run splice pull --bump vendor/a
@@ -205,8 +206,8 @@ setup() {
   run splice push --force "vendor/a;b"
   [ "$status" -eq 0 ]
   pushed="$(git -C "$upstream" rev-parse main)"
-  [ "$output" = "$(printf '%s\n' "ok   vendor/a;b: pushed ${pushed:0:7} to main" "??   vendor/a;b: run 'git splice pull --bump 'vendor/a;b'' before the next change to it
-     that records ${pushed:0:7} as the synced commit")" ]
+  [ "$output" = "$(printf '%s\n' "ok   vendor/a;b: pushed ${pushed:0:7} to main" "??   vendor/a;b: record ${pushed:0:7} as the synced commit before the next change to it
+     git splice pull --bump 'vendor/a;b'")" ]
   [ "$(git rev-parse HEAD)" = "$head" ]
   [ "$(splice_config "vendor/a;b" commit)" = "$synced" ]
   run splice pull --bump "vendor/a;b"
@@ -227,8 +228,8 @@ setup() {
   pushed="$(git -C "$upstream" rev-parse main)"
   run splice push --force vendor/a
   [ "$status" -eq 0 ]
-  [ "$output" = "$(printf '%s\n' "ok   vendor/a: nothing to push" "??   vendor/a: run 'git splice pull --bump vendor/a' before the next change to it
-     that records ${pushed:0:7} as the synced commit")" ]
+  [ "$output" = "$(printf '%s\n' "ok   vendor/a: nothing to push" "??   vendor/a: record ${pushed:0:7} as the synced commit before the next change to it
+     git splice pull --bump vendor/a")" ]
 }
 
 @test "push --force: puts -- before a splice path that starts with a dash in the pull --bump hint" {
@@ -241,8 +242,8 @@ setup() {
   [ "$status" -eq 0 ]
   local pushed
   pushed="$(git -C "$upstream" rev-parse main)"
-  [ "${lines[1]}" = "??   -a: run 'git splice pull --bump -- -a' before the next change to it" ]
-  [ "${lines[2]}" = "     that records ${pushed:0:7} as the synced commit" ]
+  [ "${lines[1]}" = "??   -a: record ${pushed:0:7} as the synced commit before the next change to it" ]
+  [ "${lines[2]}" = "     git splice pull --bump -- -a" ]
   run splice pull --bump -- -a
   [ "$status" -eq 0 ]
   [ "$(splice_config -a commit)" = "$pushed" ]
@@ -419,7 +420,8 @@ setup() {
   run splice push --branch main vendor/a
   [ "$status" -eq 0 ]
   [ "$output" = "ok   vendor/a: nothing to push (upstream is ahead)
-     'git splice pull --branch main vendor/a' brings it in" ]
+     to bring it in:
+     git splice pull --branch main vendor/a" ]
 }
 
 @test "push: --branch needs a branch's name" {
@@ -523,8 +525,8 @@ reworded_rebuild() {
   edited="$(reworded_rebuild "fix the parser")"
   run splice push --rebuilt-commit "$edited" vendor/a
   [ "$status" -eq 0 ]
-  [ "$output" = "$(printf '%s\n' "ok   vendor/a: pushed ${edited:0:7} to main" "??   vendor/a: run 'git splice pull --bump vendor/a' before the next change to it
-     that records ${edited:0:7} as the synced commit")" ]
+  [ "$output" = "$(printf '%s\n' "ok   vendor/a: pushed ${edited:0:7} to main" "??   vendor/a: record ${edited:0:7} as the synced commit before the next change to it
+     git splice pull --bump vendor/a")" ]
   [ "$(git -C "$upstream" rev-parse main)" = "$edited" ]
   [ "$(git rev-parse "$(upstream_refs "$upstream")main")" = "$edited" ]
 }
@@ -538,8 +540,8 @@ reworded_rebuild() {
   [ "$status" -eq 0 ]
   run splice push --rebuilt-commit "$edited" vendor/a
   [ "$status" -eq 0 ]
-  [ "$output" = "$(printf '%s\n' "ok   vendor/a: nothing to push" "??   vendor/a: run 'git splice pull --bump vendor/a' before the next change to it
-     that records ${edited:0:7} as the synced commit")" ]
+  [ "$output" = "$(printf '%s\n' "ok   vendor/a: nothing to push" "??   vendor/a: record ${edited:0:7} as the synced commit before the next change to it
+     git splice pull --bump vendor/a")" ]
 }
 
 @test "push --rebuilt-commit: doesn't ask for a pull for the unchanged rebuild, which the monorepo builds on already" {
@@ -564,8 +566,8 @@ reworded_rebuild() {
   edited="$(git rev-parse "$edited")"
   run splice push --rebuilt-commit "$edited" vendor/a
   [ "$status" -eq 0 ]
-  [ "${lines[1]}" = "??   vendor/a: run 'git splice pull --bump vendor/a' before the next change to it" ]
-  [ "${lines[2]}" = "     that records ${edited:0:7} as the synced commit" ]
+  [ "${lines[1]}" = "??   vendor/a: record ${edited:0:7} as the synced commit before the next change to it" ]
+  [ "${lines[2]}" = "     git splice pull --bump vendor/a" ]
   run splice pull --bump vendor/a
   [ "$status" -eq 0 ]
   [ "$(splice_config vendor/a commit)" = "$edited" ]
@@ -600,7 +602,8 @@ lose_synced_commit() {
   run splice push "vendor/a;b"
   [ "$status" -eq 1 ]
   [[ "$output" == *"synced commit ${synced:0:7} isn't here
-     run 'git splice fetch 'vendor/a;b'', or check that upstream has it"* ]]
+     fetch it, or check that upstream has it:
+     git splice fetch 'vendor/a;b'"* ]]
 }
 
 @test "push --force --rebuilt-commit: refuses a commit older than the synced commit, which nothing could record" {
@@ -653,8 +656,8 @@ lose_synced_commit() {
   fetch_splice "$monorepo" "$upstream" vendor/a
   run splice push --force --rebuilt-commit "$rebuilt" vendor/a
   [ "$status" -eq 0 ]
-  [ "${lines[1]}" = "??   vendor/a: run 'git splice pull --bump vendor/a' before the next change to it" ]
-  [ "${lines[2]}" = "     that records ${rebuilt:0:7} as the synced commit" ]
+  [ "${lines[1]}" = "??   vendor/a: record ${rebuilt:0:7} as the synced commit before the next change to it" ]
+  [ "${lines[2]}" = "     git splice pull --bump vendor/a" ]
 }
 
 @test "push --rebuilt-commit: replaces a published commit with a reworded one, with --force" {
@@ -696,7 +699,8 @@ lose_synced_commit() {
   run splice push --rebuilt-commit "$edited" vendor/a
   [ "$status" -eq 0 ]
   [ "$(git -C "$upstream" rev-parse feature)" = "$edited" ]
-  [[ "$output" == *"run 'git splice pull --bump vendor/a' before the next change to it"* ]]
+  [[ "$output" == *"as the synced commit before the next change to it
+     git splice pull --bump vendor/a"* ]]
 }
 
 @test "push --rebuilt-commit: refuses a commit with other files than the folder, which only a monorepo commit may change" {
@@ -865,7 +869,8 @@ rebuilt_commit_shape() {
   run splice push --rebuilt-commit "$root" vendor/a
   [ "$status" -eq 1 ]
   [ "$output" = "!!   vendor/a: synced commit ${synced:0:7} isn't available locally
-     run 'git splice fetch vendor/a'" ]
+     to fetch it:
+     git splice fetch vendor/a" ]
   [ "$(git -C "$upstream" rev-parse main)" = "$synced" ]
 }
 
@@ -896,12 +901,13 @@ rebuilt_commit_shape() {
   run splice push vendor/a
   [ "$status" -eq 1 ]
   [ "${lines[0]}" = "!!   vendor/a: this shallow clone may cut off where its rebuild starts, at $(git rev-parse --short=7 HEAD)" ]
-  [ "${lines[1]}" = "     run 'git fetch --unshallow'" ]
-  [ "${lines[2]}" = "!!   Failed: vendor/a" ]
-  [ "${#lines[@]}" -eq 3 ]
+  [ "${lines[1]}" = "     fetch the whole history:" ]
+  [ "${lines[2]}" = "     git fetch --unshallow" ]
+  [ "${lines[3]}" = "!!   Failed: vendor/a" ]
+  [ "${#lines[@]}" -eq 4 ]
   run splice push --force vendor/a
   [ "$status" -eq 1 ]
-  [ "${#lines[@]}" -eq 3 ]
+  [ "${#lines[@]}" -eq 4 ]
   [ "$(git -C "$upstream" rev-parse main)" = "$before" ]
 }
 
@@ -917,7 +923,8 @@ rebuilt_commit_shape() {
   run splice push --rebuilt-commit "$given" vendor/a
   [ "$status" -eq 1 ]
   [ "$output" = "!!   vendor/a: this shallow clone may cut off where its rebuild starts, at $(git rev-parse --short=7 HEAD)
-     run 'git fetch --unshallow'" ]
+     fetch the whole history:
+     git fetch --unshallow" ]
   [ "$(git -C "$upstream" rev-parse main)" = "$before" ]
 }
 

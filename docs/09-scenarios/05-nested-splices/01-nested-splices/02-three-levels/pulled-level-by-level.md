@@ -83,8 +83,10 @@ ok   vendor/a/b: nothing to pull
 Auto-merging vendor/a/b/c/file.txt
 CONFLICT (content): Merge conflict in vendor/a/b/c/file.txt
 !!   vendor/a/b/c: conflict
-     resolve it, then 'git commit' (or 'git cherry-pick --abort' to give
-     up)
+     resolve it, then:
+     git commit
+     or to give up:
+     git cherry-pick --abort
 !!   vendor/a/b/c: pull failed
 !!   Failed: vendor/a/b/c
 [1]

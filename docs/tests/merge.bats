@@ -120,7 +120,8 @@ setup() {
   run splice merge vendor/a
   [ "$status" -eq 1 ]
   [[ "$output" == *"CONFLICT"*"vendor/a/file.txt"* ]]
-  [[ "$output" == *"resolve it, then 'git commit'"* ]]
+  [[ "$output" == *"resolve it, then:
+     git commit"* ]]
   [ "$(git status --porcelain vendor/a/file.txt)" = "UU vendor/a/file.txt" ]
   printf 'seed\nboth\n' >vendor/a/file.txt
   git add vendor/a/file.txt
@@ -188,9 +189,9 @@ setup() {
   run splice merge vendor/a
   [ "$status" -eq 1 ]
   [ "${lines[0]}" = "!!   vendor/a: upstream rewrote 'patches' since ${synced:0:7}, and the folder has changes 'patches' lacks" ]
-  [ "${lines[1]}" = "     run 'git splice merge --rebase vendor/a' to redo them on top: a" ]
-  [ "${lines[2]}" = "     merge now would publish the rewritten-away commits again with the" ]
-  [ "${lines[3]}" = "     next push" ]
+  [ "${lines[1]}" = "     a merge now would publish the rewritten-away commits again with the" ]
+  [ "${lines[2]}" = "     next push; to redo the changes on top:" ]
+  [ "${lines[3]}" = "     git splice merge --rebase vendor/a" ]
   [ "$(git rev-parse HEAD)" = "$before" ]
   git diff --quiet HEAD
 }
@@ -367,8 +368,10 @@ a: add vendor/a" ]
   run splice merge --rebase vendor/a
   [ "$status" -eq 1 ]
   [[ "$output" == *"!!   vendor/a: conflict while rebasing onto the merge
-     resolve it, then 'git rebase --continue' (or 'git rebase --abort'
-     to give up)"* ]]
+     resolve it, then:
+     git rebase --continue
+     or to give up:
+     git rebase --abort"* ]]
   [ -d "$(git rev-parse --git-path rebase-merge)" ]
   run splice merge vendor/a
   [ "$output" = "!!   a cherry-pick, merge or rebase is in progress
@@ -423,8 +426,9 @@ a: add vendor/a" ]
   run splice merge --rebase --all
   [ "$status" -eq 1 ]
   [[ "$output" == *"!!   Not merged yet: vendor/b
-     resolve the conflict, run 'git rebase --continue', then re-run
-     merge"* ]]
+     resolve the conflict, then:
+     git rebase --continue
+     and re-run merge"* ]]
 }
 
 @test "merge --rebase: refuses a splice that init made and push published, which has no synced commit to rebase onto" {
@@ -554,7 +558,7 @@ a: add vendor/a" ]
   git switch -q -c take-the-release
   run splice merge --branch patches vendor/a
   [ "$status" -eq 1 ]
-  [[ "${output//$'\n     '/ }" == *"run 'git splice merge --rebase --branch patches vendor/a' to redo them on top"* ]]
+  [ "${lines[3]}" = "     git splice merge --rebase --branch patches vendor/a" ]
 }
 
 @test "merge: --bump and --rebase don't go together" {
@@ -741,7 +745,8 @@ a: add vendor/a" ]
   run splice merge vendor/a
   [ "$status" -eq 1 ]
   [ "${lines[0]}" = "??   vendor/a: synced commit ${synced:0:7} isn't here" ]
-  [ "${lines[1]}" = "     run 'git splice fetch vendor/a', or check that upstream has it" ]
+  [ "${lines[1]}" = "     fetch it, or check that upstream has it:" ]
+  [ "${lines[2]}" = "     git splice fetch vendor/a" ]
 }
 
 @test "pull: fetches a teammate's synced commit, and has nothing to pull then" {
@@ -907,9 +912,10 @@ a: add vendor/a" ]
   run splice merge vendor/a
   [ "$status" -eq 1 ]
   [ "${lines[0]}" = "!!   vendor/a: this shallow clone may cut off where its rebuild starts, at ${head:0:7}" ]
-  [ "${lines[1]}" = "     run 'git fetch --unshallow'" ]
-  [ "${lines[2]}" = "!!   Failed: vendor/a" ]
-  [ "${#lines[@]}" -eq 3 ]
+  [ "${lines[1]}" = "     fetch the whole history:" ]
+  [ "${lines[2]}" = "     git fetch --unshallow" ]
+  [ "${lines[3]}" = "!!   Failed: vendor/a" ]
+  [ "${#lines[@]}" -eq 4 ]
   [ "$(git rev-parse HEAD)" = "$head" ]
   [ -z "$(git status --porcelain)" ]
 }
@@ -1042,7 +1048,9 @@ layer_with_a_commit() {
     pull -q --no-rebase --no-edit "$upstream" main
   run splice merge --rebuilt-commit layer vendor/a
   [ "$status" -ne 0 ]
-  [[ "$output" == *"vendor/a: $(git rev-parse --short layer) has $(git rev-parse --short layer^2), a commit of its upstream that the rebuild lacks"*"'git splice pull vendor/a'"* ]]
+  [[ "$output" == *"vendor/a: $(git rev-parse --short layer) has $(git rev-parse --short layer^2), a commit of its upstream that the rebuild lacks, which would come in as a local change
+     to take the upstream's commits in instead:
+     git splice pull vendor/a" ]]
   [ "$(git log -1 --format=%s)" = "local change" ]
 }
 
@@ -1103,7 +1111,8 @@ layer_with_a_commit() {
   run splice merge lib/a
   [ "$status" -eq 1 ]
   [[ "$output" == *"??   lib/a: no upstream branches recorded
-     run 'git splice fetch lib/a' first"* ]]
+     fetch first:
+     git splice fetch lib/a"* ]]
   splice fetch lib/a
   run splice merge lib/a
   [ "$status" -eq 0 ]
@@ -1119,7 +1128,8 @@ layer_with_a_commit() {
   run splice merge lib/a
   [ "$status" -eq 1 ]
   [[ "$output" == *"??   lib/a: no upstream branches recorded
-     run 'git splice fetch lib/a' first"* ]]
+     fetch first:
+     git splice fetch lib/a"* ]]
 }
 
 @test "pull says the synced commit is gone from its upstream before the ways out of a history it no longer shares" {

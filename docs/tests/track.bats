@@ -145,8 +145,10 @@ EOF
   run splice pull vendor/a
   [ "$status" -eq 1 ]
   [[ "$output" == *"!!   vendor/a: upstream has no 'development' branch, which branch.feature.splice tracks
-     'git splice fetch --branch <name> --track vendor/a' tracks another,
-     '--no-track' none"* ]]
+     to track another branch:
+     git splice fetch --branch <name> --track vendor/a
+     or none:
+     git splice fetch --no-track vendor/a"* ]]
 }
 
 @test "track: fetch --branch --track tracks a branch without a pull or push, and status compares with it" {

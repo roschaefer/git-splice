@@ -52,7 +52,8 @@ ok   vendor/a/libs/inner: cloned 84c4dba from the submodule
 ===  vendor/a/libs/inner: the submodule's repository stays in */monorepo/.git/modules/vendor/a/modules/libs/inner (glob)
      remove it once you don't need it
 ===  vendor/a: upstream still has libs/inner as a submodule
-     'git splice push vendor/a' turns it into a splice there too
+     to turn it into a splice there too:
+     git splice push vendor/a
 ```
 
 The folder differs from the upstream by the conversion of `libs/inner`:

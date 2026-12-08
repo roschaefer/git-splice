@@ -40,7 +40,8 @@ On branch main
 ```scrut
 $ git splice push vendor/a
 ??   vendor/a: synced commit b3a04cf isn't here
-     run 'git splice fetch vendor/a', or check that upstream has it
+     fetch it, or check that upstream has it:
+     git splice fetch vendor/a
 !!   Failed: vendor/a
 [1]
 ```

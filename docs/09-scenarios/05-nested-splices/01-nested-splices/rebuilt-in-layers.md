@@ -69,7 +69,8 @@ and changes `vendor/a/b/` again:
 $ git init -q --bare -b main "$UPSTREAM-vendor.git" &&
 >   git splice init vendor "$UPSTREAM-vendor.git"
 ok   vendor: initialized
-     'git splice push vendor' publishes it
+     to publish it:
+     git splice push vendor
 ```
 
 ```scrut

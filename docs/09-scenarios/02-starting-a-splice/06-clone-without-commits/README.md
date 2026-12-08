@@ -23,7 +23,8 @@ $ build_scenario scenario_clone_without_commits
 ```scrut
 $ git splice clone "$UPSTREAM" vendor/a
 !!   branch 'main' has no commits yet
-     create one and re-run: git commit --allow-empty -m 'initial commit'
+     create one and re-run:
+     git commit --allow-empty -m 'initial commit'
 [1]
 ```
 

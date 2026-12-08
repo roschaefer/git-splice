@@ -114,9 +114,10 @@ setup() {
   run splice log vendor/a
   [ "$status" -eq 1 ]
   [ "${lines[0]}" = "!!   vendor/a: this shallow clone may cut off where its rebuild starts, at $(git rev-parse --short=7 HEAD)" ]
-  [ "${lines[1]}" = "     run 'git fetch --unshallow'" ]
-  [ "${lines[2]}" = "!!   Failed: vendor/a" ]
-  [ "${#lines[@]}" -eq 3 ]
+  [ "${lines[1]}" = "     fetch the whole history:" ]
+  [ "${lines[2]}" = "     git fetch --unshallow" ]
+  [ "${lines[3]}" = "!!   Failed: vendor/a" ]
+  [ "${#lines[@]}" -eq 4 ]
 }
 
 @test "log --graph: stops at a pager that was quit, without going on to the next splice" {

@@ -68,12 +68,16 @@ impl Repo<'_> {
         force: Force,
     ) -> Res<Option<PreparedPush>> {
         match self.has_uncommitted_changes(path) {
-            Uncommitted::Changes => log_warn(format!(
-                "{path}: uncommitted changes aren't pushed -- commit them first"
-            )),
-            Uncommitted::Failed => log_warn(format!(
-                "{path}: could not check for uncommitted changes (git status failed) -- only committed ones are pushed"
-            )),
+            Uncommitted::Changes => log_warn(
+                Status::new(format!("{path}: uncommitted changes aren't pushed"))
+                    .hint("commit them first"),
+            ),
+            Uncommitted::Failed => log_warn(
+                Status::new(format!(
+                    "{path}: could not check for uncommitted changes (git status failed)"
+                ))
+                .hint("only committed ones are pushed"),
+            ),
             Uncommitted::NoChanges => {}
         }
         let mirrors = self.mirror_difference(path)?;
@@ -82,15 +86,9 @@ impl Repo<'_> {
         }
         let c = self.classify_splice(path, branch)?;
         let label = c.upstream_label.clone();
-        let selection = self.selection_options(path);
+        let selection = self.selection_words(path);
         if c.target.kind != TargetKind::Branch {
-            return fail(format!(
-                "{path}: pinned at {} -- a {} isn't pushed to: push from a feature branch, or follow a branch again: git config --file {} --unset upstream.{}.default-pin",
-                c.target.description(),
-                c.target.kind_name(),
-                shell_quote(&format!("{path}/{STATE_FILE}")),
-                self.name_of(path)
-            ));
+            return fail(Status::new(format!("{path}: pinned at {}", c.target.description())).hint(format!("a {} isn't pushed to: push from a feature branch, or follow a branch again:", c.target.kind_name())).command(cmd(["git", "config", "--file", &format!("{path}/{STATE_FILE}"), "--unset", &format!("upstream.{}.default-pin", self.name_of(path))])));
         }
         let mut rebuilt = c.rebuilt.clone();
         let mut without_synced = false;
@@ -100,16 +98,17 @@ impl Repo<'_> {
                     && !c.synced.is_empty()
                     && !commit_here(&c.synced)
                 {
-                    log_warn(format!(
-                        "{path}: {}",
+                    log_warn(
                         self.missing_synced_message(path, &c.synced)
-                    ));
+                            .prefix(&format!("{path}: ")),
+                    );
                     return Err(Fail::Soft);
                 }
                 rebuilt = contained(self.splice_rebuild(path))?.unwrap_or_default();
-                log_step(format!(
-                    "{path}: no upstream branches recorded -- attempting push to '{label}'"
-                ));
+                log_step(
+                    Status::new(format!("{path}: no upstream branches recorded"))
+                        .hint(format!("attempting push to '{label}'")),
+                );
             }
             State::UpToDate => {
                 log_ok(format!("{path}: nothing to push"));
@@ -128,10 +127,15 @@ impl Repo<'_> {
                 return Ok(None);
             }
             State::Pull if force == Force::No => {
-                log_ok(format!(
-                    "{path}: nothing to push (upstream is ahead) -- 'git splice pull {selection}{}' brings it in",
-                    shell_path(path)
-                ));
+                log_ok(
+                    Status::new(format!("{path}: nothing to push (upstream is ahead)"))
+                        .hint("to bring it in:")
+                        .command(
+                            cmd(["git", "splice", "pull"])
+                                .args(&selection)
+                                .operands([path]),
+                        ),
+                );
                 return Ok(None);
             }
             State::Pull | State::Diverged if force == Force::IfIncludes => {
@@ -147,10 +151,10 @@ impl Repo<'_> {
             }
             State::Diverged => {}
             State::MissingSynced if force != Force::Always => {
-                log_warn(format!(
-                    "{path}: {}",
+                log_warn(
                     self.missing_synced_message(path, &c.synced)
-                ));
+                        .prefix(&format!("{path}: ")),
+                );
                 return Err(Fail::Soft);
             }
             State::MissingSynced => {
@@ -172,14 +176,15 @@ impl Repo<'_> {
                     Err((Fail::Hard, _)) => return Err(Fail::Hard),
                     Err((_, default_branch)) => {
                         if default_branch.is_empty() {
-                            return fail(format!(
-                                "{path}: upstream has no '{label}' branch, and its default branch is unknown -- not creating '{label}'"
-                            ));
+                            return fail(Status::new(format!("{path}: upstream has no '{label}' branch, and its default branch is unknown")).hint(format!("not creating '{label}'")));
                         }
-                        return fail(format!(
-                            "{path}: could not compare with upstream's '{}' -- not creating '{label}'",
-                            default_branch
-                        ));
+                        return fail(
+                            Status::new(format!(
+                                "{path}: could not compare with upstream's '{}'",
+                                default_branch
+                            ))
+                            .hint(format!("not creating '{label}'")),
+                        );
                     }
                     Ok(d) => d,
                 };
@@ -198,9 +203,12 @@ impl Repo<'_> {
                     return Ok(None);
                 }
                 if !rebuilt.is_empty() {
-                    log_warn(format!(
-                        "{path}: no local record of upstream's '{label}' branch -- attempting push"
-                    ));
+                    log_warn(
+                        Status::new(format!(
+                            "{path}: no local record of upstream's '{label}' branch"
+                        ))
+                        .hint("attempting push"),
+                    );
                 }
             }
             State::MissingPin | State::Push => {}
@@ -262,21 +270,24 @@ impl Repo<'_> {
             return Ok(());
         }
         if !named.is_empty() {
-            return fail(format!(
-                "{path}: upstream's {} was pushed from work this branch lacks -- merge that branch first, or discard it with --force",
-                short(tip)
-            ));
+            return fail(
+                Status::new(format!(
+                    "{path}: upstream's {} was pushed from work this branch lacks",
+                    short(tip)
+                ))
+                .hint("merge that branch first, or discard it with --force"),
+            );
         }
         if !unnamed.is_empty() {
-            return fail(format!(
-                "{path}: upstream's {} was pushed with --rebuilt-commit, which names no monorepo commit to check -- discard it with --force",
-                short(tip)
-            ));
+            return fail(Status::new(format!("{path}: upstream's {} was pushed with --rebuilt-commit, which names no monorepo commit to check", short(tip))).hint("discard it with --force"));
         }
-        fail(format!(
-            "{path}: upstream's {} wasn't pushed from here -- pull it first, or discard it with --force",
-            short(tip)
-        ))
+        fail(
+            Status::new(format!(
+                "{path}: upstream's {} wasn't pushed from here",
+                short(tip)
+            ))
+            .hint("pull it first, or discard it with --force"),
+        )
     }
 
     fn publish_push(&mut self, prepared: &PreparedPush, force: Force) -> Res<()> {
@@ -284,8 +295,8 @@ impl Repo<'_> {
         let rebuilt = &prepared.rebuilt_commit;
         let url = &prepared.url;
         let label = &prepared.label;
-        let option = self.upstream_option(path);
-        let selection = self.selection_options(path);
+        let option = self.upstream_words(path);
+        let selection = self.selection_words(path);
         let refspec = format!("{rebuilt}:refs/heads/{}", prepared.branch);
         let lease_option = prepared.lease.as_ref().map(|expected| {
             format!(
@@ -321,10 +332,17 @@ impl Repo<'_> {
         ])
         .ok()
         {
-            return fail(format!(
-                "{path}: pushed, but couldn't record it in {fetched} -- run 'git splice fetch {option}{}'",
-                shell_path(path)
-            ));
+            return fail(
+                Status::new(format!(
+                    "{path}: pushed, but couldn't record it in {fetched}"
+                ))
+                .hint("to record it:")
+                .command(
+                    cmd(["git", "splice", "fetch"])
+                        .args(&option)
+                        .operands([path]),
+                ),
+            );
         }
         self.context.forget_rebuilds();
         log_ok(format!("{path}: pushed {} to {label}", short(rebuilt)));
@@ -348,7 +366,7 @@ impl Repo<'_> {
     /// was given and the monorepo's rebuild isn't that commit already. Also
     /// after a retry that finds it upstream: the earlier push may have gone
     /// through without its reminder.
-    fn remind_pull(&mut self, path: &str, selection: &str) -> Res<()> {
+    fn remind_pull(&mut self, path: &str, selection: &[String]) -> Res<()> {
         let Some(given) = self.context.supplied_rebuilds.get(path).cloned() else {
             return Ok(());
         };
@@ -385,10 +403,7 @@ impl Repo<'_> {
             .folder_is("HEAD", path, given.as_ref())
             .map_err(|_| Fail::Hard)?
         {
-            return die(format!(
-                "{path}: {} has other files than the folder -- --rebuilt-commit only takes edits to the history; commit changes to files in the monorepo",
-                short(&rebuilt)
-            ));
+            return die(Status::new(format!("{path}: {} has other files than the folder", short(&rebuilt))).hint("--rebuilt-commit only takes edits to the history; commit changes to files in the monorepo"));
         }
         let synced = splice_config(path, "commit", "HEAD");
         // The monorepo's own rebuild needs no record, even where it's the
@@ -399,28 +414,29 @@ impl Repo<'_> {
         if outcome == EqualTree::Keep {
             let own = self.rebuild_splice(path, "HEAD").map_err(|_| Fail::Hard)?;
             if own.as_deref() != Some(rebuilt.as_str()) {
-                return die(format!(
-                    "{path}: pull can't record {} as the synced commit -- it isn't newer than {}, so the next push would publish the rebuild's commits after it again",
-                    short(&rebuilt),
-                    short(&synced)
-                ));
+                return die(Status::new(format!("{path}: pull can't record {} as the synced commit", short(&rebuilt))).hint(format!("it isn't newer than {}, so the next push would publish the rebuild's commits after it again", short(&synced))));
             }
         }
         if !synced.is_empty() && !force {
             if !commit_here(&synced) {
-                return die(format!(
-                    "{path}: synced commit {} isn't available locally -- run 'git splice fetch {}{}'",
-                    short(&synced),
-                    self.upstream_option(path),
-                    shell_path(path)
+                return die(Status::new(format!(
+                    "{path}: synced commit {} isn't available locally",
+                    short(&synced)
+                ))
+                .hint("to fetch it:")
+                .command(
+                    cmd(["git", "splice", "fetch"])
+                        .args(self.upstream_words(path))
+                        .operands([path]),
                 ));
             }
             if !is_ancestor(&synced, &rebuilt) {
-                return die(format!(
-                    "{path}: {} doesn't contain the synced commit {} -- edit only the commits after it, or replace published ones with --force",
+                return die(Status::new(format!(
+                    "{path}: {} doesn't contain the synced commit {}",
                     short(&rebuilt),
                     short(&synced)
-                ));
+                ))
+                .hint("edit only the commits after it, or replace published ones with --force"));
             }
         }
         self.context
@@ -432,12 +448,18 @@ impl Repo<'_> {
 
 /// The monorepo's record names another commit than <pushed>, and a push
 /// writes nothing to the monorepo: the bump records <pushed>.
-fn remind_bump(path: &str, selection: &str, pushed: &str) {
-    log_warn(format!(
-        "{path}: run 'git splice pull --bump {selection}{}' before the next change to it -- that records {} as the synced commit",
-        shell_path(path),
-        short(pushed)
-    ));
+fn remind_bump(path: &str, selection: &[String], pushed: &str) {
+    log_warn(
+        Status::new(format!(
+            "{path}: record {} as the synced commit before the next change to it",
+            short(pushed)
+        ))
+        .command(
+            cmd(["git", "splice", "pull", "--bump"])
+                .args(selection)
+                .operands([path]),
+        ),
+    );
 }
 
 pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
@@ -615,9 +637,12 @@ impl PushProgress {
             .q()
             .ok()
         {
-            log_err(format!(
-                "{path}: upstream has no '{wanted}' branch to track -- the push didn't create it"
-            ));
+            log_err(
+                Status::new(format!(
+                    "{path}: upstream has no '{wanted}' branch to track"
+                ))
+                .hint("the push didn't create it"),
+            );
             repo.context.leave_out(path);
         } else {
             match repo.track_branch(path, &self.branch, wanted) {

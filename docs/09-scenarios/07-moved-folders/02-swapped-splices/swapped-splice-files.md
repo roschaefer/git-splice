@@ -31,7 +31,8 @@ $ build_scenario scenario_swapped_splices
 ```scrut
 $ git splice init vendor/b "$UPSTREAM-b"
 ok   vendor/b: initialized
-     'git splice push vendor/b' publishes it
+     to publish it:
+     git splice push vendor/b
 ```
 
 ```scrut

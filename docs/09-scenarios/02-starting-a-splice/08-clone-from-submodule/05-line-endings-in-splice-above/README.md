@@ -48,12 +48,12 @@ ok   vendor/a: cloned 74902fd from the submodule
      remove it once you don't need it
 ===  vendor/a/libs/inner: fetching https://git.example.com/inner.git
 !!   vendor/a/libs/inner: attributes in vendor/a/.gitattributes or above it would change how Git checks out or stores some of its files, unlike in upstream
-     add
-     'libs/inner/** !text !eol !filter !ident !working-tree-encoding !crlf'
-     to vendor/a/.gitattributes, commit it, and run clone again
+     add this line to vendor/a/.gitattributes, commit it, and run clone
+     again:
+     libs/inner/** !text !eol !filter !ident !working-tree-encoding !crlf
 !!   vendor/a/libs/inner: not converted
      vendor/a and what was converted before stay; fix the above, then
-     run
+     run:
      git splice clone --from-submodule --recursive vendor/a/libs/inner
 [1]
 ```
@@ -78,7 +78,8 @@ ok   vendor/a/libs/inner: cloned 59ad078 from the submodule
 ===  vendor/a/libs/inner: the submodule's repository stays in .*/monorepo/\.git/modules/vendor/a/modules/libs/inner (regex)
      remove it once you don't need it
 ===  vendor/a: upstream still has libs/inner as a submodule
-     'git splice push vendor/a' turns it into a splice there too
+     to turn it into a splice there too:
+     git splice push vendor/a
 ```
 
 ```scrut

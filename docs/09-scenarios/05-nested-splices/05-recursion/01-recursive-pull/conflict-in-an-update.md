@@ -89,8 +89,10 @@ ok   vendor/a/d fetched
 Auto-merging vendor/a/file.txt
 CONFLICT (content): Merge conflict in vendor/a/file.txt
 !!   vendor/a: conflict
-     resolve it, then 'git commit' (or 'git cherry-pick --abort' to give
-     up)
+     resolve it, then:
+     git commit
+     or to give up:
+     git cherry-pick --abort
 !!   vendor/a: pull failed
 !!   Failed: vendor/a
 [1]

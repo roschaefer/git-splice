@@ -813,7 +813,8 @@ two_splices_ahead() {
   run splice rebuild libs/a
   [ "$status" -eq 1 ]
   [[ "$output" == "!!   libs/a: synced commit 1234567 isn't available locally
-     run 'git splice fetch libs/a'"* ]]
+     to fetch it:
+     git splice fetch libs/a"* ]]
 }
 
 # From scenario_patch_branch_rebased: a pull request's branch pulls the

@@ -99,13 +99,18 @@ ok   vendor/a/b: pulled be68b59
 Auto-merging vendor/a/b/c/file.txt
 CONFLICT (content): Merge conflict in vendor/a/b/c/file.txt
 !!   vendor/a/b/c: conflict
-     resolve it, then 'git commit' (or 'git cherry-pick --abort' to give
-     up)
+     resolve it, then:
+     git commit
+     or to give up:
+     git cherry-pick --abort
 !!   vendor/a/b/c: pull failed
 !!   Not pulled yet: vendor/a/d
-     resolve the conflict, run 'git commit', then re-run pull
+     resolve the conflict, then:
+     git commit
+     and re-run pull
 !!   The pulls are on a detached HEAD, 'main' is as it was
-     re-run pull to go on, or 'git switch main' to give up
+     re-run pull to go on; to give up:
+     git switch main
 !!   Failed: vendor/a/b/c
 [1]
 ```
@@ -135,7 +140,8 @@ ok   vendor/a: 4 pulls made one commit, 0c8813b
 !!   --exec stopped pull at after-fold, what it did so far stays
      re-run pull to go on
 !!   The pulls are on a detached HEAD, 'main' is as it was
-     re-run pull to go on, or 'git switch main' to give up
+     re-run pull to go on; to give up:
+     git switch main
 [1]
 ```
 
@@ -171,8 +177,10 @@ CONFLICT (content): Merge conflict in vendor/a/file.txt
 error: could not apply 74d923b... m1: a and b in the monorepo
 Could not apply 74d923b... # m1: a and b in the monorepo
 !!   conflict while rebasing onto the pull
-     resolve it, then 'git rebase --continue' (or 'git rebase --abort'
-     to give up)
+     resolve it, then:
+     git rebase --continue
+     or to give up:
+     git rebase --abort
 [1]
 ```
 
