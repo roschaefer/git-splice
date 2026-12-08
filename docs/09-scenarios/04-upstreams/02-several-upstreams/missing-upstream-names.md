@@ -39,8 +39,8 @@ Commands that need one upstream refuse, and say how to choose:
 ```scrut
 $ git splice status
 !!   vendor/a names upstreams 'origin' and 'fork', but no default
-     pass --upstream <name>, or commit one: git config --file
-     vendor/a/.splice splice.default-upstream <name>
+     pass --upstream <name>, or commit one:
+     git config --file vendor/a/.splice splice.default-upstream <name>
 [1]
 ```
 

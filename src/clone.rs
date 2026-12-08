@@ -118,11 +118,10 @@ impl Repo<'_> {
             if !refs.is_empty() {
                 return die(no_branches_but(url, &refs));
             }
-            return die(StatusLine::from(format!(
-                "{url} has no branches yet\nto publish {path} there, use 'git splice init {}'",
+            return die(format!(
+                "{url} has no branches yet -- to publish {path} there, use git splice init {}",
                 shell_args(&[path, url])
-            ))
-            .literal(&shell_quote(url)));
+            ));
         }
         let symref = git(&["ls-remote", "--symref", "--", url, "HEAD"])
             .q()
@@ -142,7 +141,7 @@ impl Repo<'_> {
     fn refuse_upstream_state_files(&self, path: &str, commit: &str) -> Res<()> {
         if upstream_has_state_file(commit) {
             return die(format!(
-                "{path}: upstream has a {STATE_FILE} at its root, which would replace {path}/{STATE_FILE}\nsplice a folder of it instead"
+                "{path}: upstream has a {STATE_FILE} at its root, which would replace {path}/{STATE_FILE} -- splice a folder of it instead"
             ));
         }
         self.refuse_unreadable_state_files(path, None, commit, "clone", FIX_UPSTREAM)
@@ -194,13 +193,13 @@ impl Repo<'_> {
             match &follows {
                 Follows::Commit { .. } => {
                     return die(format!(
-                        "{path}: the submodule stays at {}, and a pin applies on the monorepo's default branch, which can't be determined\n{SET_MONOREPO_DEFAULT_BRANCH}",
+                        "{path}: the submodule stays at {}, and a pin applies on the monorepo's default branch, which can't be determined -- {SET_MONOREPO_DEFAULT_BRANCH}",
                         short(commit)
                     ));
                 }
                 Follows::Branch(branch) => {
                     return die(format!(
-                        "{path}: the submodule follows '{branch}', and a default-branch applies on the monorepo's default branch, which can't be determined\n{SET_MONOREPO_DEFAULT_BRANCH}"
+                        "{path}: the submodule follows '{branch}', and a default-branch applies on the monorepo's default branch, which can't be determined -- {SET_MONOREPO_DEFAULT_BRANCH}"
                     ));
                 }
                 Follows::Usual => {}
@@ -334,7 +333,7 @@ fn exists_or_link(path: &str) -> bool {
 fn refuse_lossy_submodule_conversion(path: &str, commit: &str, gitmodules: &str) -> Res<()> {
     if !git(&["diff", "--cached", "--quiet"]).ok() {
         return die(format!(
-            "{path}: there are staged changes\ncommit or unstage them first, the conversion commits only its own"
+            "{path}: there are staged changes -- commit or unstage them first, the conversion commits only its own"
         ));
     }
     // HEAD has a .gitmodules: it names the submodule.
@@ -343,7 +342,7 @@ fn refuse_lossy_submodule_conversion(path: &str, commit: &str, gitmodules: &str)
             != git(&["rev-parse", &format!("HEAD:{gitmodules}")]).out()
     {
         return die(format!(
-            "{path}: {gitmodules} has uncommitted changes\ncommit or discard them first"
+            "{path}: {gitmodules} has uncommitted changes -- commit or discard them first"
         ));
     }
     let mut parent = path;
@@ -351,7 +350,7 @@ fn refuse_lossy_submodule_conversion(path: &str, commit: &str, gitmodules: &str)
         parent = above;
         if std::fs::symlink_metadata(parent).is_ok_and(|meta| meta.file_type().is_symlink()) {
             return die(format!(
-                "{path}: {parent} is a symbolic link\nthe submodule's folder must be inside the repository"
+                "{path}: {parent} is a symbolic link -- the submodule's folder must be inside the repository"
             ));
         }
     }
@@ -360,13 +359,13 @@ fn refuse_lossy_submodule_conversion(path: &str, commit: &str, gitmodules: &str)
     let folder = Path::new(path);
     if std::fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink()) {
         return die(format!(
-            "{path}: a symbolic link takes the submodule's place\nremove it first"
+            "{path}: a symbolic link takes the submodule's place -- remove it first"
         ));
     } else if Path::new(&dot_git).exists() {
         if git(&["-C", path, "rev-parse", "HEAD"]).q().out().as_deref() != Some(commit) {
             let at = short(commit);
             return die(format!(
-                "{path}: the submodule's checkout isn't at {at}, the commit in HEAD\ncommit the submodule's new commit, or check out {at} in it"
+                "{path}: the submodule's checkout isn't at {at}, the commit in HEAD -- commit the submodule's new commit, or check out {at} in it"
             ));
         }
         let status = git(&["-C", path, "status", "--porcelain", "--untracked-files=all"])
@@ -374,24 +373,24 @@ fn refuse_lossy_submodule_conversion(path: &str, commit: &str, gitmodules: &str)
             .unwrap_or_default();
         if !status.is_empty() {
             return die(format!(
-                "{path}: the submodule's checkout has changes\ncommit and push them, or discard them, first"
+                "{path}: the submodule's checkout has changes -- commit and push them, or discard them, first"
             ));
         }
         // An ignored one: status doesn't show it.
         if exists_or_link(&state_file) {
             return die(format!(
-                "{state_file} exists in the submodule's checkout\nmove it away first"
+                "{state_file} exists in the submodule's checkout -- move it away first"
             ));
         }
     } else if folder.exists() && !folder.is_dir() {
         return die(format!(
-            "{path}: a file takes the place of the uninitialized submodule\nmove it away first"
+            "{path}: a file takes the place of the uninitialized submodule -- move it away first"
         ));
     } else if folder.is_dir()
         && std::fs::read_dir(folder).is_ok_and(|mut entries| entries.next().is_some())
     {
         return die(format!(
-            "{path}: the folder of the uninitialized submodule isn't empty\nmove its files away first"
+            "{path}: the folder of the uninitialized submodule isn't empty -- move its files away first"
         ));
     }
     Ok(())
@@ -516,9 +515,9 @@ fn refuse_monorepo_attributes(path: &str, commit: &str, tree: &str) -> Res<()> {
         }
     }
     if let (Some(line), Some(file)) = (line, file) {
-        return die(StatusLine::from(format!(
-            "{path}: attributes in {file} or above it would change how Git checks out or stores some of its files, unlike in upstream\nadd '{line}' to {file}, commit it, and run clone again"
-        )).literal(&format!("'{line}'")));
+        return die(format!(
+            "{path}: attributes in {file} or above it would change how Git checks out or stores some of its files, unlike in upstream -- add '{line}' to {file}, commit it, and run clone again"
+        ));
     }
     let content = git(&["cat-file", "blob", &format!("{commit}:.gitattributes")])
         .q()
@@ -585,7 +584,7 @@ fn clone_url(repo: &mut Repo, merge: bool) -> Res<i32> {
     let branch = current_branch()?;
     if is_submodule("HEAD", &path) {
         return die(format!(
-            "{path} is a submodule\n'git splice clone --from-submodule {}' turns it into a splice",
+            "{path} is a submodule -- 'git splice clone --from-submodule {}' turns it into a splice",
             shell_path(&path)
         ));
     }
@@ -614,7 +613,7 @@ fn clone_url(repo: &mut Repo, merge: bool) -> Res<i32> {
             ));
         }
         log_step(format!(
-            "{path}: upstream has no '{upstream_branch}' branch\nusing '{upstream_default}'"
+            "{path}: upstream has no '{upstream_branch}' branch -- using '{upstream_default}'"
         ));
         upstream_branch = upstream_default;
     }
@@ -623,13 +622,13 @@ fn clone_url(repo: &mut Repo, merge: bool) -> Res<i32> {
     repo.refuse_upstream_state_files(&path, &target)?;
     if let Some(inner) = upstream_submodule(&target) {
         return die(format!(
-            "{path}: upstream has a submodule, {inner}, which nobody could check out in the monorepo\nturn it into a splice in the upstream first"
+            "{path}: upstream has a submodule, {inner}, which nobody could check out in the monorepo -- turn it into a splice in the upstream first"
         ));
     }
     if let Some(local) = folder_tree("HEAD", &path) {
         if Some(&local) != tree_of(&target).as_ref() && !merge {
             return die(format!(
-                "{path} exists and differs from '{upstream_branch}' upstream\n'--merge' keeps both, and every file that differs becomes a conflict to resolve"
+                "{path} exists and differs from '{upstream_branch}' upstream -- '--merge' keeps both, and every file that differs becomes a conflict to resolve"
             ));
         }
     }
@@ -730,7 +729,7 @@ fn clone_from_submodule(repo: &mut Repo, path: &str, recursive: bool) -> Res<i32
     let url = resolve_submodule_url(&url, &base)?;
     if setting("update").as_deref() == Some("none") {
         return die(format!(
-            "{path}: update = none keeps the submodule out of every checkout, and a splice's files are always there\nremove the submodule, or unset submodule.{name}.update in {gitmodules} and commit to splice it anyway"
+            "{path}: update = none keeps the submodule out of every checkout, and a splice's files are always there -- remove the submodule, or unset submodule.{name}.update in {gitmodules} and commit to splice it anyway"
         ));
     }
 
@@ -744,7 +743,7 @@ fn clone_from_submodule(repo: &mut Repo, path: &str, recursive: bool) -> Res<i32
     // .git/modules/; one cloned into the folder since would be lost.
     if above.is_some() && Path::new(&dot_git).is_dir() {
         return die(format!(
-            "{dot_git} is a repository of its own, not one in .git/modules/\nmove it away first"
+            "{dot_git} is a repository of its own, not one in .git/modules/ -- move it away first"
         ));
     }
 
@@ -764,7 +763,7 @@ fn clone_from_submodule(repo: &mut Repo, path: &str, recursive: bool) -> Res<i32
     .unwrap_or_default();
     if on_branch.is_empty() && !fetch_by_id(&url, &commit) {
         return die(format!(
-            "{path}: upstream doesn't serve the submodule's commit {}\npush it to a branch or a tag there first",
+            "{path}: upstream doesn't serve the submodule's commit {} -- push it to a branch or a tag there first",
             short(&commit)
         ));
     }
@@ -773,7 +772,7 @@ fn clone_from_submodule(repo: &mut Repo, path: &str, recursive: bool) -> Res<i32
     if let Some(inner) = upstream_submodule(&commit) {
         if !recursive {
             return die(format!(
-                "{path}: the submodule has a submodule of its own, {inner}\nturn it into a splice in its upstream first, or add --recursive to convert it here too"
+                "{path}: the submodule has a submodule of its own, {inner} -- turn it into a splice in its upstream first, or add --recursive to convert it here too"
             ));
         }
     }
@@ -798,7 +797,7 @@ fn clone_from_submodule(repo: &mut Repo, path: &str, recursive: bool) -> Res<i32
         };
         if !setting.contains('.') && !["path", "url", "branch"].contains(&setting) {
             log_warn(format!(
-                "{path}: dropping {key} from .gitmodules\na splice has no such setting"
+                "{path}: dropping {key} from .gitmodules -- a splice has no such setting"
             ));
         }
     }
@@ -897,7 +896,7 @@ fn clone_from_submodule(repo: &mut Repo, path: &str, recursive: bool) -> Res<i32
     )?;
     if git(&["commit", "--quiet", "-m", &message]).run() != 0 {
         return die(format!(
-            "{path}: 'git commit' failed\nthe conversion stays staged"
+            "{path}: 'git commit' failed -- the conversion stays staged"
         ));
     }
     log_ok(format!(
@@ -909,7 +908,7 @@ fn clone_from_submodule(repo: &mut Repo, path: &str, recursive: bool) -> Res<i32
             .map(|tag| format!(", the tag '{tag}'"))
             .unwrap_or_default();
         log_step(format!(
-            "{path}: pinned at {}{tag}, as {pinned_as}\npull brings in nothing and push refuses on {} until it follows a branch: git config --file {} --unset upstream.{DEFAULT_UPSTREAM}.default-pin",
+            "{path}: pinned at {}{tag}, as {pinned_as} -- pull brings in nothing and push refuses on {} until it follows a branch: git config --file {} --unset upstream.{DEFAULT_UPSTREAM}.default-pin",
             short(&commit),
             repo.monorepo_default_branch(),
             shell_quote(&state_file)
@@ -917,12 +916,12 @@ fn clone_from_submodule(repo: &mut Repo, path: &str, recursive: bool) -> Res<i32
     }
     if let Some(gitdir) = &gitdir {
         log_step(format!(
-            "{path}: the submodule's repository stays in {gitdir}\nremove it once you don't need it"
+            "{path}: the submodule's repository stays in {gitdir} -- remove it once you don't need it"
         ));
     }
     if let Some(above) = &above {
         log_step(format!(
-            "{above}: upstream still has {} as a submodule\n'git splice push {}' turns it into a splice there too",
+            "{above}: upstream still has {} as a submodule -- 'git splice push {}' turns it into a splice there too",
             path.strip_prefix(&format!("{above}/")).unwrap_or(&path),
             shell_path(above)
         ));
@@ -968,10 +967,10 @@ fn clone_from_submodule(repo: &mut Repo, path: &str, recursive: bool) -> Res<i32
                 shell_quote(&repo.args.message_template)
             )
         };
-        return die(StatusLine::from(format!(
-            "{sub}: not converted\n{path} and what was converted before stay; fix the above, then run 'git splice clone --from-submodule --recursive {template}{}'",
+        return die(format!(
+            "{sub}: not converted -- {path} and what was converted before stay; fix the above, then run git splice clone --from-submodule --recursive {template}{}",
             shell_path(sub)
-        )).literal(&shell_quote(&repo.args.message_template)));
+        ));
     }
     Ok(0)
 }

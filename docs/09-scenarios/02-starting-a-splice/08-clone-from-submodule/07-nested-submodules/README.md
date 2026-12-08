@@ -47,8 +47,8 @@ ok   vendor/a: cloned bebc84b from the submodule
 ok   vendor/a/libs/inner: cloned 84c4dba from the submodule
 ===  vendor/a/libs/inner: pinned at 84c4dba, as the submodule was
      pull brings in nothing and push refuses on main until it follows a
-     branch: git config --file vendor/a/libs/inner/.splice --unset
-     upstream.origin.default-pin
+     branch:
+     git config --file vendor/a/libs/inner/.splice --unset upstream.origin.default-pin
 ===  vendor/a/libs/inner: the submodule's repository stays in */monorepo/.git/modules/vendor/a/modules/libs/inner (glob)
      remove it once you don't need it
 ===  vendor/a: upstream still has libs/inner as a submodule

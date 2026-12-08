@@ -37,8 +37,8 @@ setup() {
   scenario_feature_branch_changed "$monorepo" "$upstream"
   cd "$monorepo"
   run splice log
-  [[ "$output" == *"===  vendor/a (upstream has no 'feature' branch)
-     compared with 'main'"* ]]
+  [ "${lines[0]}" = "===  vendor/a (upstream has no 'feature' branch)" ]
+  [ "${lines[1]}" = "     compared with 'main'" ]
   [[ "${lines[2]}" == "< "*" local change  (Test <test@example.com>)" ]]
   [ "${#lines[@]}" -eq 3 ]
 }
@@ -92,8 +92,8 @@ setup() {
   cd "$monorepo"
   run splice log --graph
   [ "$status" -eq 0 ]
-  [[ "$output" == *"===  vendor/a (upstream has no 'feature' branch)
-     compared with 'main'"* ]]
+  [ "${lines[0]}" = "===  vendor/a (upstream has no 'feature' branch)" ]
+  [ "${lines[1]}" = "     compared with 'main'" ]
   [[ "${lines[2]}" == "< "*" (R) local change  (Test <test@example.com>)" ]]
   [[ "${lines[3]}" == "o "*" (T) seed  "* ]]
   [ "${#lines[@]}" -eq 4 ]
@@ -113,8 +113,8 @@ setup() {
   splice fetch vendor/a >/dev/null
   run splice log vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   vendor/a: this shallow clone may cut off where its rebuild starts, at $(git rev-parse --short=7 HEAD)
-     run 'git fetch --unshallow'"* ]]
+  [ "${lines[0]}" = "!!   vendor/a: this shallow clone may cut off where its rebuild starts, at $(git rev-parse --short=7 HEAD)" ]
+  [ "${lines[1]}" = "     run 'git fetch --unshallow'" ]
   [ "${lines[2]}" = "!!   Failed: vendor/a" ]
   [ "${#lines[@]}" -eq 3 ]
 }

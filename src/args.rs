@@ -40,7 +40,7 @@ impl Args {
     /// -m names one splice's commit.
     pub fn require_one_splice_for_message(&self) -> Res<()> {
         if !self.message.is_empty() && (self.all || self.paths.len() > 1) {
-            return die("-m names one splice's commit\nname one path, not several or --all");
+            return die("-m names one splice's commit -- name one path, not several or --all");
         }
         Ok(())
     }
@@ -48,10 +48,10 @@ impl Args {
     /// --track tracks the branch --branch names.
     pub fn require_branch_for_track(&self) -> Res<()> {
         if self.has_flag("--track") && self.has_flag("--no-track") {
-            return die("--track and --no-track contradict each other\ngive one");
+            return die("--track and --no-track contradict each other -- give one");
         }
         if self.has_flag("--track") && self.branch.is_empty() {
-            return die("--track tracks the branch --branch names\nadd --branch <name>");
+            return die("--track tracks the branch --branch names -- add --branch <name>");
         }
         Ok(())
     }
@@ -179,11 +179,11 @@ pub fn parse_args(usage: &str, allowed: &str, argv: &[String]) -> Res<Args> {
         .map(|option| option.to_string())
         .collect();
     if !args.message.is_empty() && !args.message_template.is_empty() {
-        return die("-m and --message-template both give the message\ngive one");
+        return die("-m and --message-template both give the message -- give one");
     }
     if args.shortlog.is_some() && args.message_template.is_empty() {
         return die(
-            "--shortlog limits {shortlog} in the template --message-template gives\nadd --message-template <template>",
+            "--shortlog limits {shortlog} in the template --message-template gives -- add --message-template <template>",
         );
     }
     Ok(args)

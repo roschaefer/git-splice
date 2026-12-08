@@ -241,8 +241,8 @@ setup() {
   [ "$status" -eq 0 ]
   local pushed
   pushed="$(git -C "$upstream" rev-parse main)"
-  [[ "$output" == *"??   -a: run 'git splice pull --bump -- -a' before the next change to it
-     that records ${pushed:0:7} as the synced commit"* ]]
+  [ "${lines[1]}" = "??   -a: run 'git splice pull --bump -- -a' before the next change to it" ]
+  [ "${lines[2]}" = "     that records ${pushed:0:7} as the synced commit" ]
   run splice pull --bump -- -a
   [ "$status" -eq 0 ]
   [ "$(splice_config -a commit)" = "$pushed" ]
@@ -564,8 +564,8 @@ reworded_rebuild() {
   edited="$(git rev-parse "$edited")"
   run splice push --rebuilt-commit "$edited" vendor/a
   [ "$status" -eq 0 ]
-  [[ "$output" == *"??   vendor/a: run 'git splice pull --bump vendor/a' before the next change to it
-     that records ${edited:0:7} as the synced commit"* ]]
+  [ "${lines[1]}" = "??   vendor/a: run 'git splice pull --bump vendor/a' before the next change to it" ]
+  [ "${lines[2]}" = "     that records ${edited:0:7} as the synced commit" ]
   run splice pull --bump vendor/a
   [ "$status" -eq 0 ]
   [ "$(splice_config vendor/a commit)" = "$edited" ]
@@ -653,8 +653,8 @@ lose_synced_commit() {
   fetch_splice "$monorepo" "$upstream" vendor/a
   run splice push --force --rebuilt-commit "$rebuilt" vendor/a
   [ "$status" -eq 0 ]
-  [[ "$output" == *"??   vendor/a: run 'git splice pull --bump vendor/a' before the next change to it
-     that records ${rebuilt:0:7} as the synced commit"* ]]
+  [ "${lines[1]}" = "??   vendor/a: run 'git splice pull --bump vendor/a' before the next change to it" ]
+  [ "${lines[2]}" = "     that records ${rebuilt:0:7} as the synced commit" ]
 }
 
 @test "push --rebuilt-commit: replaces a published commit with a reworded one, with --force" {
@@ -895,8 +895,8 @@ rebuilt_commit_shape() {
   before="$(git -C "$upstream" rev-parse main)"
   run splice push vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   vendor/a: this shallow clone may cut off where its rebuild starts, at $(git rev-parse --short=7 HEAD)
-     run 'git fetch --unshallow'"* ]]
+  [ "${lines[0]}" = "!!   vendor/a: this shallow clone may cut off where its rebuild starts, at $(git rev-parse --short=7 HEAD)" ]
+  [ "${lines[1]}" = "     run 'git fetch --unshallow'" ]
   [ "${lines[2]}" = "!!   Failed: vendor/a" ]
   [ "${#lines[@]}" -eq 3 ]
   run splice push --force vendor/a

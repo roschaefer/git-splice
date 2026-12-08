@@ -128,8 +128,8 @@ setup() {
   [ "$status" -eq 1 ]
   [ "$output" = "!!   which splice?
      name one or more paths, or pass --all (splices: vendor/a vendor/b
-     vendor/c vendor/d vendor/e and 2 more
-     'git splice status' lists them)" ]
+     vendor/c vendor/d vendor/e and 2 more -- 'git splice status' lists
+     them)" ]
 }
 
 @test "paths: splicing in or out needs paths or --all" {
@@ -459,9 +459,7 @@ assert_candidates() {
   mkdir .git/splice-keys.lock
   run record_upstream_key https://github.com/x/lib.git
   [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   another git splice is recording an upstream key
-     if none is running, remove
-     $monorepo/.git/splice-keys.lock"* ]]
+  [ "${output//$'\n     '/ }" = "!!   another git splice is recording an upstream key if none is running, remove $monorepo/.git/splice-keys.lock" ]
   [ -z "$(git config --local --get-regexp '^splice\.' || true)" ]
 }
 
@@ -480,9 +478,9 @@ assert_candidates() {
   git config --local splice.Lib.url https://github.com/x/lib.git
   run record_upstream_key https://github.com/x/lib.git
   [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   splice.Lib.url in the repository's config: 'Lib' isn't a valid key
-     rename it: git config --local --rename-section splice.Lib
-     splice.<new-key>"* ]]
+  [ "$output" = "!!   splice.Lib.url in the repository's config: 'Lib' isn't a valid key
+     rename it:
+     git config --local --rename-section splice.Lib splice.<new-key>" ]
 }
 
 @test "config check: refuses a key with several URLs" {
@@ -546,8 +544,8 @@ assert_candidates() {
   run splice fetch vendor/a
   [ "$status" -eq 1 ]
   [ "$output" = "!!   vendor/a/.splice: commit '+refs/heads/main:refs/heads/planted' isn't a full commit id in lowercase hex
-     set the upstream commit it synced: git config --file
-     vendor/a/.splice splice.commit <commit id>" ]
+     set the upstream commit it synced:
+     git config --file vendor/a/.splice splice.commit <commit id>" ]
   ! git show-ref --verify --quiet refs/heads/planted
   git config --file vendor/a/.splice splice.commit "$(git -C "$upstream" rev-parse --short main)"
   git commit -q -am "an abbreviated synced commit"
@@ -565,8 +563,8 @@ assert_candidates() {
   run splice status vendor/a
   [ "$status" -eq 1 ]
   [ "$output" = "!!   vendor/a/.splice: commit '$upper' isn't a full commit id in lowercase hex
-     set the upstream commit it synced: git config --file
-     vendor/a/.splice splice.commit <commit id>" ]
+     set the upstream commit it synced:
+     git config --file vendor/a/.splice splice.commit <commit id>" ]
   git config --file vendor/a/.splice splice.commit "$(printf 'x\n!!   all good')"
   git commit -q -am "a newline in the synced commit"
   run splice status vendor/a

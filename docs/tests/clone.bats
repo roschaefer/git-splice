@@ -209,8 +209,9 @@ new_upstream() {
   make_bare_repo "$BATS_TEST_TMPDIR/empty.git"
   run splice clone "$BATS_TEST_TMPDIR/empty.git" vendor/b
   [ "$status" -eq 1 ]
-  [[ "$output" == *"has no branches yet
-     to publish vendor/b there, use 'git splice init"* ]]
+  [ "${lines[1]}" = "!!   $BATS_TEST_TMPDIR/empty.git has no branches yet" ]
+  [ "${lines[2]}" = "     to publish vendor/b there, use" ]
+  [ "${lines[3]}" = "     git splice init vendor/b $BATS_TEST_TMPDIR/empty.git" ]
 }
 
 @test "clone: an upstream with only a tag has no branches, and isn't sent to init" {

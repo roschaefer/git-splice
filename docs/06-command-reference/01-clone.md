@@ -134,8 +134,8 @@ $ git splice clone --from-submodule vendor/pkg-b
 ok   vendor/pkg-b: cloned 9b3cb02 from the submodule
 ===  vendor/pkg-b: pinned at 9b3cb02, as the submodule was
      pull brings in nothing and push refuses on main until it follows a
-     branch: git config --file vendor/pkg-b/.splice --unset
-     upstream.origin.default-pin
+     branch:
+     git config --file vendor/pkg-b/.splice --unset upstream.origin.default-pin
 ===  vendor/pkg-b: the submodule's repository stays in $WALKTHROUGH/monorepo/.git/modules/vendor/pkg-b
      remove it once you don't need it
 ```

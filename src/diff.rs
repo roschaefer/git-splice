@@ -15,7 +15,7 @@ fn diff_one(repo: &mut Repo, path: &str, branch: &str) -> Res<()> {
         State::UpToDate | State::Pull => return Ok(()),
         State::UnrelatedHistory => {
             log_warn(format!(
-                "{path}: upstream and the splice share no history\nno push diff available"
+                "{path}: upstream and the splice share no history -- no push diff available"
             ));
             return Err(Fail::Soft);
         }
@@ -28,7 +28,7 @@ fn diff_one(repo: &mut Repo, path: &str, branch: &str) -> Res<()> {
         }
         State::MissingPin => {
             return fail(format!(
-                "{path}: {} isn't here\nrun 'git splice fetch {option}{}', or check that upstream has it",
+                "{path}: {} isn't here -- run 'git splice fetch {option}{}', or check that upstream has it",
                 c.target.description(),
                 shell_path(path)
             ));

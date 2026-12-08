@@ -42,8 +42,8 @@ $ git splice clone --from-submodule --recursive vendor/a
 ok   vendor/a: cloned 74902fd from the submodule
 ===  vendor/a: pinned at 74902fd, as the submodule was
      pull brings in nothing and push refuses on main until it follows a
-     branch: git config --file vendor/a/.splice --unset
-     upstream.origin.default-pin
+     branch:
+     git config --file vendor/a/.splice --unset upstream.origin.default-pin
 ===  vendor/a: the submodule's repository stays in .*/monorepo/\.git/modules/vendor/a (regex)
      remove it once you don't need it
 ===  vendor/a/libs/inner: fetching https://git.example.com/inner.git
@@ -53,8 +53,8 @@ ok   vendor/a: cloned 74902fd from the submodule
      to vendor/a/.gitattributes, commit it, and run clone again
 !!   vendor/a/libs/inner: not converted
      vendor/a and what was converted before stay; fix the above, then
-     run 'git splice clone --from-submodule --recursive
-     vendor/a/libs/inner'
+     run
+     git splice clone --from-submodule --recursive vendor/a/libs/inner
 [1]
 ```
 
@@ -73,8 +73,8 @@ $ git splice clone --from-submodule --recursive vendor/a/libs/inner
 ok   vendor/a/libs/inner: cloned 59ad078 from the submodule
 ===  vendor/a/libs/inner: pinned at 59ad078, as the submodule was
      pull brings in nothing and push refuses on main until it follows a
-     branch: git config --file vendor/a/libs/inner/.splice --unset
-     upstream.origin.default-pin
+     branch:
+     git config --file vendor/a/libs/inner/.splice --unset upstream.origin.default-pin
 ===  vendor/a/libs/inner: the submodule's repository stays in .*/monorepo/\.git/modules/vendor/a/modules/libs/inner (regex)
      remove it once you don't need it
 ===  vendor/a: upstream still has libs/inner as a submodule
