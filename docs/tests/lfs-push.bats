@@ -116,9 +116,24 @@ has_lfs_content() {
   lfs_splice_with_a_new_file
   git config lfs.url https://lfs.example.invalid/monorepo
   mkdir "$BATS_TEST_TMPDIR/bin"
-  printf '#!/bin/sh\n[ "$1" = pre-push ] && exit 2\nexec %s "$@"\n' "$(command -v git-lfs)" >"$BATS_TEST_TMPDIR/bin/git-lfs"
+  printf '#!/bin/sh\n[ "$1" = pre-push ] && exit 2\nexec %q "$@"\n' "$(command -v git-lfs)" >"$BATS_TEST_TMPDIR/bin/git-lfs"
   chmod +x "$BATS_TEST_TMPDIR/bin/git-lfs"
   PATH="$BATS_TEST_TMPDIR/bin:$PATH" run splice push vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"vendor/a: Git LFS can't tell which files a push of "*" would upload"* ]]
+  [[ "$output" == *"vendor/a: Git LFS can't tell which files a push of "*" would upload to the LFS server that the monorepo's lfs.url names"* ]]
+}
+
+@test "push: a monorepo's own LFS server doesn't matter where Git LFS isn't installed" {
+  load '../09-scenarios/01-everyday-sync/02-up-to-date/setup'
+  scenario_up_to_date "$monorepo" "$upstream"
+  cd "$monorepo"
+  git config lfs.url https://lfs.example.invalid/monorepo
+  echo change >vendor/a/new.txt
+  git add vendor/a/new.txt
+  git commit -q -m "change below"
+  mkdir "$BATS_TEST_TMPDIR/bin"
+  printf '#!/bin/sh\nexit 1\n' >"$BATS_TEST_TMPDIR/bin/git-lfs"
+  chmod +x "$BATS_TEST_TMPDIR/bin/git-lfs"
+  PATH="$BATS_TEST_TMPDIR/bin:$PATH" run splice push vendor/a
+  [ "$status" -eq 0 ]
 }

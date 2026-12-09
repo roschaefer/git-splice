@@ -54,7 +54,7 @@ fn refuse_monorepo_lfs_server(path: &str, url: &str, rebuilt: &str, fetched_ref:
     match pushes_lfs_files(url, rebuilt, fetched_ref) {
         Some(false) => Ok(()),
         None => fail(format!(
-            "{path}: Git LFS can't tell which files a push of {} would upload",
+            "{path}: Git LFS can't tell which files a push of {} would upload to the LFS server that the monorepo's {key} names",
             short(rebuilt)
         )),
         Some(true) => fail(format!(
