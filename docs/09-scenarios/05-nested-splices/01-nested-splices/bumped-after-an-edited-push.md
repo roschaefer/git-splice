@@ -3,11 +3,14 @@
 > **Known bug, [#691](https://github.com/roschaefer/git-splice/issues/691).** This page shows what `git-splice` does today, bug included. See [known bugs and limitations](../../99-known-bugs.md#known-bugs).
 
 `push --rebuilt-commit` sends an edited rebuild, e.g. squashed, and asks
-for a `pull --bump` to record it. That bump merges instead, and
-conflicts in the `.splice` of the splice below, a file only
-`git-splice` wrote. It happens when the splice below was pushed after
-its last bump: the rebuild above then records it at the commit its push
-sent, but the folder still records the synced commit.
+for a `pull --bump` to record it. That bump merges instead when the
+splice below was pushed after its last bump: the rebuild above then
+records it at the commit its push sent, but the folder still records
+the synced commit. Where the merge base records a third commit below,
+as here, the merge conflicts in the `.splice` of the splice below, a
+file only `git-splice` wrote. Where the splice below was never bumped,
+it merges cleanly, moves the record below to the commit its push sent,
+and says "pulled", not "bumped".
 
 ## Output
 
@@ -107,8 +110,8 @@ ok   bumped-after-an-edited-push-before.drawio.svg: a tree of 3 rows
 
 ## The edited push
 
-The rebuild of `vendor/a/` has three commits after *l*. Squashed into
-one, *q*, on top of *l*:
+The rebuild of `vendor/a/` has two commits after *l*, *c'* and *e'*.
+Squashed into one, *q*, on top of *l*:
 
 ```scrut
 $ R=$(git splice rebuild vendor/a) &&
@@ -214,12 +217,14 @@ ok   bumped-after-an-edited-push-lanes.drawio.svg: 10 commits, 14 arrows, 7 boxe
 
 ## The way out
 
-Keep the monorepo's side, *c'*, the synced commit of `b/`:
+Take *q*'s side, *e'*, the commit the push of `b/` sent. It has the
+folder's files, so `b/` is synced at it, and a later bump of `b/` has
+nothing left to record:
 
 ```scrut
-$ git checkout --ours vendor/a/b/.splice &&
+$ git checkout --theirs vendor/a/b/.splice &&
 >   git add vendor/a/b/.splice &&
->   git commit -q -m "p: pull vendor/a, b/ at c'"
+>   git commit -q -m "p: pull vendor/a, b/ at e'"
 Updated 1 path from the index
 ```
 
@@ -231,7 +236,7 @@ On branch main
   up to date  vendor/a/b
 ```
 
-![The tree: the monorepo at p; vendor/a/ at q; b/ at c', then e', solid](bumped-after-an-edited-push-after.drawio.svg)
+![The tree: the monorepo at p; vendor/a/ at q; b/ at e'](bumped-after-an-edited-push-after.drawio.svg)
 
 <!--
 ```scrut
