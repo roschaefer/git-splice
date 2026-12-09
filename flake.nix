@@ -248,6 +248,8 @@
             pkgs.git-lfs
             # Runs in the git-crypt scenario, docs/09-scenarios/04-upstreams/09-encrypted-upstream/.
             pkgs.git-crypt
+            # Signs a commit in docs/09-scenarios/03-branches-and-teamwork/08-bumped-on-a-feature-branch/.
+            pkgs.openssh
             # Reads --exec hooks' JSON in docs/09-scenarios/05-nested-splices/05-recursion/01-recursive-pull/.
             pkgs.jq
             jujutsu

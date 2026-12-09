@@ -368,4 +368,6 @@ to push, and the second option isn't sent again. Without the bump,
 keeps, and a pull would bring in `a third option` without a conflict.
 
 A splice moved after the bump is made again the same way
-([moved after the bump](moved-after-the-bump.md)).
+([moved after the bump](moved-after-the-bump.md)). A commit the library
+signed before the bump can't be made again
+([signed before the bump](signed-before-the-bump.md)).
