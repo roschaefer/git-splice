@@ -8,9 +8,7 @@ splice below was pushed after its last bump: the rebuild above then
 records it at the commit its push sent, but the folder still records
 the synced commit. Where the merge base records a third commit below,
 as here, the merge conflicts in the `.splice` of the splice below, a
-file only `git-splice` wrote. Where the splice below was never bumped,
-it merges cleanly, moves the record below to the commit its push sent,
-and says "pulled", not "bumped".
+file only `git-splice` wrote.
 
 ## Output
 
@@ -115,7 +113,8 @@ Squashed into one, *q*, on top of *l*:
 
 ```scrut
 $ R=$(git splice rebuild vendor/a) &&
->   Q=$(git commit-tree "$R^{tree}" -p "$(git config --file vendor/a/.splice splice.commit)" -m "q: squashed") &&
+>   l=$(git config --file vendor/a/.splice splice.commit) &&
+>   Q=$(git commit-tree "$R^{tree}" -p "$l" -m "q: squashed") &&
 >   git log --format=%s -1 "$Q"
 q: squashed
 ```
@@ -222,10 +221,13 @@ folder's files, so `b/` is synced at it, and a later bump of `b/` has
 nothing left to record:
 
 ```scrut
-$ git checkout --theirs vendor/a/b/.splice &&
->   git add vendor/a/b/.splice &&
->   git commit -q -m "p: pull vendor/a, b/ at e'"
+$ git checkout --theirs vendor/a/b/.splice
 Updated 1 path from the index
+```
+
+```scrut
+$ git add vendor/a/b/.splice &&
+>   git commit -q -m "p: pull vendor/a, b/ at e'"
 ```
 
 ```scrut
