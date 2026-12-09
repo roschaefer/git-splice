@@ -32,16 +32,43 @@ $ echo "c" >>vendor/a/b/file.txt &&
 >   git commit -q -a -m "c: change b"
 ```
 
+![The tree: the monorepo at c; vendor/a/ at l, then dashed c'; b/ at m, then dashed c'](bumped-after-an-edited-push-c-committed.drawio.svg)
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/bumped-after-an-edited-push-c-committed.drawio.svg" l=$(git config --file vendor/a/.splice splice.commit) m=$(git config --file vendor/a/b/.splice splice.commit)
+ok   bumped-after-an-edited-push-c-committed.drawio.svg: a tree of 3 rows
+```
+-->
+
 ```scrut
 $ git splice push vendor/a/b
 ok   vendor/a/b: pushed 8d3f563 to main
 ```
+
+![The tree: the monorepo at c; vendor/a/ at l, then dashed c'; b/ at m, then c', solid](bumped-after-an-edited-push-c-pushed.drawio.svg)
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/bumped-after-an-edited-push-c-pushed.drawio.svg" l=$(git config --file vendor/a/.splice splice.commit) m=$(git config --file vendor/a/b/.splice splice.commit)
+ok   bumped-after-an-edited-push-c-pushed.drawio.svg: a tree of 3 rows
+```
+-->
 
 ```scrut
 $ git splice pull --bump -m "d: bump vendor/a/b" vendor/a/b
 ok   vendor/a/b fetched
 ok   vendor/a/b: bumped the synced commit to 8d3f563
 ```
+
+![The tree: the monorepo at d; vendor/a/ at l, then dashed c'; b/ at c'](bumped-after-an-edited-push-bumped.drawio.svg)
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/bumped-after-an-edited-push-bumped.drawio.svg" l=$(git config --file vendor/a/.splice splice.commit)
+ok   bumped-after-an-edited-push-bumped.drawio.svg: a tree of 3 rows
+```
+-->
 
 Then it changes `vendor/a/b/` again with *e*, and pushes it, without a
 bump this time:
@@ -51,12 +78,21 @@ $ echo "e" >>vendor/a/b/file.txt &&
 >   git commit -q -a -m "e: change b again"
 ```
 
+![The tree: the monorepo at e; vendor/a/ at l, then dashed e'; b/ at c', then dashed e'](bumped-after-an-edited-push-e-committed.drawio.svg)
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/bumped-after-an-edited-push-e-committed.drawio.svg" l=$(git config --file vendor/a/.splice splice.commit)
+ok   bumped-after-an-edited-push-e-committed.drawio.svg: a tree of 3 rows
+```
+-->
+
 ```scrut
 $ git splice push vendor/a/b
 ok   vendor/a/b: pushed d5a2678 to main
 ```
 
-Before: `vendor/a/` is still at *l*, which records `b/` at `b seed`. The
+Before: `vendor/a/` is still at *l*, which records `b/` at *m*. The
 monorepo records `b/` at *c'*, and its rebuild of `vendor/a/` records
 `b/` at *e'*, the commit the push of `b/` sent:
 
@@ -133,7 +169,7 @@ CONFLICT (content): Merge conflict in vendor/a/b/.splice
 [1]
 ```
 
-The merge base, *l*, records `b/` at `b seed`; the monorepo at *c'*, and *q*
+The merge base, *l*, records `b/` at *m*; the monorepo at *c'*, and *q*
 at *e'*. Three commits, so Git can't pick one:
 
 ```scrut
@@ -160,6 +196,19 @@ index d462f31,2447f36..0000000
 ```scrut
 $ check_drawing "$TESTDIR/bumped-after-an-edited-push-conflict.drawio.svg" e=HEAD l="$Q~1" q="$Q"
 ok   bumped-after-an-edited-push-conflict.drawio.svg: a tree of 3 rows
+```
+-->
+
+As lanes: *q* and the rebuild R part at *l*. Each of the three records
+`b/` at another commit: *l* at *m*, the monorepo's H at *c'*, and *q*
+at *e'*:
+
+![The monorepo's c, d and e, H at e. In the lane vendor/a/: l, U(H) and merge-base(R,T); on it q, outlined red, T and main; beside it the dashed c', then the dashed e', R. Inside it, vendor/a/b/: m, U(l); c', U(H); e', U(q), T and R](bumped-after-an-edited-push-lanes.drawio.svg)
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/bumped-after-an-edited-push-lanes.drawio.svg" c=HEAD~2 d=HEAD~1 e=HEAD l="$Q~1" q="$Q" m=$(git config --blob "$Q~1:b/.splice" splice.commit)
+ok   bumped-after-an-edited-push-lanes.drawio.svg: 10 commits, 14 arrows, 7 boxes, 2 lanes
 ```
 -->
 
