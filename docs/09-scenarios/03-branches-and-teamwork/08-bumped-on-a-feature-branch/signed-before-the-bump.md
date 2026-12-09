@@ -146,10 +146,13 @@ $ git switch -q main && git merge -q --no-ff -m "d: merge feature" feature
 ```scrut
 $ cd "$MAINTAINER" &&
 >   git switch -q main &&
->   git merge -q --squash feature &&
->   git commit -q -m "q: an option (#1)" &&
->   git push -q origin main :feature
+>   git merge -q --squash feature
 Squash commit -- not updating HEAD
+```
+
+```scrut
+$ git commit -q -m "q: an option (#1)" &&
+>   git push -q origin main :feature
 ```
 
 ```scrut
@@ -255,11 +258,15 @@ ok   vendor/a fetched
 
 ### The way out: share the signed commit
 
-The monorepo that bumped still has *s*. A tag there keeps it, and the
-clone fetches the tag:
+The monorepo that bumped still has *s*, but no ref there reaches it
+since its fetch pruned `feature`, so its own `gc` removes *s* once
+`gc.pruneExpire` has passed, two weeks by default
+([`.splice` doesn't keep it](../03-squash-merged-pull/feature-branch-deleted.md)).
+Until then, a tag there keeps it, and the clone fetches the tag:
 
 ```scrut
-$ git -C "$MONOREPO" tag synced-vendor-a "$(git config --file vendor/a/.splice splice.commit)"
+$ s="$(git config --file vendor/a/.splice splice.commit)" &&
+>   git -C "$MONOREPO" tag synced-vendor-a "$s"
 ```
 
 ```scrut
@@ -281,7 +288,7 @@ On branch main
 
 <div align="center">
 
-![The colleague's monorepo: a, d and e on main, d merging b and c, H and B at e; in vendor/a/, x with the children q and, dashed, s, which is U(d); f on q, which is T, R and U(H)](pulled-after-the-tag.drawio.svg)
+![The colleague's monorepo: a, d and e on main, d merging b and c, H and B at e; in vendor/a/, x with the children q and, dashed, s, which is U(d); f on q, which is T, R, U(H) and U(B)](pulled-after-the-tag.drawio.svg)
 
 </div>
 
