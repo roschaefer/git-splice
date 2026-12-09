@@ -54,6 +54,25 @@ asking Git to send monorepo history to a URL.
 For the different tradeoffs of a centrally operated export pipeline, see
 [Copybara and ShipIt](../05-comparisons/02-third-party/04-export-tools.md).
 
+### Commit messages and authors are published as written
+
+A push keeps the rest of the monorepo's files private, but not what its
+commits say: each rebuilt commit keeps the message, author, committer
+and dates of the monorepo commit it copies
+([the rebuild](../03-concepts/02-sync-model.md#r-the-rebuild)).
+A message that names a customer, or an author's work email, reaches the
+public upstream with the folder's changes. Review them before a push:
+[`git splice log`](../06-command-reference/03-log.md) marks the commits
+a push sends, and the rebuilt commits are ordinary commits to inspect,
+e.g. with `git log --format=fuller "$(git splice rebuild <path>)"`, which
+shows each message whole, with its author and committer. To change one,
+edit the [rebuild](../06-command-reference/10-rebuild.md#editing-it-before-the-push)
+and push it with `--rebuilt-commit`.
+
+Copybara and ShipIt rewrite authors and messages on the way out.
+`git-splice` doesn't: a rewrite must give the same commit in every clone,
+so its rules would have to travel with the history, as `.splice` does.
+
 ## Fetched state belongs to each clone
 
 A folder can move, and the same path can name different upstreams on
