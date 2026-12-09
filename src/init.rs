@@ -55,7 +55,11 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
     if folder_tree("HEAD", &path).is_none() {
         return die(Status::new(format!("{path}: no committed folder here"))
             .hint("to splice in an existing repository, use:")
-            .command(cmd(["git", "splice", "clone"])));
+            .command(
+                cmd(["git", "splice", "clone"])
+                    .fill_in("<url>")
+                    .operands([&path]),
+            ));
     }
     let state_file = format!("{path}/{STATE_FILE}");
     if std::fs::symlink_metadata(&state_file).is_ok() {

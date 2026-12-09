@@ -146,7 +146,7 @@ setup() {
   [ "$status" -eq 1 ]
   [ "$output" = "!!   key 'upstream' is gone
      run it again:
-     git splice key" ]
+     git splice key vendor/a lib" ]
   [ ! -e .git/splice-keys.lock ]
 }
 

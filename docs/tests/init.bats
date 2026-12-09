@@ -243,7 +243,9 @@ setup() {
   cd "$monorepo"
   make_bare_repo "$BATS_TEST_TMPDIR/empty.git"
   run splice init nope "$BATS_TEST_TMPDIR/empty.git"
-  [[ "$output" == *"no committed folder here"* ]]
+  [ "$output" = "!!   nope: no committed folder here
+     to splice in an existing repository, use:
+     git splice clone <url> nope" ]
   run splice init vendor/a "$BATS_TEST_TMPDIR/empty.git"
   [[ "$output" == *"vendor/a is a splice already"* ]]
 }

@@ -7,10 +7,10 @@ use crate::util::*;
 
 pub const USAGE: &str = include_str!("usage/key.txt");
 
-/// Renames upstream key <old> to <new>: its refs, in one transaction, then its
-/// entry in the repository's config. Under the lock that recording a key takes,
-/// so neither picks a key the other is taking.
-fn rename_upstream_key(repo: &mut Repo, old: &str, new: &str) -> Res<()> {
+/// Renames upstream key <old> of splice <path> to <new>: its refs, in one
+/// transaction, then its entry in the repository's config. Under the lock that
+/// recording a key takes, so neither picks a key the other is taking.
+fn rename_upstream_key(repo: &mut Repo, path: &str, old: &str, new: &str) -> Res<()> {
     if !valid_upstream_key(new) {
         return die(Status::new(format!("'{new}' isn't a valid key")).hint("use lower-case letters, digits, '.', '_' and '-', at most 64, starting and ending with a letter or digit"));
     }
@@ -20,7 +20,11 @@ fn rename_upstream_key(repo: &mut Repo, old: &str, new: &str) -> Res<()> {
     if repo.url_for_key(old).is_none() {
         return die(Status::new(format!("key '{old}' is gone"))
             .hint("run it again:")
-            .command(cmd(["git", "splice", "key"])));
+            .command(
+                cmd(["git", "splice", "key"])
+                    .args(repo.upstream_words(path))
+                    .operands([path, new]),
+            ));
     }
     if repo.key_taken(new)? {
         return die(Status::new(format!("key '{new}' is taken"))
@@ -129,7 +133,7 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
     } else if new == key {
         log_ok(format!("{path}: key is '{key}' already"));
     } else {
-        rename_upstream_key(&mut repo, &key, &new)?;
+        rename_upstream_key(&mut repo, &path, &key, &new)?;
         log_ok(format!("{path}: renamed key '{key}' to '{new}'"));
     }
     Ok(0)

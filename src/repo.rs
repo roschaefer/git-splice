@@ -201,6 +201,17 @@ struct StateFile {
 /// and how to fix it in the monorepo, if there's a way.
 pub type Unreadable = Status;
 
+impl Status {
+    /// The two ways to give the monorepo a default branch, for a refusal
+    /// that needs one.
+    pub fn how_to_set_monorepo_default_branch(self) -> Status {
+        self.hint("set it, then re-run:")
+            .command(cmd(["git", "config", "init.defaultBranch"]).fill_in("<branch>"))
+            .hint("or:")
+            .command(cmd(["git", "remote", "set-head", "origin", "--auto"]))
+    }
+}
+
 /// Why a splice in the tree of <unreadable> isn't used.
 pub fn in_tree_of(unreadable: &str) -> String {
     format!("in the splice tree of {unreadable}, whose {STATE_FILE} can't be read")
@@ -1924,7 +1935,7 @@ impl<'context> Repo<'context> {
             current_branch,
         )
         .or_else(|MonorepoDefaultUnknown| {
-            die(Status::new(format!("{path}: upstream's default branch is '{upstream_default}', and the monorepo's can't be determined")).hint("set it, then re-run:").command(cmd(["git", "config", "init.defaultBranch"]).fill_in("<branch>")).hint("or:").command(cmd(["git", "remote", "set-head", "origin", "--auto"])))
+            die(Status::new(format!("{path}: upstream's default branch is '{upstream_default}', and the monorepo's can't be determined")).how_to_set_monorepo_default_branch())
         })
     }
 

@@ -189,10 +189,10 @@ impl Repo<'_> {
         if self.monorepo_default_branch().is_empty() {
             match &follows {
                 Follows::Commit { .. } => {
-                    return die(Status::new(format!("{path}: the submodule stays at {}, and a pin applies on the monorepo's default branch, which can't be determined", short(commit))).hint("set it, then re-run:").command(cmd(["git", "config", "init.defaultBranch"]).fill_in("<branch>")).hint("or:").command(cmd(["git", "remote", "set-head", "origin", "--auto"])));
+                    return die(Status::new(format!("{path}: the submodule stays at {}, and a pin applies on the monorepo's default branch, which can't be determined", short(commit))).how_to_set_monorepo_default_branch());
                 }
                 Follows::Branch(branch) => {
-                    return die(Status::new(format!("{path}: the submodule follows '{branch}', and a default-branch applies on the monorepo's default branch, which can't be determined")).hint("set it, then re-run:").command(cmd(["git", "config", "init.defaultBranch"]).fill_in("<branch>")).hint("or:").command(cmd(["git", "remote", "set-head", "origin", "--auto"])));
+                    return die(Status::new(format!("{path}: the submodule follows '{branch}', and a default-branch applies on the monorepo's default branch, which can't be determined")).how_to_set_monorepo_default_branch());
                 }
                 Follows::Usual => {}
             }
