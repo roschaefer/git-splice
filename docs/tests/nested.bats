@@ -103,6 +103,47 @@ fail_writing_splice_from() {
   [ "$(splice_config vendor/a/b/c commit)" = "$(git -C "$upstream_c" rev-parse main)" ]
 }
 
+# The monorepo pushes and bumps b (c), then pushes b again without a bump
+# (e): the rebuild of vendor/a records b at the second push, the folder at
+# the first.
+b_pushed_after_its_bump() {
+  scenario_nested_splices "$monorepo" "$upstream"
+  cd "$monorepo"
+  commit_local "$monorepo" vendor/a/b "c"
+  git splice push vendor/a/b >/dev/null
+  git splice pull --bump vendor/a/b >/dev/null
+  commit_local "$monorepo" vendor/a/b "e"
+  git splice push vendor/a/b >/dev/null
+}
+
+@test "nested: pull --bump records a squashed push of the splice above, and keeps the monorepo's record of the one below" {
+  b_pushed_after_its_bump
+  local below squashed
+  below="$(splice_config vendor/a/b commit)"
+  squashed="$(git commit-tree "$(git splice rebuild vendor/a)^{tree}" -p "$(splice_config vendor/a commit)" -m squashed)"
+  git splice push --rebuilt-commit "$squashed" vendor/a >/dev/null
+  run splice pull --bump vendor/a
+  [ "$status" -eq 0 ]
+  [ "${lines[-1]}" = "ok   vendor/a: bumped the synced commit to ${squashed:0:7}" ]
+  [ "$(splice_config vendor/a commit)" = "$squashed" ]
+  [ "$(splice_config vendor/a/b commit)" = "$below" ]
+  run splice push vendor/a
+  [ "$output" = "ok   vendor/a: nothing to push" ]
+}
+
+@test "nested: pull --bump records a forced push of the splice above that doesn't build on its synced commit" {
+  b_pushed_after_its_bump
+  local below squashed
+  below="$(splice_config vendor/a/b commit)"
+  squashed="$(git commit-tree "$(git splice rebuild vendor/a)^{tree}" -p "$(splice_config vendor/a commit)~1" -m squashed)"
+  git splice push --force --rebuilt-commit "$squashed" vendor/a >/dev/null
+  run splice pull --bump vendor/a
+  [ "$status" -eq 0 ]
+  [ "${lines[-1]}" = "ok   vendor/a: bumped the synced commit to ${squashed:0:7}" ]
+  [ "$(splice_config vendor/a commit)" = "$squashed" ]
+  [ "$(splice_config vendor/a/b commit)" = "$below" ]
+}
+
 @test "nested: after both pushes, a clone of a's upstream sees b up to date" {
   scenario_nested_splices "$monorepo" "$upstream"
   commit_local "$monorepo" vendor/a/b "b local"

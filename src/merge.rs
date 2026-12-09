@@ -28,6 +28,13 @@ fn newer_than_synced(synced: &str, target: &str) -> bool {
     synced.is_empty() || (target != synced && is_ancestor(synced, target))
 }
 
+/// Succeeds if the upstream branch has exactly the rebuild's files, as after
+/// push --rebuilt-commit, though not the rebuild's history.
+fn has_rebuilt_files(c: &Classified) -> bool {
+    !c.rebuilt.is_empty()
+        && tree_of(&c.target_ref).is_some_and(|tree| Some(tree) == tree_of(&c.rebuilt))
+}
+
 /// What a pull does with an upstream commit the folder already has the files of.
 #[derive(PartialEq)]
 pub enum EqualTree {
@@ -239,6 +246,9 @@ impl Repo<'_> {
                 return Err(Fail::Soft);
             }
             State::Pull | State::Diverged => {}
+        }
+        if self.merge_bump && has_rebuilt_files(c) {
+            return self.record_bump(c, path);
         }
         if self.merge_rebase {
             return self.rebase_onto_pull(c, path, branch, verb);
@@ -569,6 +579,13 @@ impl Repo<'_> {
             );
             return Ok(());
         }
+        self.record_bump(c, path)
+    }
+
+    /// For --bump: records the upstream branch as the synced commit, keeping
+    /// the folder as it is, whatever its history.
+    fn record_bump(&mut self, c: &Classified, path: &str) -> Res<()> {
+        let target = commit_of(&c.target_ref).unwrap_or_default();
         let folder = git(&["rev-parse", &format!("HEAD:{path}")])
             .out()
             .ok_or(Fail::Soft)?;
