@@ -42,6 +42,22 @@ $ git splice push vendor/a
 ok   vendor/a: pushed 2237ea9 to feature
 ```
 
+The library's `feature` has *b'*, the copy of *b*:
+
+<div align="center">
+
+![The monorepo's a and b, B at a and H at b; in vendor/a/, x, which is main and U(B), and on top of it b prime, which is T and R](pushed.drawio.svg)
+
+</div>
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/pushed.drawio.svg" \
+>   x=refs/splices/upstream/heads/main
+ok   pushed.drawio.svg: 4 commits, 6 arrows, 4 boxes, 1 lanes
+```
+-->
+
 ### The maintainer signs it
 
 The library's maintainer signs the pull request's commit with an SSH
@@ -64,11 +80,44 @@ $ git switch -q feature &&
 >   git push -q --force origin feature
 ```
 
-### The bump records the signed commit
+Back in the monorepo, a fetch sees *s* on `feature`. The rebuild is
+still *b'*, which no upstream branch has now:
 
 ```scrut
-$ cd "$MONOREPO" && git splice pull --bump -m "c: bump vendor/a" vendor/a
+$ cd "$MONOREPO" && git splice fetch vendor/a
 ok   vendor/a fetched \(feature moved 2237ea9\.\.[0-9a-f]{7}\) (regex)
+```
+
+*b'* and *s* have the same files, so `status` finds nothing to do:
+
+```scrut
+$ git splice status
+On branch feature
+
+  up to date  vendor/a
+```
+
+<div align="center">
+
+![The monorepo's a and b, B at a and H at b; in vendor/a/, x, which is main and U(B), with two children: dashed, b prime, R, and s, T](signed.drawio.svg)
+
+</div>
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/signed.drawio.svg" \
+>   x=refs/splices/upstream/heads/main s=refs/splices/upstream/heads/feature
+ok   signed.drawio.svg: 5 commits, 8 arrows, 5 boxes, 1 lanes
+```
+-->
+
+### The bump records the signed commit
+
+The folder has *s*'s files, so the bump only records *s*:
+
+```scrut
+$ git splice pull --bump -m "c: bump vendor/a" vendor/a
+ok   vendor/a fetched
 ok   vendor/a: recorded [0-9a-f]{7} as the synced commit (regex)
      the folder already has its files
 ```
@@ -109,6 +158,30 @@ $ echo "a further change" >other.txt &&
 >   git commit -q -m "f: a further change" &&
 >   git push -q origin main
 ```
+
+The monorepo that bumped fetches them. *s* is on no upstream branch any
+more, but the monorepo has it, and still records it:
+
+```scrut
+$ cd "$MONOREPO" && git splice fetch vendor/a
+ok   vendor/a fetched (main moved e859a6b..9a6b441)
+```
+
+<div align="center">
+
+![The monorepo's a and d on main, d merging b and c, H and B at d; in vendor/a/, x with the children q and, dashed, s, which is R, U(H) and U(B); f on q, which is T](squash-merged.drawio.svg)
+
+</div>
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/squash-merged.drawio.svg" \
+>   x=refs/splices/upstream/heads/main~2 \
+>   s="$(git config --file vendor/a/.splice splice.commit)" \
+>   b=HEAD^2~1 c=HEAD^2
+ok   squash-merged.drawio.svg: 8 commits, 10 arrows, 3 boxes, 1 lanes
+```
+-->
 
 Nothing upstream refers to *s* any more, and the library's `gc` removes
 it:
