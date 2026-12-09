@@ -33,26 +33,6 @@ only, then carry the result across with `git-splice`:
 in the monorepo, then a pull of the PR that was never rebased, sends the
 old commits back to the PR.
 
-## Squash merges
-
-A squash merge, in either repository, replaces a branch's commits with
-one:
-
-- **The monorepo squash-merges a pull:** the squashed commit records the
-  pulled commit in `.splice`, so the next push starts there
-  ([scenario](../09-scenarios/03-branches-and-teamwork/03-squash-merged-pull/README.md)).
-- **The monorepo squash-merges a pull of a rewritten upstream branch
-  together with local changes:** `status` and `push` refuse; take the
-  pull and the local changes in two pull requests
-  ([scenario](../09-scenarios/06-rewritten-history/04-patch-branch-rebased/02-squash-merged/README.md)).
-- **The library squash-merges the PR after a bump on `feature`:**
-  merging `feature` conflicts, or `main` names a commit the library
-  deletes ([when not to bump](03-bump.md#when-not-to-bump),
-  [scenario](../09-scenarios/03-branches-and-teamwork/08-bumped-on-a-feature-branch/README.md)).
-- **`feature` is rebased onto a squash-merged base after a push:**
-  `push --force-if-includes` replaces the copies the PR has
-  ([scenario](../09-scenarios/06-rewritten-history/05-pushed-then-rebased/README.md)).
-
 ## Output
 
 <!--
@@ -94,3 +74,26 @@ On branch feature
 
   up to date  vendor/a  1 commit behind upstream's 'main'
 ```
+
+## Squash merges
+
+Squash merges affect the steps around the rebase, not the choice of
+strategy. Only the last case follows a strategy, the rebase via monorepo:
+
+- **The monorepo squash-merges a pull:** the squashed commit records the
+  pulled commit in `.splice`, so the next push starts there
+  ([scenario](../09-scenarios/03-branches-and-teamwork/03-squash-merged-pull/README.md)).
+- **The monorepo squash-merges a pull of a rewritten upstream branch
+  together with local changes:** `status` and `push` refuse where the
+  fetched branch's reflog shows the rewrite; a clone that first fetched
+  after it publishes the rewritten-away commits again. Taking the pull
+  and the local changes in two pull requests avoids it; the scenario
+  shows the way out by hand
+  ([scenario](../09-scenarios/06-rewritten-history/04-patch-branch-rebased/02-squash-merged/README.md)).
+- **The library squash-merges the PR after a bump on `feature`:**
+  merging `feature` conflicts, or `main` names a commit the library
+  deletes ([when not to bump](03-bump.md#when-not-to-bump),
+  [scenario](../09-scenarios/03-branches-and-teamwork/08-bumped-on-a-feature-branch/README.md)).
+- **`feature` is rebased onto a squash-merged base after a push:**
+  `push --force-if-includes` replaces the copies the PR has
+  ([scenario](../09-scenarios/06-rewritten-history/05-pushed-then-rebased/README.md)).
