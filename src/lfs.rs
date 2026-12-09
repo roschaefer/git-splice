@@ -42,20 +42,15 @@ pub fn pushes_lfs_files(url: &str, commit: &str, fetched_ref: &str, server: &str
     }
 }
 
-/// The setting Git LFS uploads to the LFS server of.
-pub struct ServerSetting {
-    /// lfs.url or lfs.pushurl, and where it is set, for a message:
-    /// "lfs.url in .git/config".
-    pub name: String,
+/// A setting that names an LFS server.
+#[derive(Clone)]
+pub struct Setting {
+    /// lfs.url or lfs.pushurl.
+    pub key: String,
     /// The server's URL.
-    pub url: String,
-}
-
-/// A setting that names an LFS server: key, value, and where it is set.
-struct Setting {
-    key: String,
-    value: String,
-    place: String,
+    pub value: String,
+    /// Where it is set, for a message: "in .git/config".
+    pub place: String,
 }
 
 /// The settings that name an LFS server, lfs.url and lfs.pushurl, in the
@@ -97,7 +92,7 @@ fn origin_place(origin: &str) -> String {
 /// config, of any scope, before one in the monorepo's .lfsconfig. It
 /// reads .lfsconfig from the working tree, else from the index, else from
 /// HEAD.
-pub fn monorepo_lfs_server() -> Option<ServerSetting> {
+pub fn monorepo_lfs_server() -> Option<Setting> {
     let lfsconfig: [&str; 2] = if std::path::Path::new(".lfsconfig").exists() {
         ["--file", ".lfsconfig"]
     } else if git(&["cat-file", "-e", ":.lfsconfig"]).q().ok() {
@@ -107,19 +102,15 @@ pub fn monorepo_lfs_server() -> Option<ServerSetting> {
     };
     let config = server_settings(&[]);
     let lfsconfig = server_settings(&lfsconfig);
-    let last = |settings: &[Setting], key: &str| {
-        settings
-            .iter()
-            .rev()
-            .find(|setting| setting.key == key)
-            .map(|setting| ServerSetting {
-                name: format!("{} {}", setting.key, setting.place),
-                url: setting.value.clone(),
-            })
-    };
     ["lfs.pushurl", "lfs.url"]
-        .iter()
+        .into_iter()
         .find_map(|key| last(&config, key).or_else(|| last(&lfsconfig, key)))
+        .cloned()
+}
+
+/// The last of <settings> with <key>: the one Git reads.
+fn last<'a>(settings: &'a [Setting], key: &str) -> Option<&'a Setting> {
+    settings.iter().rev().find(|setting| setting.key == key)
 }
 
 #[cfg(test)]
