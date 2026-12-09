@@ -111,3 +111,14 @@ has_lfs_content() {
   [ "$status" -eq 1 ]
   [[ "$output" == *"the LFS server that the monorepo's lfs.url names"* ]]
 }
+
+@test "push: refuses where Git LFS can't tell which files the push would upload" {
+  lfs_splice_with_a_new_file
+  git config lfs.url https://lfs.example.invalid/monorepo
+  mkdir "$BATS_TEST_TMPDIR/bin"
+  printf '#!/bin/sh\n[ "$1" = pre-push ] && exit 2\nexec %s "$@"\n' "$(command -v git-lfs)" >"$BATS_TEST_TMPDIR/bin/git-lfs"
+  chmod +x "$BATS_TEST_TMPDIR/bin/git-lfs"
+  PATH="$BATS_TEST_TMPDIR/bin:$PATH" run splice push vendor/a
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"vendor/a: Git LFS can't tell which files a push of "*" would upload"* ]]
+}
