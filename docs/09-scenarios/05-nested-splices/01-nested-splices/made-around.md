@@ -42,7 +42,9 @@ On branch main
 ```scrut
 $ git init -q --bare -b master "$UPSTREAM-vendor.git" &&
 >   git splice init vendor "$UPSTREAM-vendor.git"
-ok   vendor: initialized -- 'git splice push vendor' publishes it
+ok   vendor: initialized
+     to publish it:
+     git splice push vendor
 ok   vendor/a: records default-branch 'main' for origin, which it followed before
 ```
 

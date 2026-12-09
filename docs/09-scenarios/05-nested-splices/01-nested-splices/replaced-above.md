@@ -85,7 +85,11 @@ ok   vendor/a fetched (main moved ddf42f3..e114b33)
 ok   vendor/a/b fetched
 Auto-merging vendor/a/b/file.txt
 CONFLICT (content): Merge conflict in vendor/a/b/file.txt
-!!   vendor/a: conflict -- resolve it, then 'git commit' (or 'git cherry-pick --abort' to give up)
+!!   vendor/a: conflict
+     resolve it, then:
+     git commit
+     or to give up:
+     git cherry-pick --abort
 !!   vendor/a: pull failed
 ok   vendor/a/b fetched
 !!   Failed: vendor/a

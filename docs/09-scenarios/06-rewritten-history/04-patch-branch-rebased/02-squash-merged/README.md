@@ -36,7 +36,8 @@ Without `--branch`, there's nothing to pull:
 ```scrut
 $ git switch -q -c take-the-release && git splice pull vendor/a
 ok   vendor/a fetched
-ok   vendor/a: upstream has no 'take-the-release' branch -- nothing to pull ('patches' has 2 commits this splice lacks)
+ok   vendor/a: upstream has no 'take-the-release' branch
+     nothing to pull ('patches' has 2 commits this splice lacks)
 ```
 
 ```scrut
@@ -123,13 +124,19 @@ initial commit
 
 ```scrut
 $ git splice status
-!!   vendor/a: [0-9a-f]{7} records 28d3fa4, which the upstream rewrote from f463f92, and has changes of its own -- commit the folder's changes on top of the upstream branch yourself, push them there, then pull: the rebuild would publish the rewritten-away commits again (regex)
+!!   vendor/a: [0-9a-f]{7} records 28d3fa4, which the upstream rewrote from f463f92, and has changes of its own (regex)
+     commit the folder's changes on top of the upstream branch yourself,
+     push them there, then pull: the rebuild would publish the
+     rewritten-away commits again
 [1]
 ```
 
 ```scrut
 $ git splice push vendor/a
-!!   vendor/a: [0-9a-f]{7} records 28d3fa4, which the upstream rewrote from f463f92, and has changes of its own -- commit the folder's changes on top of the upstream branch yourself, push them there, then pull: the rebuild would publish the rewritten-away commits again (regex)
+!!   vendor/a: [0-9a-f]{7} records 28d3fa4, which the upstream rewrote from f463f92, and has changes of its own (regex)
+     commit the folder's changes on top of the upstream branch yourself,
+     push them there, then pull: the rebuild would publish the
+     rewritten-away commits again
 !!   Failed: vendor/a
 [1]
 ```
@@ -160,7 +167,8 @@ $ git -C ../fork add -A && git -C ../fork commit -q -m "x: local change" && git 
 ```scrut
 $ git splice pull -m "f: record x" vendor/a
 ok   vendor/a fetched (patches moved 28d3fa4..d56a92e)
-ok   vendor/a: recorded d56a92e as the synced commit -- the folder already has its files
+ok   vendor/a: recorded d56a92e as the synced commit
+     the folder already has its files
 ```
 
 <div align="center">

@@ -39,7 +39,9 @@ refuses:
 ```scrut
 $ git splice clone https://git.example.com/a.git vendor/a
 ===  vendor/a: fetching https://git.example.com/a.git
-!!   vendor/a: attributes in .gitattributes or above it would change how Git checks out or stores some of its files, unlike in upstream -- add 'vendor/a/** !text !eol !filter !ident !working-tree-encoding !crlf' to .gitattributes, commit it, and run clone again
+!!   vendor/a: attributes in .gitattributes or above it would change how Git checks out or stores some of its files, unlike in upstream
+     add this line to .gitattributes, commit it, and run clone again:
+     vendor/a/** !text !eol !filter !ident !working-tree-encoding !crlf
 [1]
 ```
 

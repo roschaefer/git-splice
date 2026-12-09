@@ -60,7 +60,8 @@ $ git log --graph --format=%s subtree-result | sed 's/ *$//'
 
 ```scrut
 $ git splice log
-===  vendor/a (upstream has no 'feature' branch -- compared with 'main')
+===  vendor/a (upstream has no 'feature' branch)
+     compared with 'main'
 < 6648f65 after the merge  (Test <test@example.com>)
 < 0a72413 Merge branch 'main' into feature  (Test <test@example.com>)
 < 8525688 feature work  (Test <test@example.com>)
@@ -68,7 +69,8 @@ $ git splice log
 
 ```scrut
 $ git splice push vendor/a
-??   vendor/a: no local record of upstream's 'feature' branch -- attempting push
+??   vendor/a: no local record of upstream's 'feature' branch
+     attempting push
 ok   vendor/a: pushed 6648f65 to feature
 ```
 

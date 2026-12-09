@@ -10,6 +10,7 @@ pub mod fetch;
 pub mod help;
 pub mod init;
 pub mod key;
+pub mod lfs;
 pub mod log;
 pub mod merge;
 pub mod message;

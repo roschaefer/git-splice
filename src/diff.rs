@@ -9,29 +9,34 @@ pub const USAGE: &str = include_str!("usage/diff.txt");
 
 fn diff_one(repo: &mut Repo, path: &str, branch: &str) -> Res<()> {
     let c = repo.classify_splice(path, branch)?;
-    let option = repo.upstream_option(path);
+    let option = repo.upstream_words(path);
     let mut old_tree = None;
     match c.state {
         State::UpToDate | State::Pull => return Ok(()),
         State::UnrelatedHistory => {
-            log_warn(format!(
-                "{path}: upstream and the splice share no history -- no push diff available"
-            ));
+            log_warn(
+                Status::new(format!("{path}: upstream and the splice share no history"))
+                    .hint("no push diff available"),
+            );
             return Err(Fail::Soft);
         }
         State::MissingSynced => {
-            log_warn(format!(
-                "{path}: {}",
+            log_warn(
                 repo.missing_synced_message(path, &c.synced)
-            ));
+                    .prefix(&format!("{path}: ")),
+            );
             return Err(Fail::Soft);
         }
         State::MissingPin => {
-            return fail(format!(
-                "{path}: {} isn't here -- run 'git splice fetch {option}{}', or check that upstream has it",
-                c.target.description(),
-                shell_path(path)
-            ));
+            return fail(
+                Status::new(format!("{path}: {} isn't here", c.target.description()))
+                    .hint("fetch it, or check that upstream has it:")
+                    .command(
+                        cmd(["git", "splice", "fetch"])
+                            .args(&option)
+                            .operands([path]),
+                    ),
+            );
         }
         State::NoLocalBranches | State::MissingBranch => {
             let d = match repo.compare_with_default_branch(path) {

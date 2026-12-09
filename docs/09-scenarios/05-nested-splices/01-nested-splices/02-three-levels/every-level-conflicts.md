@@ -82,7 +82,11 @@ ok   vendor/a/b fetched (main moved 8333d5f..c26acde)
 ok   vendor/a/b/c fetched (main moved 0bfc154..68ea527)
 Auto-merging vendor/a/file.txt
 CONFLICT (content): Merge conflict in vendor/a/file.txt
-!!   vendor/a: conflict -- resolve it, then 'git commit' (or 'git cherry-pick --abort' to give up)
+!!   vendor/a: conflict
+     resolve it, then:
+     git commit
+     or to give up:
+     git cherry-pick --abort
 !!   vendor/a: pull failed
 !!   Failed: vendor/a
 [1]
@@ -121,7 +125,11 @@ ok   b fetched
 ok   b/c fetched
 Auto-merging b/file.txt
 CONFLICT (content): Merge conflict in b/file.txt
-!!   b: conflict -- resolve it, then 'git commit' (or 'git cherry-pick --abort' to give up)
+!!   b: conflict
+     resolve it, then:
+     git commit
+     or to give up:
+     git cherry-pick --abort
 !!   b: pull failed
 !!   Failed: b
 [1]
@@ -175,7 +183,11 @@ $ git splice pull --branch main c
 ok   c fetched
 Auto-merging c/file.txt
 CONFLICT (content): Merge conflict in c/file.txt
-!!   c: conflict -- resolve it, then 'git commit' (or 'git cherry-pick --abort' to give up)
+!!   c: conflict
+     resolve it, then:
+     git commit
+     or to give up:
+     git cherry-pick --abort
 !!   c: pull failed
 !!   Failed: c
 [1]

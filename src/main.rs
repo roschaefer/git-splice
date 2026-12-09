@@ -44,7 +44,7 @@ fn run_rebuild(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
             say(rebuilt);
             Ok(0)
         }
-        None => die(format!("{path}: has no content yet -- nothing to rebuild")),
+        None => die(Status::new(format!("{path}: has no content yet")).hint("nothing to rebuild")),
     }
 }
 

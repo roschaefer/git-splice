@@ -51,7 +51,8 @@ On branch main
 
 ```scrut
 $ git splice merge vendor/a
-!!   vendor/a/.splice can't be read (bad config line 3 in blob HEAD:vendor/a/.splice) -- fix it and commit it
+!!   vendor/a/.splice can't be read (bad config line 3 in blob HEAD:vendor/a/.splice)
+     fix it and commit it
 [1]
 ```
 

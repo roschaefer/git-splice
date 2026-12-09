@@ -445,7 +445,9 @@ swap_splice_files() {
   splice fetch vendor/a
   run splice status vendor/a/b
   [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   vendor/a/b follows the default branch of vendor/a, which pins the tag 'v1' -- record one for vendor/a/b: git config --file vendor/a/b/.splice upstream.<name>.default-branch <branch>"* ]]
+  [ "$output" = "!!   vendor/a/b follows the default branch of vendor/a, which pins the tag 'v1'
+     record one for vendor/a/b:
+     git config --file vendor/a/b/.splice upstream.<name>.default-branch <branch>" ]
 }
 
 @test "nested: a .splice below with its own default-pin syncs with it inside a splice above that pins a tag" {
@@ -794,7 +796,8 @@ b_rewritten_in_upstream_a() {
   run splice pull vendor/a
   [ "$status" -eq 1 ]
   [[ "$output" == *"CONFLICT (content): Merge conflict in vendor/a/b/.splice"* ]]
-  [[ "$output" == *"vendor/a: conflict -- resolve it"* ]]
+  [[ "$output" == *"vendor/a: conflict
+     resolve it"* ]]
 }
 
 @test "nested: that conflict resolves to the side of a's upstream, if b has no unpushed changes" {
@@ -974,7 +977,9 @@ b_moved_to_a_commit_upstream_lost() {
   splice fetch >/dev/null
   run splice merge --all
   [ "$status" -eq 1 ]
-  [[ "$output" == *"??   vendor/a/b: no upstream branches recorded -- run 'git splice fetch vendor/a/b' first"* ]]
+  [[ "$output" == *"??   vendor/a/b: no upstream branches recorded
+     fetch first:
+     git splice fetch vendor/a/b"* ]]
   run splice pull vendor/a/b
   [ "$status" -eq 0 ]
 }
@@ -1025,7 +1030,9 @@ order_of() {
   git commit -q -am "break vendor/a/b"
   run splice pull vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"vendor/a: not pulled, since vendor/a/b below it wasn't fetched -- 'git splice merge vendor/a' merges what was fetched anyway"* ]]
+  [[ "$output" == *"vendor/a: not pulled, since vendor/a/b below it wasn't fetched
+     to merge what was fetched anyway:
+     git splice merge vendor/a"* ]]
   [[ "$output" == *"Not fetched: vendor/a/b"* ]]
   [ "$(git log -1 --format=%s)" = "break vendor/a/b" ]
 }
@@ -1038,7 +1045,9 @@ order_of() {
   git commit -q -am "break vendor/a/b"
   run splice pull --branch dev vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"vendor/a: not pulled, since vendor/a/b below it wasn't fetched -- 'git splice merge --branch dev vendor/a' merges what was fetched anyway"* ]]
+  [[ "$output" == *"vendor/a: not pulled, since vendor/a/b below it wasn't fetched
+     to merge what was fetched anyway:
+     git splice merge --branch dev vendor/a"* ]]
   run splice merge --branch dev vendor/a
   [ "$status" -eq 0 ]
   [ -f vendor/a/dev.txt ]
@@ -1132,7 +1141,9 @@ order_of() {
   cd "$monorepo"
   run splice pull vendor/a/b
   [ "$status" -eq 1 ]
-  [[ "$output" == *"vendor/a/b: conflict -- resolve it, then 'git commit'"* ]]
+  [[ "$output" == *"vendor/a/b: conflict
+     resolve it, then:
+     git commit"* ]]
   [ "$(git diff --name-only --diff-filter=U)" = "vendor/a/b/file.txt" ]
 }
 
@@ -1225,7 +1236,9 @@ order_of() {
   synced_a="$(splice_config vendor/a commit)"
   run splice pull vendor/a vendor/x
   [ "$status" -ne 0 ]
-  [[ "$output" == *"vendor/a: in $(git -C "$upstream" rev-parse --short main), b/.splice names no upstream -- a pull would commit a .splice no command can read; fix it in the upstream"* ]]
+  [[ "$output" == *"vendor/a: in $(git -C "$upstream" rev-parse --short main), b/.splice names no upstream
+     a pull would commit a .splice no command can read; fix it in the
+     upstream"* ]]
   [[ "$output" == *"vendor/x: pulled"* ]]
   [[ "$output" == *"Failed: vendor/a"* ]]
   [ "$(splice_config vendor/a commit)" = "$synced_a" ]
@@ -1265,7 +1278,9 @@ unreadable_splice_added_in_upstream() {
   run splice clone "$upstream" lib
   [ "$status" -ne 0 ]
   short="$(git -C "$upstream" rev-parse --short main)"
-  [[ "$output" == *"lib: in $short, extra/.splice can't be read (bad config line 1 in blob $short:extra/.splice) -- a clone would commit a .splice no command can read; fix it in the upstream"* ]]
+  [[ "$output" == *"lib: in $short, extra/.splice can't be read (bad config line 1 in blob $short:extra/.splice)
+     a clone would commit a .splice no command can read; fix it in the
+     upstream"* ]]
   [ "$(git rev-parse HEAD)" = "$head" ]
   [ -z "$(git status --porcelain)" ]
   splice status
@@ -1280,7 +1295,9 @@ unreadable_splice_added_in_upstream() {
   run splice merge vendor/a
   [ "$status" -ne 0 ]
   short="$(git -C "$upstream" rev-parse --short main)"
-  [[ "$output" == *"vendor/a: in $short, extra/.splice can't be read (bad config line 1 in blob $short:extra/.splice) -- a merge would commit a .splice no command can read; fix it in the upstream"* ]]
+  [[ "$output" == *"vendor/a: in $short, extra/.splice can't be read (bad config line 1 in blob $short:extra/.splice)
+     a merge would commit a .splice no command can read; fix it in the
+     upstream"* ]]
   [ "$(git rev-parse HEAD)" = "$head" ]
   [ -z "$(git status --porcelain)" ]
   splice status
@@ -1294,7 +1311,9 @@ unreadable_splice_added_in_upstream() {
   run splice pull vendor/a
   [ "$status" -eq 1 ]
   short="$(git -C "$upstream" rev-parse --short main)"
-  [[ "$output" == *"vendor/a: in $short, extra/.splice: commit '+refs/heads/main:refs/heads/planted' isn't a full commit id in lowercase hex -- a pull would commit a .splice no command can read; fix it in the upstream"* ]]
+  [[ "$output" == *"vendor/a: in $short, extra/.splice: commit '+refs/heads/main:refs/heads/planted' isn't a full commit id in lowercase hex
+     a pull would commit a .splice no command can read; fix it in the
+     upstream"* ]]
   [ "$(git rev-parse HEAD)" = "$head" ]
   ! git show-ref --verify --quiet refs/heads/planted
 }
@@ -1307,7 +1326,9 @@ unreadable_splice_added_in_upstream() {
   run splice pull vendor/a
   [ "$status" -ne 0 ]
   short="$(git -C "$upstream" rev-parse --short main)"
-  [[ "$output" == *"vendor/a: in $short, extra/.splice can't be read (bad config line 1 in blob $short:extra/.splice) -- a pull would commit a .splice no command can read; fix it in the upstream"* ]]
+  [[ "$output" == *"vendor/a: in $short, extra/.splice can't be read (bad config line 1 in blob $short:extra/.splice)
+     a pull would commit a .splice no command can read; fix it in the
+     upstream"* ]]
   [ "$(git rev-parse HEAD)" = "$head" ]
   [ -z "$(git status --porcelain)" ]
   splice status
@@ -1323,7 +1344,9 @@ unreadable_splice_added_in_upstream() {
   run splice pull --rebase vendor/a
   [ "$status" -ne 0 ]
   short="$(git -C "$upstream" rev-parse --short main)"
-  [[ "$output" == *"vendor/a: in $short, extra/.splice can't be read (bad config line 1 in blob $short:extra/.splice) -- a pull would commit a .splice no command can read; fix it in the upstream"* ]]
+  [[ "$output" == *"vendor/a: in $short, extra/.splice can't be read (bad config line 1 in blob $short:extra/.splice)
+     a pull would commit a .splice no command can read; fix it in the
+     upstream"* ]]
   [ "$(git rev-parse HEAD)" = "$head" ]
   [ -z "$(git status --porcelain)" ]
 }
@@ -1348,7 +1371,9 @@ unreadable_splice_added_in_upstream() {
   run splice pull --rebase vendor/a
   [ "$status" -ne 0 ]
   short="$(git -C "$upstream" rev-parse --short main)"
-  [[ "$output" == *"vendor/a: in $short, extra/.splice can't be read (bad config line 1 in blob $short:extra/.splice) -- a pull would commit a .splice no command can read; fix it in the upstream"* ]]
+  [[ "$output" == *"vendor/a: in $short, extra/.splice can't be read (bad config line 1 in blob $short:extra/.splice)
+     a pull would commit a .splice no command can read; fix it in the
+     upstream"* ]]
   [ "$(git rev-parse HEAD)" = "$head" ]
   [ -z "$(git status --porcelain)" ]
 }
@@ -1467,7 +1492,8 @@ unreadable_splice_added_in_upstream() {
   git commit -q -m "something else"
   run splice pull --recursive vendor/a
   [ "$status" -eq 0 ]
-  [[ "$output" == *"isn't a pull -- the pulls since the recursive pull started stay separate commits"* ]]
+  [[ "$output" == *"isn't a pull
+     the pulls since the recursive pull started stay separate commits"* ]]
   [[ "$(git log -1 --format=%s)" == "splice: pull vendor/a/b/c from main at "* ]]
   ! git rev-parse --quiet --verify SPLICE_PULL_START
 }
@@ -1548,7 +1574,7 @@ unreadable_splice_added_in_upstream() {
   for command in pull merge; do
     run splice "$command" vendor/a vendor/a/b/c
     [ "$status" -ne 0 ]
-    [[ "$output" == *"vendor/a/b/c is inside vendor/a, whose $command decides what's there -- $command vendor/a with --recursive, or vendor/a/b/c in a command of its own"* ]]
+    [[ "${output//$'\n     '/ }" == *"vendor/a/b/c is inside vendor/a, whose $command decides what's there $command vendor/a with --recursive, or vendor/a/b/c in a command of its own"* ]]
   done
   run splice pull --recursive vendor/a/b/c vendor/a
   [ "$status" -ne 0 ]
@@ -1739,7 +1765,8 @@ a_conflicts_with_upstream_a() {
   splice pull vendor/a >/dev/null
   run splice pull --all
   [ "$status" -eq 0 ]
-  [[ "$output" == *"vendor/a/i/vendor/a: a copy of vendor/a, which it's inside -- not pulled"* ]]
+  [[ "$output" == *"vendor/a/i/vendor/a: a copy of vendor/a, which it's inside
+     not pulled"* ]]
   ! git cat-file -e HEAD:vendor/a/i/vendor/a/i/.splice
 }
 
@@ -1776,7 +1803,9 @@ commit_m1() {
   before="$(git rev-parse main)"
   run splice pull --rebase --recursive vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"vendor/a/b: conflict -- resolve it, then 'git commit'"* ]]
+  [[ "$output" == *"vendor/a/b: conflict
+     resolve it, then:
+     git commit"* ]]
   [[ "$output" == *"The pulls are on a detached HEAD, 'main' is as it was"* ]]
   [ "$(git rev-parse main)" = "$before" ]
   echo resolved >vendor/a/b/file.txt
@@ -1815,7 +1844,9 @@ commit_m1() {
   git commit -q -a --no-edit
   run splice pull --recursive vendor/a
   [ "$status" -ne 0 ]
-  [[ "$output" == *"a 'pull --rebase --recursive' is under way for 'main' -- re-run it, or 'git switch main' to give up"* ]]
+  [[ "$output" == *"a 'pull --rebase --recursive' is under way for 'main'
+     re-run it to go on; to give up:
+     git switch main"* ]]
 }
 
 @test "nested: pull --rebase --recursive refuses a merge commit since the last pull, and changes nothing" {
@@ -1881,7 +1912,8 @@ uncommitted" ]
   synced="$(splice_config vendor/a commit)"
   run splice pull --rebase --recursive vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"vendor/a: 'patches' lacks the synced commit ${synced:0:7}, and its reflog here doesn't show it ever had it -- --rebase would drop that commit's changes"* ]]
+  [[ "$output" == *"vendor/a: 'patches' lacks the synced commit ${synced:0:7}, and its reflog here doesn't show it ever had it
+     --rebase would drop that commit's changes"* ]]
   [ "$(git rev-parse HEAD)" = "$before" ]
   git symbolic-ref -q HEAD
 }
@@ -1896,7 +1928,8 @@ uncommitted" ]
   work_in_upstream_a
   run splice pull --rebase b
   [ "$status" -eq 1 ]
-  [[ "$output" == *"b: synced commit"*"was made again here -- --rebase doesn't replay what's above"* ]]
+  [[ "$output" == *"b: synced commit"*"was made again here
+     --rebase doesn't replay what's above"* ]]
   run splice pull b
   [ "$status" -eq 0 ]
   [ "$(splice_config b commit)" = "$(git -C "$upstream_b" rev-parse main)" ]
@@ -2087,7 +2120,9 @@ pushed_above_alone() {
   cd "$clone"
   splice fetch vendor/a >/dev/null
   run splice status vendor/a
-  [[ "$output" == *"vendor/a/b: can't be rebuilt here, and the rebuild of the splice around it records it -- 'git splice fetch vendor/a/b' fetches what it needs"* ]]
+  [[ "$output" == *"vendor/a/b: can't be rebuilt here, and the rebuild of the splice around it records it
+     to fetch what it needs:
+     git splice fetch vendor/a/b"* ]]
   [[ "$output" != *"ahead 1, behind 1"* ]]
   splice fetch vendor/a/b >/dev/null
   run splice status vendor/a
@@ -2104,7 +2139,9 @@ pushed_above_alone() {
   cd "$clone"
   splice fetch vendor/a vendor/a/b >/dev/null
   run splice status vendor/a
-  [[ "$output" == *"vendor/a/b/c: can't be rebuilt here, and the rebuild of the splice around it records it -- 'git splice fetch vendor/a/b/c' fetches what it needs"* ]]
+  [[ "$output" == *"vendor/a/b/c: can't be rebuilt here, and the rebuild of the splice around it records it
+     to fetch what it needs:
+     git splice fetch vendor/a/b/c"* ]]
   [[ "$output" != *"'git splice fetch vendor/a/b'"* ]]
   splice fetch vendor/a/b/c >/dev/null
   run splice status vendor/a
@@ -2132,7 +2169,8 @@ pushed_above_alone() {
   local synced
   synced="$(splice_config vendor/a/b commit)"
   run splice status vendor/a
-  [[ "$output" == *"!!   vendor/a/b: $(git rev-parse --short=7 HEAD) records ${synced:0:7}, which the upstream rewrote from ${previous:0:7}, and has changes of its own -- "* ]]
+  [[ "$output" == *"!!   vendor/a/b: $(git rev-parse --short=7 HEAD) records ${synced:0:7}, which the upstream rewrote from ${previous:0:7}, and has changes of its own
+     "* ]]
   [[ "$output" != *"git splice fetch"* ]]
 }
 

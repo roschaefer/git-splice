@@ -110,7 +110,8 @@ file.txt
 $ git -C ../edited commit -q --amend -m "fix the parser" &&
 >   git splice push --rebuilt-commit edited vendor/a
 ok   vendor/a: pushed ce80186 to main
-??   vendor/a: run 'git splice pull --bump vendor/a' before the next change to it -- that records ce80186 as the synced commit
+??   vendor/a: record ce80186 as the synced commit before the next change to it
+     git splice pull --bump vendor/a
 ```
 
 ### Pull
@@ -122,7 +123,8 @@ commit that changes only `.splice`:
 ```scrut
 $ git splice pull --bump vendor/a
 ok   vendor/a fetched
-ok   vendor/a: recorded ce80186 as the synced commit -- the folder already has its files
+ok   vendor/a: recorded ce80186 as the synced commit
+     the folder already has its files
 ```
 
 ```scrut

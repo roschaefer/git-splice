@@ -101,7 +101,9 @@ A pull fetches only the fork, which lacks *r*:
 $ git splice pull vendor/a
 ok   vendor/a fetched from fork
 ??   vendor/a: could not fetch commit 3fd09f0 from upstream
-!!   vendor/a: its synced commit 3fd09f0 isn't on fork, the upstream this pull fetched -- 'git splice fetch vendor/a' fetches every upstream
+!!   vendor/a: its synced commit 3fd09f0 isn't on fork, the upstream this pull fetched
+     to fetch every upstream:
+     git splice fetch vendor/a
 !!   Failed: vendor/a
 [1]
 ```

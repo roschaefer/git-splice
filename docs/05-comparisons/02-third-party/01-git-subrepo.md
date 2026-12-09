@@ -300,7 +300,8 @@ $ git switch -q -c feature &&
 >   echo "fix 2" >>vendor/lib/src/parse.txt &&
 >   git commit -q -a -m "fix 2" &&
 >   git splice push vendor/lib
-??   vendor/lib: no local record of upstream's 'feature' branch -- attempting push
+??   vendor/lib: no local record of upstream's 'feature' branch
+     attempting push
 ok   vendor/lib: pushed 6b3df25 to feature
 ```
 
@@ -418,7 +419,8 @@ $ cd ../splice-monorepo &&
 >   git splice clone https://git.example.com/other.git vendor/lib &&
 >   git switch -q main
 ===  vendor/lib: fetching https://git.example.com/other.git
-===  vendor/lib: upstream has no 'other' branch -- using 'main'
+===  vendor/lib: upstream has no 'other' branch
+     using 'main'
 ok   vendor/lib: cloned 3ea1a83 from main
 ```
 

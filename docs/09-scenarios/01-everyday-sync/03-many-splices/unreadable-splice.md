@@ -78,7 +78,8 @@ A command over every splice does the others:
 
 ```scrut
 $ git splice fetch
-!!   libs/http/.splice can't be read (bad config line 6 in blob HEAD:libs/http/.splice) -- fix it and commit it
+!!   libs/http/.splice can't be read (bad config line 6 in blob HEAD:libs/http/.splice)
+     fix it and commit it
 ok   libs/cli fetched
 ok   libs/parser fetched
 ok   libs/store fetched
@@ -105,6 +106,7 @@ A command that names it stops:
 
 ```scrut
 $ git splice push libs/http
-!!   libs/http/.splice can't be read (bad config line 6 in blob HEAD:libs/http/.splice) -- fix it and commit it
+!!   libs/http/.splice can't be read (bad config line 6 in blob HEAD:libs/http/.splice)
+     fix it and commit it
 [1]
 ```

@@ -33,7 +33,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: DeterminateSystems/nix-installer-action@2559b44fed7d4fc978e8dd0e379661afb8b73590 # main
+      - uses: DeterminateSystems/nix-installer-action@9c6b7c2d7dfd40c868d9f6bd8cd9139fd5390945 # main
       # The dev shell has packages cache.nixos.org lacks, so every job that
       # enters it needs them.
       - uses: ./.github/actions/nix-cache
@@ -56,7 +56,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: DeterminateSystems/nix-installer-action@2559b44fed7d4fc978e8dd0e379661afb8b73590 # main
+      - uses: DeterminateSystems/nix-installer-action@9c6b7c2d7dfd40c868d9f6bd8cd9139fd5390945 # main
       # The dev shell has packages cache.nixos.org lacks, so every job that
       # enters it needs them.
       - uses: ./.github/actions/nix-cache
@@ -71,7 +71,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: DeterminateSystems/nix-installer-action@2559b44fed7d4fc978e8dd0e379661afb8b73590 # main
+      - uses: DeterminateSystems/nix-installer-action@9c6b7c2d7dfd40c868d9f6bd8cd9139fd5390945 # main
       # The dev shell has packages cache.nixos.org lacks, so every job that
       # enters it needs them.
       - uses: ./.github/actions/nix-cache
@@ -106,7 +106,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: DeterminateSystems/nix-installer-action@2559b44fed7d4fc978e8dd0e379661afb8b73590 # main
+      - uses: DeterminateSystems/nix-installer-action@9c6b7c2d7dfd40c868d9f6bd8cd9139fd5390945 # main
       # The build runs in the dev shell, which needs them too.
       - uses: ./.github/actions/nix-cache
 
@@ -215,7 +215,7 @@ jobs:
     steps:
       # A fine-grained token rather than GITHUB_TOKEN, whose pull requests
       # and tags trigger no workflows, so the release PR would get no CI.
-      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+      - uses: googleapis/release-please-action@21a2b05a5faf3c5fea4996318c611f7d506ce848 # v5.0.1
         id: release
         with:
           token: ${{ secrets.RELEASE_PLEASE_TOKEN }}

@@ -7,25 +7,35 @@ use crate::util::*;
 
 pub const USAGE: &str = include_str!("usage/key.txt");
 
-/// Renames upstream key <old> to <new>: its refs, in one transaction, then its
-/// entry in the repository's config. Under the lock that recording a key takes,
-/// so neither picks a key the other is taking.
-fn rename_upstream_key(repo: &mut Repo, old: &str, new: &str) -> Res<()> {
+/// Renames upstream key <old> of splice <path> to <new>: its refs, in one
+/// transaction, then its entry in the repository's config. Under the lock that
+/// recording a key takes, so neither picks a key the other is taking.
+fn rename_upstream_key(repo: &mut Repo, path: &str, old: &str, new: &str) -> Res<()> {
     if !valid_upstream_key(new) {
-        return die(format!(
-            "'{new}' isn't a valid key -- use lower-case letters, digits, '.', '_' and '-', at most 64, starting and ending with a letter or digit"
-        ));
+        return die(Status::new(format!("'{new}' isn't a valid key")).hint("use lower-case letters, digits, '.', '_' and '-', at most 64, starting and ending with a letter or digit"));
     }
     let _lock = repo.lock_upstream_keys()?;
     repo.reread_upstream_keys()?;
     // Another command may have renamed it since this one read the config.
     if repo.url_for_key(old).is_none() {
-        return die(format!("key '{old}' is gone -- run 'git splice key' again"));
+        return die(Status::new(format!("key '{old}' is gone"))
+            .hint("run it again:")
+            .command(
+                cmd(["git", "splice", "key"])
+                    .args(repo.upstream_words(path))
+                    .operands([path, new]),
+            ));
     }
     if repo.key_taken(new)? {
-        return die(format!(
-            "key '{new}' is taken -- 'git config --local --get-regexp ^splice\\.' lists the keys"
-        ));
+        return die(Status::new(format!("key '{new}' is taken"))
+            .hint("to list the keys:")
+            .command(cmd([
+                "git",
+                "config",
+                "--local",
+                "--get-regexp",
+                r"^splice\.",
+            ])));
     }
     let Some(refs) = git(&[
         "for-each-ref",
@@ -57,9 +67,7 @@ fn rename_upstream_key(repo: &mut Repo, old: &str, new: &str) -> Res<()> {
     ])
     .ok()
     {
-        return die(format!(
-            "moved the refs to refs/splices/{new}/, but couldn't rename splice.{old} in the repository's config -- rename it by hand (git config --local --rename-section splice.{old} splice.{new})"
-        ));
+        return die(Status::new(format!("moved the refs to refs/splices/{new}/, but couldn't rename splice.{old} in the repository's config")).hint("rename it by hand:").command(cmd(["git", "config", "--local", "--rename-section", &format!("splice.{old}"), &format!("splice.{new}")])));
     }
     // In every upstream branch tracked on a monorepo branch.
     let tracked = git(&["config", "--local", "--get-regexp", r"^branch\..*\.splice$"])
@@ -85,11 +93,20 @@ fn rename_upstream_key(repo: &mut Repo, old: &str, new: &str) -> Res<()> {
         ])
         .ok()
         {
-            return die(format!(
-                "couldn't rename key '{old}' in {name} -- rename it by hand (git config --local --fixed-value --replace-all {name} {} {})",
-                shell_quote(&renamed),
-                shell_quote(value)
-            ));
+            return die(
+                Status::new(format!("couldn't rename key '{old}' in {name}"))
+                    .hint("rename it by hand:")
+                    .command(cmd([
+                        "git",
+                        "config",
+                        "--local",
+                        "--fixed-value",
+                        "--replace-all",
+                        name,
+                        &renamed,
+                        value,
+                    ])),
+            );
         }
     }
     Ok(())
@@ -107,17 +124,16 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
     repo.use_upstreams(&upstream, std::slice::from_ref(&path))?;
     let key = repo.key_of(&path);
     if key.is_empty() {
-        return die(format!(
-            "{path}: its upstream has no key yet -- 'git splice fetch {}' records one",
-            shell_path(&path)
-        ));
+        return die(Status::new(format!("{path}: its upstream has no key yet"))
+            .hint("to record one:")
+            .command(cmd(["git", "splice", "fetch"]).operands([&path])));
     }
     if new.is_empty() {
         say(&key);
     } else if new == key {
         log_ok(format!("{path}: key is '{key}' already"));
     } else {
-        rename_upstream_key(&mut repo, &key, &new)?;
+        rename_upstream_key(&mut repo, &path, &key, &new)?;
         log_ok(format!("{path}: renamed key '{key}' to '{new}'"));
     }
     Ok(0)

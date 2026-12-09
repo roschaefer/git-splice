@@ -215,7 +215,8 @@ $ git splice pull a/c b/c --exec 'test "$GIT_SPLICE_EVENT" != after-merge'
 ok   a/c fetched
 ok   b/c fetched
 ok   a/c: pulled 2f685c3
-!!   --exec stopped pull at after-merge of a/c, what it did so far stays -- re-run pull to go on
+!!   --exec stopped pull at after-merge of a/c, what it did so far stays
+     re-run pull to go on
 [1]
 ```
 
@@ -270,7 +271,8 @@ A hook stops the push after `a`'s:
 ```scrut
 $ git splice push a b --exec 'test "$GIT_SPLICE_EVENT" != after-push'
 ok   a: pushed 7f874c1 to main
-!!   --exec stopped push at after-push of a, what it did so far stays -- re-run push to go on
+!!   --exec stopped push at after-push of a, what it did so far stays
+     re-run push to go on
 [1]
 ```
 

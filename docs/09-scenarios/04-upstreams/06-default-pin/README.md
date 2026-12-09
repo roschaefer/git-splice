@@ -84,14 +84,18 @@ the fix as a new upstream branch, for a pull request:
 
 ```scrut
 $ git splice push vendor/a
-!!   vendor/a: pinned at the tag 'v1' -- a tag isn't pushed to: push from a feature branch, or follow a branch again: git config --file vendor/a/.splice --unset upstream.origin.default-pin
+!!   vendor/a: pinned at the tag 'v1'
+     a tag isn't pushed to: push from a feature branch, or follow a
+     branch again:
+     git config --file vendor/a/.splice --unset upstream.origin.default-pin
 !!   Failed: vendor/a
 [1]
 ```
 
 ```scrut
 $ git switch -q -c fix-for-v1 && git splice push vendor/a
-??   vendor/a: no local record of upstream's 'fix-for-v1' branch -- attempting push
+??   vendor/a: no local record of upstream's 'fix-for-v1' branch
+     attempting push
 ok   vendor/a: pushed ede30c3 to fix-for-v1
 ```
 

@@ -49,7 +49,8 @@ it:
 
 ```scrut
 $ git splice push libs/cli
-??   libs/cli: no local record of upstream's 'feature' branch -- attempting push
+??   libs/cli: no local record of upstream's 'feature' branch
+     attempting push
 ok   libs/cli: pushed 4dd9993 to feature
 ```
 

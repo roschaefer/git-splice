@@ -198,10 +198,14 @@ fn refuse_shallow_start(name: &str, commit: &str) -> Res<()> {
     let cut_off =
         std::fs::read_to_string(shallow).is_ok_and(|file| file.lines().any(|line| line == commit));
     if cut_off {
-        return fail(format!(
-            "{name}: this shallow clone may cut off where its rebuild starts, at {} -- run 'git fetch --unshallow'",
-            short(commit)
-        ));
+        return fail(
+            Status::new(format!(
+                "{name}: this shallow clone may cut off where its rebuild starts, at {}",
+                short(commit)
+            ))
+            .hint("fetch the whole history:")
+            .command(cmd(["git", "fetch", "--unshallow"])),
+        );
     }
     Ok(())
 }
@@ -807,15 +811,12 @@ impl Repo<'_> {
                     // A splice inside this one may be what failed: its message
                     // is already this one's.
                     Fail::Said(message) => message,
-                    Fail::Unfetched => format!(
-                        "{child}: can't be rebuilt here, and the rebuild of the splice around it records it -- 'git splice fetch {}' fetches what it needs",
-                        shell_path(child)
-                    ),
-                    _ => format!(
+                    Fail::Unfetched => Status::new(format!("{child}: can't be rebuilt here, and the rebuild of the splice around it records it")).hint("to fetch what it needs:").command(cmd(["git", "splice", "fetch"]).operands([child])),
+                    _ => Status::new(format!(
                         "{child}: can't be rebuilt here, and the rebuild of the splice around it records it"
-                    ),
+                    )),
                 };
-                log_err(&message);
+                log_err(message.clone());
                 return Err(Fail::Said(message));
             }
         };
@@ -1084,11 +1085,14 @@ impl Repo<'_> {
             // push --force: the upstream no longer has the synced commit, and
             // the monorepo's side replaces its history anyway.
             if !self.rebuild_without_synced {
-                log_err(format!(
-                    "{name}: synced commit {} isn't available locally -- run 'git splice fetch {}'",
-                    short(&lineage.synced),
-                    shell_path(name)
-                ));
+                log_err(
+                    Status::new(format!(
+                        "{name}: synced commit {} isn't available locally",
+                        short(&lineage.synced)
+                    ))
+                    .hint("to fetch it:")
+                    .command(cmd(["git", "splice", "fetch"]).operands([name])),
+                );
                 return Err(Fail::Unfetched);
             }
             lineage.synced.clear();
@@ -1245,12 +1249,7 @@ impl Repo<'_> {
                 Ok(builds_on) => return Ok(builds_on),
                 Err(refusal) => refusal,
             };
-        fail(format!(
-            "{name}: {} records {}, which the upstream rewrote from {}, and has changes of its own -- commit the folder's changes on top of the upstream branch yourself, push them there, then pull: the rebuild would publish the rewritten-away commits again",
-            short(&lineage.last_sync),
-            short(synced),
-            short(&previous)
-        ))
+        fail(Status::new(format!("{name}: {} records {}, which the upstream rewrote from {}, and has changes of its own", short(&lineage.last_sync), short(synced), short(&previous))).hint("commit the folder's changes on top of the upstream branch yourself, push them there, then pull: the rebuild would publish the rewritten-away commits again"))
     }
 
     /// The rebuild of the splice along <range>, on top of upstream commit

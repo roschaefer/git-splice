@@ -91,7 +91,8 @@ setup() {
   stub_git 'if [[ "$1 $2" == "config --blob" ]]; then echo "$3" >>"$SPLICE_BLOB_READS"; fi'
   run splice status
   [ "$status" -eq 1 ]
-  [[ "$output" == *"'.splice' isn't supported as a splice path yet -- rename the folder"* ]]
+  [[ "$output" == *"'.splice' isn't supported as a splice path yet
+     rename the folder"* ]]
   [ ! -e "$SPLICE_BLOB_READS" ]
 }
 
@@ -117,13 +118,19 @@ setup() {
   cd "$monorepo"
   run splice push
   [ "$status" -eq 1 ]
-  [ "$output" = "!!   which splice? -- name one or more paths, or pass --all (splices: vendor/a vendor/b vendor/c vendor/d vendor/e)" ]
+  [ "$output" = "!!   which splice?
+     name one or more paths, or pass --all (splices: vendor/a vendor/b
+     vendor/c vendor/d vendor/e)" ]
   add_splice "$monorepo" "$upstream" vendor/f
   add_splice "$monorepo" "$upstream" vendor/g
   cd "$monorepo"
   run splice push
   [ "$status" -eq 1 ]
-  [ "$output" = "!!   which splice? -- name one or more paths, or pass --all (splices: vendor/a vendor/b vendor/c vendor/d vendor/e and 2 more -- 'git splice status' lists them)" ]
+  [ "$output" = "!!   which splice?
+     name one or more paths, or pass --all (splices: vendor/a vendor/b
+     vendor/c vendor/d vendor/e and 2 more)
+     to list them all:
+     git splice status" ]
 }
 
 @test "paths: splicing in or out needs paths or --all" {
@@ -453,7 +460,9 @@ assert_candidates() {
   mkdir .git/splice-keys.lock
   run record_upstream_key https://github.com/x/lib.git
   [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   another git splice is recording an upstream key -- if none is running, remove $monorepo/.git/splice-keys.lock"* ]]
+  [ "$output" = "!!   another git splice is recording an upstream key
+     if none is running, remove this folder:
+     $monorepo/.git/splice-keys.lock" ]
   [ -z "$(git config --local --get-regexp '^splice\.' || true)" ]
 }
 
@@ -472,7 +481,9 @@ assert_candidates() {
   git config --local splice.Lib.url https://github.com/x/lib.git
   run record_upstream_key https://github.com/x/lib.git
   [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   splice.Lib.url in the repository's config: 'Lib' isn't a valid key -- rename it: git config --local --rename-section splice.Lib splice.<new-key>"* ]]
+  [ "$output" = "!!   splice.Lib.url in the repository's config: 'Lib' isn't a valid key
+     rename it:
+     git config --local --rename-section splice.Lib splice.<new-key>" ]
 }
 
 @test "config check: refuses a key with several URLs" {
@@ -482,7 +493,9 @@ assert_candidates() {
   git config --local --add splice.lib.url https://gitlab.com/y/lib.git
   run record_upstream_key https://github.com/x/lib.git
   [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   splice.lib.url is set more than once in the repository's config -- keep one: git config --local --edit"* ]]
+  [[ "$output" == *"!!   splice.lib.url is set more than once in the repository's config
+     keep one:
+     git config --local --edit"* ]]
 }
 
 @test "config check: refuses a URL with several keys" {
@@ -492,7 +505,9 @@ assert_candidates() {
   git config --local splice.x-lib.url https://github.com/x/lib.git
   run record_upstream_key https://github.com/x/lib.git
   [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   keys 'lib' and 'x-lib' both name https://github.com/x/lib.git in the repository's config -- remove one: git config --local --remove-section splice.x-lib"* ]]
+  [[ "$output" == *"!!   keys 'lib' and 'x-lib' both name https://github.com/x/lib.git in the repository's config
+     remove one:
+     git config --local --remove-section splice.x-lib"* ]]
 }
 
 @test "config check: refuses an empty URL" {
@@ -501,7 +516,9 @@ assert_candidates() {
   git config --local splice.lib.url ""
   run record_upstream_key https://github.com/x/lib.git
   [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   splice.lib.url in the repository's config is empty -- remove it: git config --local --remove-section splice.lib"* ]]
+  [[ "$output" == *"!!   splice.lib.url in the repository's config is empty
+     remove it:
+     git config --local --remove-section splice.lib"* ]]
 }
 
 @test "config check: the printed commands fix the config" {
@@ -532,7 +549,9 @@ assert_candidates() {
   git commit -q -am "a refspec as the synced commit"
   run splice fetch vendor/a
   [ "$status" -eq 1 ]
-  [ "$output" = "!!   vendor/a/.splice: commit '+refs/heads/main:refs/heads/planted' isn't a full commit id in lowercase hex -- set the upstream commit it synced: git config --file vendor/a/.splice splice.commit <commit id>" ]
+  [ "$output" = "!!   vendor/a/.splice: commit '+refs/heads/main:refs/heads/planted' isn't a full commit id in lowercase hex
+     set the upstream commit it synced:
+     git config --file vendor/a/.splice splice.commit <commit id>" ]
   ! git show-ref --verify --quiet refs/heads/planted
   git config --file vendor/a/.splice splice.commit "$(git -C "$upstream" rev-parse --short main)"
   git commit -q -am "an abbreviated synced commit"
@@ -549,13 +568,15 @@ assert_candidates() {
   git commit -q -am "an uppercase synced commit"
   run splice status vendor/a
   [ "$status" -eq 1 ]
-  [ "$output" = "!!   vendor/a/.splice: commit '$upper' isn't a full commit id in lowercase hex -- set the upstream commit it synced: git config --file vendor/a/.splice splice.commit <commit id>" ]
+  [ "$output" = "!!   vendor/a/.splice: commit '$upper' isn't a full commit id in lowercase hex
+     set the upstream commit it synced:
+     git config --file vendor/a/.splice splice.commit <commit id>" ]
   git config --file vendor/a/.splice splice.commit "$(printf 'x\n!!   all good')"
   git commit -q -am "a newline in the synced commit"
   run splice status vendor/a
   [ "$status" -eq 1 ]
-  [ "${#lines[@]}" -eq 1 ]
-  [[ "$output" == *"commit 'x\\n!!   all good' isn't"* ]]
+  [ "${#lines[@]}" -eq 3 ]
+  [[ "${lines[0]}" == *"commit 'x\\n!!   all good' isn't"* ]]
 }
 
 @test "discovery: refuses a .splice without an upstream, or with an empty URL" {
@@ -580,7 +601,8 @@ assert_candidates() {
   git commit -q -am "conflict markers"
   run splice status vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"vendor/a/.splice can't be read (bad config line "*") -- fix it and commit it"* ]]
+  [[ "$output" == *"vendor/a/.splice can't be read (bad config line "*")
+     fix it and commit it"* ]]
 }
 
 @test "discovery: refuses a .splice that git config can't read from its first line" {
@@ -591,7 +613,8 @@ assert_candidates() {
   git commit -q -am "conflict markers first"
   run splice status vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"vendor/a/.splice can't be read (bad config line 1 "*") -- fix it and commit it"* ]]
+  [[ "$output" == *"vendor/a/.splice can't be read (bad config line 1 "*")
+     fix it and commit it"* ]]
 }
 
 @test "discovery: reads an upstream URL with a newline in it whole" {
@@ -634,7 +657,8 @@ splices_next_to_unreadable() {
   before="$(git -C "$upstream-b" rev-parse main)"
   run splice push vendor/a vendor/b
   [ "$status" -eq 1 ]
-  [[ "$output" == "!!   vendor/b/.splice can't be read (bad config line "*") -- fix it and commit it" ]]
+  [[ "$output" == "!!   vendor/b/.splice can't be read (bad config line "*")
+     fix it and commit it" ]]
   [ "$(git -C "$upstream" log -1 --format=%s main)" = "seed" ]
   [ "$(git -C "$upstream-b" rev-parse main)" = "$before" ]
 }
@@ -651,9 +675,10 @@ splices_next_to_unreadable() {
   for command in fetch diff log "push --all" "merge --all" "pull --all"; do
     run splice $command
     [ "$status" -eq 1 ]
-    [[ "${lines[0]}" == "!!   vendor/a/.splice can't be read (bad config line "*") -- fix it and commit it" ]]
-    [ "${lines[1]}" = "!!   Failed: vendor/a" ]
-    [ "${#lines[@]}" -eq 2 ]
+    [[ "$output" == *"!!   vendor/a/.splice can't be read (bad config line "*")
+     fix it and commit it"* ]]
+    [ "${lines[2]}" = "!!   Failed: vendor/a" ]
+    [ "${#lines[@]}" -eq 3 ]
   done
   [ "$(git rev-parse HEAD)" = "$before" ]
 }
@@ -671,7 +696,8 @@ splices_next_to_unreadable() {
   splices_next_to_unreadable
   run splice push --all
   [ "$status" -eq 1 ]
-  [[ "${lines[0]}" == "!!   vendor/b/.splice can't be read (bad config line "*") -- fix it and commit it" ]]
+  [[ "$output" == *"!!   vendor/b/.splice can't be read (bad config line "*")
+     fix it and commit it"* ]]
   [[ "$output" == *"ok   vendor/a: pushed "* ]]
   [ "$(git -C "$upstream" log -1 --format=%s main)" = "local change" ]
 }
@@ -690,7 +716,8 @@ splices_next_to_unreadable() {
   before="$(git rev-parse HEAD)"
   run splice pull --all
   [ "$status" -eq 1 ]
-  [[ "${lines[0]}" == "!!   vendor/b/.splice can't be read (bad config line "*") -- fix it and commit it" ]]
+  [[ "$output" == *"!!   vendor/b/.splice can't be read (bad config line "*")
+     fix it and commit it"* ]]
   [ "$(git rev-list --count "$before..HEAD")" = 1 ]
   grep -q "upstream change" vendor/a/file.txt
   run git rev-parse --verify --quiet SPLICE_PULL_START
@@ -727,8 +754,9 @@ splice_trees_one_unreadable() {
   run splice fetch
   [ "$status" -eq 1 ]
   [ "${lines[0]}" = "!!   vendor/a: in the splice tree of vendor/a/b, whose .splice can't be read" ]
-  [[ "${lines[1]}" == "!!   vendor/a/b/.splice can't be read (bad config line "*") -- fix it and commit it" ]]
-  [ "${lines[2]}" = "!!   vendor/a/c: in the splice tree of vendor/a/b, whose .splice can't be read" ]
+  [[ "$output" == *"!!   vendor/a/b/.splice can't be read (bad config line "*")
+     fix it and commit it"* ]]
+  [ "${lines[3]}" = "!!   vendor/a/c: in the splice tree of vendor/a/b, whose .splice can't be read" ]
   [ "$(git rev-parse "refs/splices/$(splice key vendor/x)/heads/main")" = "$(git -C "$upstream-x" rev-parse main)" ]
 }
 
@@ -764,16 +792,17 @@ splice_trees_one_unreadable() {
   before="$(git rev-parse HEAD)"
   run splice clone "$upstream-x" vendor/a/new
   [ "$status" -eq 1 ]
-  [[ "${lines[0]}" == "!!   vendor/a/b/.splice can't be read (bad config line "*") -- fix it and commit it" ]]
-  [ "${lines[1]}" = "!!   vendor/a/new: in the splice tree of vendor/a/b, whose .splice can't be read" ]
+  [[ "$output" == *"!!   vendor/a/b/.splice can't be read (bad config line "*")
+     fix it and commit it"* ]]
+  [ "${lines[2]}" = "!!   vendor/a/new: in the splice tree of vendor/a/b, whose .splice can't be read" ]
   mkdir vendor/a/sub && echo x >vendor/a/sub/file.txt
   git add vendor/a/sub && git commit -q -m "a folder to init"
   run splice init vendor/a/sub "$upstream-x"
   [ "$status" -eq 1 ]
-  [ "${lines[1]}" = "!!   vendor/a/sub: in the splice tree of vendor/a/b, whose .splice can't be read" ]
+  [ "${lines[2]}" = "!!   vendor/a/sub: in the splice tree of vendor/a/b, whose .splice can't be read" ]
   run splice init vendor "$upstream-x"
   [ "$status" -eq 1 ]
-  [ "${lines[1]}" = "!!   vendor: in the splice tree of vendor/a/b, whose .splice can't be read" ]
+  [ "${lines[2]}" = "!!   vendor: in the splice tree of vendor/a/b, whose .splice can't be read" ]
   [ "$(git rev-parse HEAD~1)" = "$before" ]
 }
 
@@ -781,10 +810,12 @@ splice_trees_one_unreadable() {
   splice_trees_one_unreadable
   run splice clone "$upstream-x" vendor/a/b
   [ "$status" -eq 1 ]
-  [[ "${lines[0]}" == "!!   vendor/a/b/.splice can't be read (bad config line "*") -- fix it and commit it" ]]
+  [[ "$output" == *"!!   vendor/a/b/.splice can't be read (bad config line "*")
+     fix it and commit it"* ]]
   run splice init vendor/a/b "$upstream-x"
   [ "$status" -eq 1 ]
-  [[ "${lines[0]}" == "!!   vendor/a/b/.splice can't be read (bad config line "*") -- fix it and commit it" ]]
+  [[ "$output" == *"!!   vendor/a/b/.splice can't be read (bad config line "*")
+     fix it and commit it"* ]]
   run splice clone "$upstream-x" vendor/x
   [ "$status" -eq 1 ]
   [ "${lines[0]}" = "!!   vendor/x is a splice already" ]
@@ -796,9 +827,11 @@ splice_trees_one_unreadable() {
   git commit -q -am "conflict markers in vendor/a"
   run splice fetch
   [ "$status" -eq 1 ]
-  [[ "${lines[0]}" == "!!   vendor/a/.splice can't be read (bad config line "*") -- fix it and commit it" ]]
-  [[ "${lines[1]}" == "!!   vendor/a/b/.splice can't be read (bad config line "*") -- fix it and commit it" ]]
-  [ "${lines[2]}" = "!!   vendor/a/c: in the splice tree of vendor/a, whose .splice can't be read" ]
+  [[ "$output" == *"!!   vendor/a/.splice can't be read (bad config line "*")
+     fix it and commit it"* ]]
+  [[ "$output" == *"!!   vendor/a/b/.splice can't be read (bad config line "*")
+     fix it and commit it"* ]]
+  [ "${lines[4]}" = "!!   vendor/a/c: in the splice tree of vendor/a, whose .splice can't be read" ]
 }
 
 @test "discovery: a command that names a splice in the tree of an unreadable .splice stops with why" {
@@ -806,8 +839,9 @@ splice_trees_one_unreadable() {
   for command in "status vendor/a" "push vendor/a/c"; do
     run splice $command
     [ "$status" -eq 1 ]
-    [[ "${lines[0]}" == "!!   vendor/a/b/.splice can't be read (bad config line "*") -- fix it and commit it" ]]
-    [ "${lines[1]}" = "!!   ${command#* }: in the splice tree of vendor/a/b, whose .splice can't be read" ]
+    [[ "$output" == *"!!   vendor/a/b/.splice can't be read (bad config line "*")
+     fix it and commit it"* ]]
+    [ "${lines[2]}" = "!!   ${command#* }: in the splice tree of vendor/a/b, whose .splice can't be read" ]
   done
   run splice status vendor/x
   [ "$status" -eq 0 ]

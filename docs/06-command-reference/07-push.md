@@ -232,7 +232,8 @@ $ git splice log vendor/pkg-a
 ```scrut
 $ git splice push --rebuilt-commit $edited vendor/pkg-a
 ok   vendor/pkg-a: pushed f3dbe32 to main
-??   vendor/pkg-a: run 'git splice pull --bump vendor/pkg-a' before the next change to it -- that records f3dbe32 as the synced commit
+??   vendor/pkg-a: record f3dbe32 as the synced commit before the next change to it
+     git splice pull --bump vendor/pkg-a
 ```
 
 ```scrut
@@ -248,7 +249,8 @@ it:
 ```scrut
 $ git splice pull --bump vendor/pkg-a
 ok   vendor/pkg-a fetched
-ok   vendor/pkg-a: recorded f3dbe32 as the synced commit -- the folder already has its files
+ok   vendor/pkg-a: recorded f3dbe32 as the synced commit
+     the folder already has its files
 ```
 
 ```scrut

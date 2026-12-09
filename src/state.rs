@@ -72,13 +72,18 @@ impl Repo<'_> {
             let on_top = git(&["rev-list", "--count", &format!("{fetched}..{}", c.synced)])
                 .out()
                 .unwrap_or_default();
-            log_warn(format!(
-                "{path}: synced commit {} isn't on {} -- made it again here: {} and {} on top",
-                short(&c.synced),
-                c.upstream_label,
-                short(&fetched),
-                commits(&on_top)
-            ));
+            log_warn(
+                Status::new(format!(
+                    "{path}: synced commit {} isn't on {}",
+                    short(&c.synced),
+                    c.upstream_label
+                ))
+                .hint(format!(
+                    "made it again here: {} and {} on top",
+                    short(&fetched),
+                    commits(&on_top)
+                )),
+            );
             self.remade.insert(path.to_string(), fetched);
         } else if !here {
             c.state = State::MissingSynced;
@@ -160,13 +165,14 @@ impl Repo<'_> {
 
     /// What's known when the splice's synced commit isn't here: a fetch gets it
     /// unless upstream lacks it.
-    pub fn missing_synced_message(&self, path: &str, synced: &str) -> String {
-        format!(
-            "synced commit {} isn't here -- run 'git splice fetch {}{}', or check that upstream has it",
-            short(synced),
-            self.upstream_option(path),
-            shell_path(path)
-        )
+    pub fn missing_synced_message(&self, path: &str, synced: &str) -> Status {
+        Status::new(format!("synced commit {} isn't here", short(synced)))
+            .hint("fetch it, or check that upstream has it:")
+            .command(
+                cmd(["git", "splice", "fetch"])
+                    .args(self.upstream_words(path))
+                    .operands([path]),
+            )
     }
 
     /// Prints manual recovery commands for a splice with unrelated history.
@@ -175,9 +181,10 @@ impl Repo<'_> {
     pub fn print_unrelated_history_guidance(&self, path: &str) {
         let q_path = shell_quote(path);
         let q_url = shell_quote(&self.url_in_use(path));
-        log_warn(format!(
-            "{path}: upstream and the splice share no history -- pick a side:"
-        ));
+        log_warn(
+            Status::new(format!("{path}: upstream and the splice share no history"))
+                .hint("pick a side:"),
+        );
         eprint_text(&format!(
             "\n  # keep the upstream version, discarding local changes under {path}:\n  git rm -r -q -- {q_path} && git commit -m {}\n  git splice clone -- {q_url} {q_path}\n\n  # OR: keep both, resolving every file that differs as a conflict:\n  git rm -q -- {} && git commit -m {}\n  git splice clone --merge -- {q_url} {q_path}\n\n  # OR: keep the monorepo version, overwriting upstream's branch:\n  git splice push {}--force -- {q_path}\n\n",
             shell_quote(&format!("remove {path}")),
@@ -417,9 +424,13 @@ pub fn splice_in(
         .q()
         .ok()
     {
-        log_err(format!(
-            "{path}: conflict -- resolve it, then 'git commit' (or 'git cherry-pick --abort' to give up)"
-        ));
+        log_err(
+            Status::new(format!("{path}: conflict"))
+                .hint("resolve it, then:")
+                .command(cmd(["git", "commit"]))
+                .hint("or to give up:")
+                .command(cmd(["git", "cherry-pick", "--abort"])),
+        );
     }
     Err(Fail::Soft)
 }

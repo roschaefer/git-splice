@@ -68,7 +68,9 @@ and changes `vendor/a/b/` again:
 ```scrut
 $ git init -q --bare -b main "$UPSTREAM-vendor.git" &&
 >   git splice init vendor "$UPSTREAM-vendor.git"
-ok   vendor: initialized -- 'git splice push vendor' publishes it
+ok   vendor: initialized
+     to publish it:
+     git splice push vendor
 ```
 
 ```scrut
@@ -185,7 +187,8 @@ Only `b next` is new, as in the monorepo:
 
 ```scrut
 $ git splice log b
-===  b (upstream has no 'layer/a' branch -- compared with 'main')
+===  b (upstream has no 'layer/a' branch)
+     compared with 'main'
 < b3c7929 b next  (Test <test@example.com>)
 ```
 

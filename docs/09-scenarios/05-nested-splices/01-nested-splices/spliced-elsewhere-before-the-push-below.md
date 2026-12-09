@@ -130,7 +130,8 @@ It makes *c'* again from the outer upstream's history, on *m*, the inner upstrea
 
 ```scrut
 $ git splice status
-??   vendor/a/b: synced commit f47c373 isn't on main -- made it again here: 1879be4 and 1 commit on top
+??   vendor/a/b: synced commit f47c373 isn't on main
+     made it again here: 1879be4 and 1 commit on top
 On branch main
 
   up to date  vendor/a
@@ -141,7 +142,8 @@ A push from this monorepo sends *c'* with its hash:
 
 ```scrut
 $ git splice push vendor/a/b
-??   vendor/a/b: synced commit f47c373 isn't on main -- made it again here: 1879be4 and 1 commit on top
+??   vendor/a/b: synced commit f47c373 isn't on main
+     made it again here: 1879be4 and 1 commit on top
 ok   vendor/a/b: pushed f47c373 to main
 ```
 

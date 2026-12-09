@@ -64,7 +64,8 @@ ok   vendor/a fetched
 ```scrut
 $ git splice push --force vendor/a
 ok   vendor/a: pushed 8b786b7 to main
-??   vendor/a: run 'git splice pull --bump vendor/a' before the next change to it -- that records 8b786b7 as the synced commit
+??   vendor/a: record 8b786b7 as the synced commit before the next change to it
+     git splice pull --bump vendor/a
 ```
 
 `pull --bump` fetches first, still asking for *k*, then records the
@@ -75,7 +76,8 @@ files:
 $ git splice pull --bump -m "p: record the force push" vendor/a
 ok   vendor/a fetched
 ??   vendor/a: could not fetch commit bde4164 from upstream
-ok   vendor/a: recorded 8b786b7 as the synced commit -- the folder already has its files
+ok   vendor/a: recorded 8b786b7 as the synced commit
+     the folder already has its files
 ```
 
 The next change pushes without `--force`:

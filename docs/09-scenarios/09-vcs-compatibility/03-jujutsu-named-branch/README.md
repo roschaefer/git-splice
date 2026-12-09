@@ -83,7 +83,8 @@ Parent commit (@-)      : sqpuoqvx 5ddf1c30 fix parse and use it
 
 ```scrut
 $ git splice push vendor/lib
-!!   not on a branch (detached HEAD) -- git splice requires a named branch
+!!   not on a branch (detached HEAD)
+     every git splice command needs a named branch
 [1]
 ```
 

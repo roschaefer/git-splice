@@ -50,7 +50,8 @@ On branch feature
 ```scrut
 $ git splice pull vendor/a
 ok   vendor/a fetched
-ok   vendor/a: upstream has no 'feature' branch -- nothing to pull ('main' has 1 commit this splice lacks)
+ok   vendor/a: upstream has no 'feature' branch
+     nothing to pull ('main' has 1 commit this splice lacks)
 ```
 
 ### A change on the feature branch
@@ -84,5 +85,6 @@ On branch feature
 ```scrut
 $ git splice pull vendor/a
 ok   vendor/a fetched
-ok   vendor/a: upstream has no 'feature' branch -- nothing to pull ('main' has 1 commit this splice lacks)
+ok   vendor/a: upstream has no 'feature' branch
+     nothing to pull ('main' has 1 commit this splice lacks)
 ```

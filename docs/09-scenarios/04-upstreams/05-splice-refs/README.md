@@ -194,7 +194,8 @@ $ echo "rename helper" >>vendor/a/file.txt && git commit -q -a -m "rename helper
 
 ```scrut
 $ git splice push vendor/a
-??   vendor/a: no local record of upstream's 'rename-helper' branch -- attempting push
+??   vendor/a: no local record of upstream's 'rename-helper' branch
+     attempting push
 ok   vendor/a: pushed af0b42b to rename-helper
 ```
 

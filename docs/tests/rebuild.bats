@@ -812,7 +812,9 @@ two_splices_ahead() {
   git commit -q -am "move and point back"
   run splice rebuild libs/a
   [ "$status" -eq 1 ]
-  [[ "$output" == "!!   libs/a: synced commit 1234567 isn't available locally -- run 'git splice fetch libs/a'"* ]]
+  [[ "$output" == "!!   libs/a: synced commit 1234567 isn't available locally
+     to fetch it:
+     git splice fetch libs/a"* ]]
 }
 
 # From scenario_patch_branch_rebased: a pull request's branch pulls the
@@ -837,7 +839,10 @@ squash_merge_rebased_pull() {
   synced="$(splice_config vendor/a commit)"
   run splice rebuild vendor/a
   [ "$status" -eq 1 ]
-  [ "$output" = "!!   vendor/a: $(git rev-parse --short=7 HEAD) records ${synced:0:7}, which the upstream rewrote from ${previous:0:7}, and has changes of its own -- commit the folder's changes on top of the upstream branch yourself, push them there, then pull: the rebuild would publish the rewritten-away commits again" ]
+  [ "$output" = "!!   vendor/a: $(git rev-parse --short=7 HEAD) records ${synced:0:7}, which the upstream rewrote from ${previous:0:7}, and has changes of its own
+     commit the folder's changes on top of the upstream branch yourself,
+     push them there, then pull: the rebuild would publish the
+     rewritten-away commits again" ]
 }
 
 @test "rebuild: refuses that squash merge also where it moves the folder" {
@@ -858,7 +863,10 @@ squash_merge_rebased_pull() {
   synced="$(splice_config libs/a commit)"
   run splice rebuild libs/a
   [ "$status" -eq 1 ]
-  [ "$output" = "!!   libs/a: $(git rev-parse --short=7 HEAD) records ${synced:0:7}, which the upstream rewrote from ${previous:0:7}, and has changes of its own -- commit the folder's changes on top of the upstream branch yourself, push them there, then pull: the rebuild would publish the rewritten-away commits again" ]
+  [ "$output" = "!!   libs/a: $(git rev-parse --short=7 HEAD) records ${synced:0:7}, which the upstream rewrote from ${previous:0:7}, and has changes of its own
+     commit the folder's changes on top of the upstream branch yourself,
+     push them there, then pull: the rebuild would publish the
+     rewritten-away commits again" ]
 }
 
 @test "rebuild: refuses that squash merge also after a later move that changed .splice, naming the splice's path now" {
@@ -876,7 +884,10 @@ squash_merge_rebased_pull() {
   git commit -q -m "reorganize folders"
   run splice rebuild libs/a
   [ "$status" -eq 1 ]
-  [ "$output" = "!!   libs/a: $squash records ${synced:0:7}, which the upstream rewrote from ${previous:0:7}, and has changes of its own -- commit the folder's changes on top of the upstream branch yourself, push them there, then pull: the rebuild would publish the rewritten-away commits again" ]
+  [ "$output" = "!!   libs/a: $squash records ${synced:0:7}, which the upstream rewrote from ${previous:0:7}, and has changes of its own
+     commit the folder's changes on top of the upstream branch yourself,
+     push them there, then pull: the rebuild would publish the
+     rewritten-away commits again" ]
 }
 
 @test "rebuild: without the fetched branch's reflog, e.g. in a clone that fetched only after the rewrite, the squash merge is joined and keeps the rewritten-away commits, as git merge would" {

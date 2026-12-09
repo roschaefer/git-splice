@@ -40,13 +40,17 @@ Commands on `vendor/a/b/` refuse before they start, as those on
 
 ```scrut
 $ git splice status vendor/a/b
-!!   vendor/a/b follows the default branch of vendor/a, whose upstreams have different default branches (origin: main, fork: trunk), but no default -- commit one: git config --file vendor/a/.splice splice.default-upstream <name>
+!!   vendor/a/b follows the default branch of vendor/a, whose upstreams have different default branches (origin: main, fork: trunk), but no default
+     commit one:
+     git config --file vendor/a/.splice splice.default-upstream <name>
 [1]
 ```
 
 ```scrut
 $ git splice pull vendor/a/b
-!!   vendor/a/b follows the default branch of vendor/a, whose upstreams have different default branches (origin: main, fork: trunk), but no default -- commit one: git config --file vendor/a/.splice splice.default-upstream <name>
+!!   vendor/a/b follows the default branch of vendor/a, whose upstreams have different default branches (origin: main, fork: trunk), but no default
+     commit one:
+     git config --file vendor/a/.splice splice.default-upstream <name>
 [1]
 ```
 

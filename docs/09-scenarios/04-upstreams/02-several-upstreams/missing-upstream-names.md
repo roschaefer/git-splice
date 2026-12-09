@@ -38,7 +38,9 @@ Commands that need one upstream refuse, and say how to choose:
 
 ```scrut
 $ git splice status
-!!   vendor/a names upstreams 'origin' and 'fork', but no default -- pass --upstream <name>, or commit one: git config --file vendor/a/.splice splice.default-upstream <name>
+!!   vendor/a names upstreams 'origin' and 'fork', but no default
+     pass --upstream <name>, or commit one:
+     git config --file vendor/a/.splice splice.default-upstream <name>
 [1]
 ```
 
@@ -80,7 +82,8 @@ On branch main
 
 ```scrut
 $ git splice status --upstream mirror
-!!   vendor/a has no upstream 'mirror' -- its upstreams are 'origin' and 'fork'
+!!   vendor/a has no upstream 'mirror'
+     its upstreams are 'origin' and 'fork'
 [1]
 ```
 
@@ -100,13 +103,15 @@ refused, naming the splices that have one:
 
 ```scrut
 $ git splice pull --upstream fork --all
-!!   no upstream 'fork' in vendor/b -- name only the splices that have one: vendor/a
+!!   no upstream 'fork' in vendor/b
+     name only the splices that have one: vendor/a
 [1]
 ```
 
 ```scrut
 $ git splice status --upstream fork
-!!   no upstream 'fork' in vendor/b -- name only the splices that have one: vendor/a
+!!   no upstream 'fork' in vendor/b
+     name only the splices that have one: vendor/a
 [1]
 ```
 

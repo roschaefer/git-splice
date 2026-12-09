@@ -65,7 +65,8 @@ The splice rebuild is linear even after repeated merges:
 
 ```scrut
 $ git splice push vendor/a
-??   vendor/a: no local record of upstream's 'feature' branch -- attempting push
+??   vendor/a: no local record of upstream's 'feature' branch
+     attempting push
 ok   vendor/a: pushed d3cbcfa to feature
 ```
 

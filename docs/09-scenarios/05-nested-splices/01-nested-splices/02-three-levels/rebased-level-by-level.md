@@ -85,7 +85,11 @@ Auto-merging vendor/a/b/c/file.txt
 CONFLICT (content): Merge conflict in vendor/a/b/c/file.txt
 error: could not apply *... c local (glob)
 Could not apply *... # c local (glob)
-!!   conflict while rebasing onto the pull -- resolve it, then 'git rebase --continue' (or 'git rebase --abort' to give up)
+!!   conflict while rebasing onto the pull
+     resolve it, then:
+     git rebase --continue
+     or to give up:
+     git rebase --abort
 [1]
 ```
 

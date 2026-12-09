@@ -32,7 +32,8 @@ On branch feature
 
 ```scrut
 $ git splice log
-===  vendor/a (upstream has no 'feature' branch -- compared with 'main')
+===  vendor/a (upstream has no 'feature' branch)
+     compared with 'main'
 < e859a6b local change  (Test <test@example.com>)
 ```
 
@@ -40,7 +41,8 @@ $ git splice log
 
 ```scrut
 $ git splice push vendor/a
-??   vendor/a: no local record of upstream's 'feature' branch -- attempting push
+??   vendor/a: no local record of upstream's 'feature' branch
+     attempting push
 ok   vendor/a: pushed e859a6b to feature
 ```
 

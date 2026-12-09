@@ -21,6 +21,7 @@ A problem without a scenario is only in the
 | Scenario | Issue | What goes wrong today |
 | --- | --- | --- |
 | [up-to-date: a monorepo commit as the synced commit](01-everyday-sync/02-up-to-date/monorepo-commit-as-synced-commit.md) | [#7](https://github.com/roschaefer/git-splice/issues/7) | A push builds on the commit `.splice` names, so a monorepo commit there publishes the monorepo's history. |
+| [up-to-date: Git LFS only in the monorepo](01-everyday-sync/02-up-to-date/lfs-only-in-the-monorepo.md) | [#311](https://github.com/roschaefer/git-splice/issues/311) | A rule the monorepo adds after the splice stores the splice's new files in Git LFS. Where the monorepo has no LFS server of its own, `push` gives the upstream LFS pointers without a rule that says so, and a clone of the upstream has the pointers, not the files. |
 | [monorepo-line-endings: attributes added later](02-starting-a-splice/08-clone-from-submodule/04-monorepo-line-endings/README.md) | [#311](https://github.com/roschaefer/git-splice/issues/311) | A `.gitattributes` rule added after the line `clone` asked for applies to the splice's files again, and no command says so; a push then stores line endings the upstream's own attributes wouldn't. |
 | [upstream-macro](02-starting-a-splice/08-clone-from-submodule/06-upstream-macro/README.md) | [#311](https://github.com/roschaefer/git-splice/issues/311) | `clone` refuses an upstream whose `.gitattributes` defines a macro; a copy of the definition in the monorepo's root `.gitattributes` gets past it. A macro a later pull brings in isn't checked, and a push stores its files as the upstream's attributes wouldn't. |
 | [lfs-upstream](04-upstreams/08-lfs-upstream/README.md) | [#407](https://github.com/roschaefer/git-splice/issues/407) | `clone` of an upstream that stores files in Git LFS fails; Git LFS isn't supported yet. |
@@ -43,6 +44,7 @@ None at the moment.
 | [squash-merged-pull: feature branch deleted upstream](03-branches-and-teamwork/03-squash-merged-pull/feature-branch-deleted.md) | Recording a commit in `.splice` does not protect it from garbage collection. | Keep a ref on the synced commit, e.g. a tag. |
 | [splice-refs: key renamed while fetching](04-upstreams/05-splice-refs/renamed-while-fetching.md) | A `git splice key` in another worktree during a fetch, pull or push leaves the fetched refs under the old key, and the splice looks up to date until the next fetch. | Fetch again, then delete the refs left under the old key. |
 | [splice-refs: two fetches at once](04-upstreams/05-splice-refs/two-fetches-at-once.md) | Two fetches at once, in two worktrees, may both move one ref, and one fails with `cannot lock ref`. | Run it again. |
+| [cloned-by-hand: the monorepo's own LFS server](04-upstreams/08-lfs-upstream/01-cloned-by-hand/monorepo-lfs-url.md) | Where the monorepo sets `lfs.url` or `lfs.pushurl`, `push` refuses a splice that stores files in Git LFS: Git LFS would upload their content to the monorepo's LFS server. | Take the setting out for the push, and put it back; `git config --show-origin` names the file that sets it. |
 | [encrypted-upstream: the `.splice` in plaintext](04-upstreams/09-encrypted-upstream/splice-in-plaintext.md) | The `.splice` stays out of git-crypt's filter, so whoever reads the monorepo reads it, the upstream's URL included. | Keep nothing secret in the URL. |
 | [upstream-mailmap](04-upstreams/10-upstream-mailmap/README.md) | Git reads upstream's `.mailmap` only at the top of a repository, so `git log` of upstream's commits under `refs/splices/`, and `git splice log`, show the old addresses it maps. | `git -c mailmap.blob=<ref>:.mailmap log …`; none for `git splice log` |
 | [upstream-rewritten-equal-tree: `push --force`](06-rewritten-history/02-upstream-rewritten-equal-tree/push-force-undoes-the-rewrite.md) | `push --force`, one of the ways out `merge` prints, publishes the history the upstream rewrote away, as a forced push from an old clone does in plain Git. | If the rewrite removed something, like a secret, keep the upstream's version instead. |
@@ -66,6 +68,7 @@ $ source "$TESTDIR/readme-setup.sh"
 
 ```scrut {output_stream: combined}
 $ check_known_bugs
+ok 01-everyday-sync/02-up-to-date/lfs-only-in-the-monorepo.md bug #311
 ok 01-everyday-sync/02-up-to-date/monorepo-commit-as-synced-commit.md bug #7
 ok 02-starting-a-splice/08-clone-from-submodule/04-monorepo-line-endings/README.md bug #311
 ok 02-starting-a-splice/08-clone-from-submodule/06-upstream-macro/README.md bug #311
@@ -74,6 +77,7 @@ ok 03-branches-and-teamwork/03-squash-merged-pull/feature-branch-deleted.md limi
 ok 04-upstreams/05-splice-refs/renamed-while-fetching.md limitation
 ok 04-upstreams/05-splice-refs/two-fetches-at-once.md limitation
 ok 04-upstreams/08-lfs-upstream/01-cloned-by-hand/01-retrained-upstream/README.md bug #407
+ok 04-upstreams/08-lfs-upstream/01-cloned-by-hand/monorepo-lfs-url.md limitation
 ok 04-upstreams/08-lfs-upstream/README.md bug #407
 ok 04-upstreams/09-encrypted-upstream/splice-in-plaintext.md limitation
 ok 04-upstreams/10-upstream-mailmap/README.md limitation

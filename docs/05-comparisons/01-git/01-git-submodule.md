@@ -407,7 +407,8 @@ worktree. A push from one worktree is seen by the others:
 $ echo "fix 2" >>vendor/lib/src/parse.txt &&
 >   git commit -q -a -m "fix 2" &&
 >   git splice push vendor/lib
-??   vendor/lib: no local record of upstream's 'feature' branch -- attempting push
+??   vendor/lib: no local record of upstream's 'feature' branch
+     attempting push
 ok   vendor/lib: pushed 6b3df25 to feature
 ```
 
