@@ -53,7 +53,7 @@ $ git splice fetch vendor/a
 ok   vendor/a fetched (main moved 2101c34..025503d)
 ```
 
-R has *c'* and *m'*, the upstream *b'*, so they diverged:
+R has *c'* and *m'*, the upstream has *b'*, so they diverged:
 
 ```scrut
 $ git splice status
@@ -61,6 +61,19 @@ On branch main
 
   ahead 2, behind 1  vendor/a
 ```
+
+<div align="center">
+
+![The monorepo's a, c and m on main, and b, a child of a, merged into m; H at m, B at a; in vendor/a/, k, which is U(H) and U(B), with two children: dashed, c prime, with m prime on it, R, and b prime, T](merged-fetched.drawio.svg)
+
+</div>
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/merged-fetched.drawio.svg" b=HEAD^2
+ok   merged-fetched.drawio.svg: 8 commits, 12 arrows, 5 boxes, 1 lanes
+```
+-->
 
 ```scrut
 $ git splice push vendor/a
@@ -79,6 +92,19 @@ $ git splice pull -m "p: pull vendor/a" vendor/a
 ok   vendor/a fetched
 ok   vendor/a: pulled 025503d
 ```
+
+<div align="center">
+
+![The monorepo's a, c, m and p on main, b merged into m; H at p, B at a; in vendor/a/, k, which is U(B), with c prime and b prime, which is T and U(H); dashed, m prime on c prime and p prime merging m prime and b prime, R](merged-pulled.drawio.svg)
+
+</div>
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/merged-pulled.drawio.svg" b=HEAD~1^2
+ok   merged-pulled.drawio.svg: 10 commits, 15 arrows, 5 boxes, 1 lanes
+```
+-->
 
 ```scrut
 $ git splice push vendor/a

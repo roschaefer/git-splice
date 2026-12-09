@@ -2,7 +2,7 @@
 
 Alice and Bob each work in a clone of the monorepo. Alice changed the
 library, *b*, pushed the monorepo, and then pushed the splice. Bob, in
-this monorepo, changes the library too, before he has either.
+this monorepo, changes the library too, before he has fetched either push.
 
 ## Output
 
@@ -71,6 +71,22 @@ On branch main
   ahead 1, behind 1  vendor/a
 ```
 
+*c'* and Alice's *b'* both build on *k*:
+
+<div align="center">
+
+![The monorepo's a and c, B at a and H at c; in vendor/a/, k, which is U(H) and U(B), with two children: dashed, c prime, R, and b prime, T](fetched.drawio.svg)
+
+</div>
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/fetched.drawio.svg" \
+>   "b'=refs/splices/a/heads/main"
+ok   fetched.drawio.svg: 5 commits, 8 arrows, 5 boxes, 1 lanes
+```
+-->
+
 ### Rebase onto the monorepo's `main`
 
 Bob takes Alice's *b* from the monorepo, the way he would without a
@@ -88,8 +104,23 @@ a: clone vendor/a
 initial commit
 ```
 
+R builds on *b'* now:
+
+<div align="center">
+
+![The monorepo's a, b and c, B at a and H at c; in vendor/a/, k, which is U(H) and U(B), b prime on it, which is T, and on top, dashed, c prime, R](rebased.drawio.svg)
+
+</div>
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/rebased.drawio.svg"
+ok   rebased.drawio.svg: 6 commits, 9 arrows, 5 boxes, 1 lanes
+```
+-->
+
 The rebuild copies *b* to the very commit Alice pushed: same tree, same
-parent, same message, author and dates. So the push is a fast-forward:
+parent, same message, author, committer and dates. So the push is a fast-forward:
 
 ```scrut
 $ git splice push vendor/a
