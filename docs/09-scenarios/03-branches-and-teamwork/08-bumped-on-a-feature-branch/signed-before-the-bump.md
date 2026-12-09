@@ -36,7 +36,8 @@ $ git switch -q -c feature &&
 
 ```scrut
 $ git splice push vendor/a
-??   vendor/a: no local record of upstream's 'feature' branch -- attempting push
+??   vendor/a: no local record of upstream's 'feature' branch
+     attempting push
 ok   vendor/a: pushed 2237ea9 to feature
 ```
 
@@ -67,7 +68,8 @@ $ git switch -q feature &&
 ```scrut
 $ cd "$MONOREPO" && git splice pull --bump -m "c: bump vendor/a" vendor/a
 ok   vendor/a fetched \(feature moved 2237ea9\.\.[0-9a-f]{7}\) (regex)
-ok   vendor/a: recorded [0-9a-f]{7} as the synced commit -- the folder already has its files (regex)
+ok   vendor/a: recorded [0-9a-f]{7} as the synced commit (regex)
+     the folder already has its files
 ```
 
 <div align="center">
@@ -148,7 +150,8 @@ $ git splice pull vendor/a
 ok   vendor/a fetched
 \?\?   vendor/a: could not fetch commit [0-9a-f]{7} from upstream (regex)
 !!   vendor/a: its synced commit [0-9a-f]{7} isn't on its upstream any more (regex)
-??   vendor/a: upstream and the splice share no history -- pick a side:
+??   vendor/a: upstream and the splice share no history
+     pick a side:
 
   # keep the upstream version, discarding local changes under vendor/a:
   git rm -r -q -- vendor/a && git commit -m 'remove vendor/a'
