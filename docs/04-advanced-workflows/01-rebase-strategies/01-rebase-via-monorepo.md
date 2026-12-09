@@ -15,7 +15,10 @@ monorepo, and the result replaces the PR:
 
 The PR ends up as "Update branch" with a rebase on GitHub would leave
 it. `--force` overwrites whatever upstream's `feature` has, so it's for
-a PR nobody else pushes to.
+a PR nobody else pushes to. `--force-if-includes` replaces only what this
+branch pushed, and refuses a commit pushed from another clone; a
+[scenario](../../09-scenarios/06-rewritten-history/05-pushed-then-rebased/README.md)
+shows it after a rebase onto a squash-merged base.
 
 ## Output
 
