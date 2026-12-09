@@ -90,15 +90,12 @@ fn origin_place(origin: &str) -> String {
 /// The setting the monorepo's Git LFS uploads to the server of. Git LFS
 /// reads lfs.pushurl before lfs.url, and of each the last value in Git
 /// config, of any scope, before one in the monorepo's .lfsconfig. It
-/// reads .lfsconfig from the working tree, else from the index, else from
-/// HEAD.
+/// reads .lfsconfig from the working tree, else from the index.
 pub fn monorepo_lfs_server() -> Option<Setting> {
     let lfsconfig: [&str; 2] = if std::path::Path::new(".lfsconfig").exists() {
         ["--file", ".lfsconfig"]
-    } else if git(&["cat-file", "-e", ":.lfsconfig"]).q().ok() {
-        ["--blob", ":.lfsconfig"]
     } else {
-        ["--blob", "HEAD:.lfsconfig"]
+        ["--blob", ":.lfsconfig"]
     };
     let config = server_settings(&[]);
     let lfsconfig = server_settings(&lfsconfig);
