@@ -53,30 +53,32 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
         return die(format!("{path} is a splice already"));
     }
     if folder_tree("HEAD", &path).is_none() {
-        return die(format!(
-            "{path}: no committed folder here -- to splice in an existing repository, use 'git splice clone'"
-        ));
+        return die(Status::new(format!("{path}: no committed folder here"))
+            .hint("to splice in an existing repository, use:")
+            .command(
+                cmd(["git", "splice", "clone"])
+                    .fill_in("<url>")
+                    .operands([&path]),
+            ));
     }
     let state_file = format!("{path}/{STATE_FILE}");
     if std::fs::symlink_metadata(&state_file).is_ok() {
-        return die(format!(
-            "{state_file} exists, but isn't committed -- remove it or commit it"
-        ));
+        return die(
+            Status::new(format!("{state_file} exists, but isn't committed"))
+                .hint("remove it or commit it"),
+        );
     }
     let Some(refs) = advertised_refs(&url) else {
         return die(format!("{path}: can't reach {url}"));
     };
     if refs.iter().any(|name| name.starts_with("refs/heads/")) {
-        return die(format!(
-            "{url} has commits already -- to combine them with {path}, use 'git splice clone --merge {}'",
-            shell_args(&[&url, &path])
-        ));
+        return die(Status::new(format!("{url} has commits already"))
+            .hint(format!("to combine them with {path}, use:"))
+            .command(cmd(["git", "splice", "clone", "--merge"]).operands([&url, &path])));
     }
     if !refs.is_empty() {
-        return die(format!(
-            "{} -- 'git splice init' needs an upstream without any refs",
-            no_branches_but(&url, &refs)
-        ));
+        return die(Status::new(no_branches_but(&url, &refs))
+            .hint("'git splice init' needs an upstream without any refs"));
     }
 
     // Map the monorepo's default branch to the upstream's, as clone does. An
@@ -173,10 +175,11 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
     if commit_state_files(&files, &message).is_err() {
         return fail(format!("{path}: init failed"));
     }
-    log_ok(format!(
-        "{path}: initialized -- 'git splice push {}' publishes it",
-        shell_path(&path)
-    ));
+    log_ok(
+        Status::new(format!("{path}: initialized"))
+            .hint("to publish it:")
+            .command(cmd(["git", "splice", "push"]).operands([&path])),
+    );
     for (inner, name, branch) in &kept {
         log_ok(format!(
             "{inner}: records default-branch '{branch}' for {name}, which it followed before"

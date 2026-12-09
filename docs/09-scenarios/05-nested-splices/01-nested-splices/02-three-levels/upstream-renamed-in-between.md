@@ -76,7 +76,8 @@ ok   vendor/a fetched (main moved 5bbd8de..217112c)
 ok   vendor/a/b fetched (main moved 8333d5f..ecb9e0e)
 ok   vendor/a/b/c fetched
 ok   vendor/a: pulled 217112c
-!!   vendor/a/b/c has no upstream 'origin' -- its upstream is 'fork'
+!!   vendor/a/b/c has no upstream 'origin'
+     its upstream is 'fork'
 !!   vendor/a/b: not pulled, since vendor/a/b/c below it failed
 !!   vendor/a/b/c: not pulled, since its .splice from a merge above failed to load
 !!   Failed: vendor/a/b/c vendor/a/b
@@ -93,7 +94,8 @@ A second run stops before it starts, since `vendor/a/b/c/` has no
 
 ```scrut
 $ git splice pull --all --upstream origin
-!!   no upstream 'origin' in vendor/a/b/c -- name only the splices that have one: vendor/a vendor/a/b
+!!   no upstream 'origin' in vendor/a/b/c
+     name only the splices that have one: vendor/a vendor/a/b
 [1]
 ```
 

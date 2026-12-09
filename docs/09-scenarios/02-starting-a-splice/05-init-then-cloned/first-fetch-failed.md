@@ -35,7 +35,9 @@ fatal: transport 'file' not allowed
 
 ```scrut
 $ git splice merge lib/a
-??   lib/a: no upstream branches recorded -- run 'git splice fetch lib/a' first
+??   lib/a: no upstream branches recorded
+     fetch first:
+     git splice fetch lib/a
 !!   Failed: lib/a
 [1]
 ```

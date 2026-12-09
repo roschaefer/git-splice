@@ -43,13 +43,16 @@ new_upstream() {
     fi
     run splice clone "$upstream" vendor/b/c
     [ "$status" -eq 1 ]
-    [ "$output" = "!!   a cherry-pick, merge or rebase is in progress -- conclude it first" ]
+    [ "$output" = "!!   a cherry-pick, merge or rebase is in progress
+     conclude it first" ]
     run splice clone --from-submodule vendor/b/c
     [ "$status" -eq 1 ]
-    [ "$output" = "!!   a cherry-pick, merge or rebase is in progress -- conclude it first" ]
+    [ "$output" = "!!   a cherry-pick, merge or rebase is in progress
+     conclude it first" ]
     run splice init vendor/b/c "$upstream"
     [ "$status" -eq 1 ]
-    [ "$output" = "!!   a cherry-pick, merge or rebase is in progress -- conclude it first" ]
+    [ "$output" = "!!   a cherry-pick, merge or rebase is in progress
+     conclude it first" ]
   done
 }
 
@@ -144,7 +147,8 @@ new_upstream() {
   cd "$monorepo"
   run splice clone "$upstream" vendor/a
   [ "$status" -eq 0 ]
-  [[ "$output" == *"upstream has no 'feature' branch -- using 'main'"* ]]
+  [[ "$output" == *"upstream has no 'feature' branch
+     using 'main'"* ]]
   [ "$(splice_state vendor/a)" = missing-branch ]
 }
 
@@ -153,7 +157,8 @@ new_upstream() {
   cd "$monorepo"
   run splice clone "$upstream" vendor/a
   [ "$status" -eq 0 ]
-  [[ "$output" == *"===  vendor/a: upstream has no 'feature' branch -- using 'main'"$'\n'* ]]
+  [[ "$output" == *"===  vendor/a: upstream has no 'feature' branch
+     using 'main'"$'\n'* ]]
   [[ "$output" != *"push"* ]]
   run splice push vendor/a
   [ "$status" -eq 0 ]
@@ -204,7 +209,9 @@ new_upstream() {
   make_bare_repo "$BATS_TEST_TMPDIR/empty.git"
   run splice clone "$BATS_TEST_TMPDIR/empty.git" vendor/b
   [ "$status" -eq 1 ]
-  [[ "$output" == *"has no branches yet -- to publish vendor/b there, use 'git splice init"* ]]
+  [ "${lines[1]}" = "!!   $BATS_TEST_TMPDIR/empty.git has no branches yet" ]
+  [ "${lines[2]}" = "     to publish vendor/b there, use:" ]
+  [ "${lines[3]}" = "     git splice init vendor/b $BATS_TEST_TMPDIR/empty.git" ]
 }
 
 @test "clone: an upstream with only a tag has no branches, and isn't sent to init" {
@@ -256,7 +263,8 @@ new_upstream() {
   add_upstream_submodule "$upstream" "$inner" libs/inner
   run splice clone "$upstream" vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"vendor/a: upstream has a submodule, libs/inner, which nobody could check out in the monorepo -- turn it into a splice in the upstream first"* ]]
+  [[ "$output" == *"vendor/a: upstream has a submodule, libs/inner, which nobody could check out in the monorepo
+     turn it into a splice in the upstream first"* ]]
   [ -z "$(git ls-files vendor/a)" ]
 }
 
@@ -328,7 +336,9 @@ new_upstream() {
   before="$(git rev-parse HEAD)"
   run splice clone "$upstream" vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"vendor/a: attributes in .gitattributes or above it would change how Git checks out or stores some of its files, unlike in upstream -- add 'vendor/a/** !text !eol !filter !ident !working-tree-encoding !crlf' to .gitattributes, commit it, and run clone again"* ]]
+  [[ "$output" == *"vendor/a: attributes in .gitattributes or above it would change how Git checks out or stores some of its files, unlike in upstream
+     add this line to .gitattributes, commit it, and run clone again:
+     vendor/a/** !text !eol !filter !ident !working-tree-encoding !crlf"* ]]
   [ "$(git rev-parse HEAD)" = "$before" ]
   [ ! -e vendor/a ]
   echo 'vendor/a/** !text !eol !filter !ident !working-tree-encoding !crlf' >>.gitattributes
@@ -349,7 +359,8 @@ new_upstream() {
   git commit -q -m "notes, and a link to them"
   run splice clone "$upstream" vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"add 'vendor/a/** !text !eol !filter !ident !working-tree-encoding !crlf' to .gitattributes,"* ]]
+  [[ "$output" == *"
+     vendor/a/** !text !eol !filter !ident !working-tree-encoding !crlf"* ]]
 }
 
 @test "clone: says upstream's .gitattributes defines macros, which Git reads only at the top of a repository" {

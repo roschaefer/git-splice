@@ -92,7 +92,8 @@ ok   vendor/a fetched from fork
 ok   vendor/a/b fetched from origin
 ok   vendor/a/b fetched from fork
 ok   vendor/a: pulled 1b1cea6
-!!   --exec stopped pull at after-merge of vendor/a, what it did so far stays -- re-run pull to go on
+!!   --exec stopped pull at after-merge of vendor/a, what it did so far stays
+     re-run pull to go on
 [1]
 ```
 

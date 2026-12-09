@@ -47,7 +47,9 @@ add_submodule() {
   pinned="$(git rev-parse --short HEAD:vendor/a)"
   run splice clone --from-submodule vendor/a
   [ "$status" -ne 0 ]
-  [[ "$output" == *"vendor/a: in $pinned, extra/.splice can't be read (bad config line 1 in blob $pinned:extra/.splice) -- a clone would commit a .splice no command can read; fix it in the upstream"* ]]
+  [[ "$output" == *"vendor/a: in $pinned, extra/.splice can't be read (bad config line 1 in blob $pinned:extra/.splice)
+     a clone would commit a .splice no command can read; fix it in the
+     upstream"* ]]
   [ "$(git rev-parse HEAD)" = "$head" ]
   [ "$(path_mode HEAD vendor/a)" = 160000 ]
 }
@@ -83,7 +85,11 @@ add_submodule() {
   seed_bare_repo "$upstream" "newer"
   run splice clone --from-submodule vendor/a
   [ "$status" -eq 0 ]
-  [[ "$output" == *"===  vendor/a: pinned at ${pinned:0:7}, as the submodule was -- pull brings in nothing and push refuses on main until it follows a branch: git config --file vendor/a/.splice --unset upstream.origin.default-pin"* ]]
+  [[ "$output" == *"===  vendor/a: pinned at ${pinned:0:7}, as the submodule was
+     pull brings in nothing and push refuses on main until it follows a
+     branch:
+     git config --file vendor/a/.splice --unset upstream.origin.default-pin
+"* ]]
   [ "$(splice_config vendor/a commit)" = "$pinned" ]
   [ "$(upstream_config vendor/a origin default-pin)" = "$pinned" ]
   [ "$(cat vendor/a/file.txt)" = seed ]
@@ -242,7 +248,8 @@ add_submodule() {
   echo "mine" >vendor/a/.splice
   run splice clone --from-submodule vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"vendor/a/.splice exists in the submodule's checkout -- move it away first"* ]]
+  [[ "$output" == *"vendor/a/.splice exists in the submodule's checkout
+     move it away first"* ]]
   [ "$(cat vendor/a/.splice)" = mine ]
   [ "$(path_mode HEAD vendor/a)" = 160000 ]
 }
@@ -297,7 +304,9 @@ add_nested_submodule_with_branch() {
   add_nested_submodule
   run splice clone --from-submodule vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"vendor/a: the submodule has a submodule of its own, libs/inner -- turn it into a splice in its upstream first, or add --recursive to convert it here too"* ]]
+  [[ "$output" == *"vendor/a: the submodule has a submodule of its own, libs/inner
+     turn it into a splice in its upstream first, or add --recursive to
+     convert it here too"* ]]
   [ "$(path_mode HEAD vendor/a)" = 160000 ]
 }
 
@@ -319,7 +328,9 @@ add_nested_submodule_with_branch() {
   [ "$status" -eq 0 ]
   [[ "$output" == *"ok   vendor/a: cloned ${outer_pin:0:7} from the submodule"* ]]
   [[ "$output" == *"ok   vendor/a/libs/inner: cloned ${inner_pin:0:7} from the submodule"* ]]
-  [[ "$output" == *"vendor/a: upstream still has libs/inner as a submodule -- 'git splice push vendor/a' turns it into a splice there too"* ]]
+  [[ "$output" == *"vendor/a: upstream still has libs/inner as a submodule
+     to turn it into a splice there too:
+     git splice push vendor/a"* ]]
   [ "$(git rev-parse HEAD~2)" = "$before" ]
   [ "$(git log -1 --format=%s HEAD^)" = "splice: clone vendor/a from submodule at ${outer_pin:0:7}" ]
   [ "$(git log -1 --format=%s)" = "splice: clone vendor/a/libs/inner from submodule at ${inner_pin:0:7}" ]
@@ -443,7 +454,11 @@ add_nested_submodule_with_branch() {
   run splice clone --from-submodule --recursive vendor/a
   [ "$status" -eq 1 ]
   [[ "$output" == *"vendor/a/libs/inner: upstream doesn't serve the submodule's commit"* ]]
-  [[ "$output" == *"vendor/a/libs/inner: not converted -- vendor/a and what was converted before stay; fix the above, then run 'git splice clone --from-submodule --recursive vendor/a/libs/inner'"* ]]
+  [[ "$output" == *"
+!!   vendor/a/libs/inner: not converted
+     vendor/a and what was converted before stay; fix the above, then
+     run:
+     git splice clone --from-submodule --recursive vendor/a/libs/inner" ]]
   [ "$(path_mode HEAD vendor/a)" = 040000 ]
   [ "$(path_mode HEAD vendor/a/libs/inner)" = 160000 ]
 
@@ -464,9 +479,11 @@ add_nested_submodule_with_branch() {
   git -C "$tmp" push -q origin main
   git -C vendor/a pull -q origin main
   git commit -q -a -m "bump vendor/a"
-  run splice clone --from-submodule --recursive --message-template 'chore: {command} {path}' vendor/a
+  local template=$'chore:  {command}\n\n  {path}'
+  run splice clone --from-submodule --recursive --message-template "$template" vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"fix the above, then run 'git splice clone --from-submodule --recursive --message-template 'chore: {command} {path}' vendor/a/libs/inner'"* ]]
+  [[ "$output" == *"
+     git splice clone --from-submodule --recursive --message-template '$template' vendor/a/libs/inner" ]]
 }
 
 @test "clone: --recursive needs --from-submodule" {
@@ -491,7 +508,9 @@ add_nested_submodule_with_branch() {
   add_submodule
   run splice clone "$upstream" vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"vendor/a is a submodule -- 'git splice clone --from-submodule vendor/a' turns it into a splice"* ]]
+  [[ "$output" == *"vendor/a is a submodule
+     to turn it into a splice:
+     git splice clone --from-submodule vendor/a"* ]]
 }
 
 @test "clone --from-submodule: records the branch the submodule follows, also where upstream's default branch is named differently" {
@@ -649,7 +668,8 @@ resolved_submodule_url() {
   rm -r vendor && ln -s "$BATS_TEST_TMPDIR/outside" vendor
   run splice clone --from-submodule vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"vendor/a: vendor is a symbolic link -- the submodule's folder must be inside the repository"* ]]
+  [[ "$output" == *"vendor/a: vendor is a symbolic link
+     the submodule's folder must be inside the repository"* ]]
   [ -z "$(ls -A "$BATS_TEST_TMPDIR/outside/a")" ]
   [ -z "$(git for-each-ref refs/splices/)" ]
 }
@@ -726,7 +746,8 @@ resolved_submodule_url() {
   add_submodule
   run splice clone --from-submodule --recursive vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"vendor/a/libs/inner/deep: not converted -- vendor/a/libs/inner and what was converted before stay"* ]]
+  [[ "$output" == *"vendor/a/libs/inner/deep: not converted
+     vendor/a/libs/inner and what was converted before stay"* ]]
   [[ "$output" != *"vendor/a/libs/inner: not converted"* ]]
   [ "$(path_mode HEAD vendor/a/libs/inner)" = 040000 ]
   [ "$(path_mode HEAD vendor/a/libs/inner/deep)" = 160000 ]
@@ -753,7 +774,8 @@ resolved_submodule_url() {
   inner_pin="$(git -C "$upstream" rev-parse main:libs/inner)"
   run splice clone --from-submodule --recursive vendor/a
   [ "$status" -eq 0 ]
-  [[ "$output" == *"===  vendor/a/libs/inner: pinned at ${inner_pin:0:7}, as vendor/a is -- "* ]]
+  [[ "$output" == *"===  vendor/a/libs/inner: pinned at ${inner_pin:0:7}, as vendor/a is
+     "* ]]
   [ "$(git config --file vendor/a/libs/inner/.splice upstream.origin.default-pin)" = "$inner_pin" ]
   run splice status
   [ "$status" -eq 0 ]
@@ -772,7 +794,11 @@ resolved_submodule_url() {
   add_submodule
   run splice clone --from-submodule vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   vendor/a: the submodule stays at "*", and a pin applies on the monorepo's default branch, which can't be determined -- set it (git config init.defaultBranch <branch>, or git remote set-head origin --auto) and re-run"* ]]
+  [[ "$output" == *"!!   vendor/a: the submodule stays at "*", and a pin applies on the monorepo's default branch, which can't be determined
+     set it, then re-run:
+     git config init.defaultBranch <branch>
+     or:
+     git remote set-head origin --auto" ]]
   [ "$(path_mode HEAD vendor/a)" = 160000 ]
 }
 
@@ -784,7 +810,11 @@ resolved_submodule_url() {
   git commit -q -m "vendor/a follows release" .gitmodules
   run splice clone --from-submodule vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   vendor/a: the submodule follows 'release', and a default-branch applies on the monorepo's default branch, which can't be determined -- set it (git config init.defaultBranch <branch>, or git remote set-head origin --auto) and re-run"* ]]
+  [[ "$output" == *"!!   vendor/a: the submodule follows 'release', and a default-branch applies on the monorepo's default branch, which can't be determined
+     set it, then re-run:
+     git config init.defaultBranch <branch>
+     or:
+     git remote set-head origin --auto" ]]
   [ "$(path_mode HEAD vendor/a)" = 160000 ]
 }
 
@@ -811,7 +841,8 @@ resolved_submodule_url() {
   run splice clone --from-submodule --recursive vendor/a
   [ "$status" -eq 1 ]
   [[ "$output" != *"ok   vendor/a/libs/inner: cloned"* ]]
-  [[ "$output" == *"!!   vendor/a/libs/inner: 'git commit' failed -- the conversion stays staged"* ]]
+  [[ "$output" == *"!!   vendor/a/libs/inner: 'git commit' failed
+     the conversion stays staged"* ]]
   [ "$(git log -1 --format=%s)" = "splice: clone vendor/a from submodule at ${outer_pin:0:7}" ]
   [ -n "$(git diff --cached --name-only -- vendor/a/libs/inner/.splice)" ]
 }
@@ -826,7 +857,9 @@ resolved_submodule_url() {
   [ -z "$(ls -A vendor/a)" ]
   run splice clone --from-submodule vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"vendor/a: update = none keeps the submodule out of every checkout, and a splice's files are always there -- remove the submodule, or unset submodule.vendor/a.update in .gitmodules and commit to splice it anyway"* ]]
+  [[ "$output" == *"vendor/a: update = none keeps the submodule out of every checkout, and a splice's files are always there
+     remove the submodule, or unset submodule.vendor/a.update in
+     .gitmodules and commit to splice it anyway"* ]]
   [ "$(path_mode HEAD vendor/a)" = 160000 ]
   [ -z "$(ls -A vendor/a)" ]
 }
@@ -857,7 +890,9 @@ add_nested_submodule_update_none() {
   [ -z "$(ls -A vendor/a/libs/inner)" ]
   run splice clone --from-submodule --recursive vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"vendor/a/libs/inner: update = none keeps the submodule out of every checkout, and a splice's files are always there -- remove the submodule, or unset submodule.libs/inner.update in vendor/a/.gitmodules and commit to splice it anyway"* ]]
+  [[ "$output" == *"vendor/a/libs/inner: update = none keeps the submodule out of every checkout, and a splice's files are always there
+     remove the submodule, or unset submodule.libs/inner.update in
+     vendor/a/.gitmodules and commit to splice it anyway"* ]]
   [ "$(path_mode HEAD vendor/a)" = 040000 ]
   [ "$(path_mode HEAD vendor/a/libs/inner)" = 160000 ]
   [ -z "$(ls -A vendor/a/libs/inner)" ]
@@ -888,7 +923,8 @@ commit_attributes() {
   add_submodule
   run splice clone --from-submodule vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"add 'vendor/a/** !text !eol !filter !ident !working-tree-encoding !crlf' to .gitattributes"* ]]
+  [[ "$output" == *"
+     vendor/a/** !text !eol !filter !ident !working-tree-encoding !crlf"* ]]
 }
 
 @test "clone --from-submodule: refuses where the monorepo's attributes would apply to upstream's files, naming the line that unsets them" {
@@ -899,7 +935,9 @@ commit_attributes() {
   before="$(git rev-parse HEAD)"
   run splice clone --from-submodule vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"vendor/a: attributes in .gitattributes or above it would change how Git checks out or stores some of its files, unlike in upstream -- add 'vendor/a/** !text !eol !filter !ident !working-tree-encoding !crlf' to .gitattributes, commit it, and run clone again"* ]]
+  [[ "$output" == *"vendor/a: attributes in .gitattributes or above it would change how Git checks out or stores some of its files, unlike in upstream
+     add this line to .gitattributes, commit it, and run clone again:
+     vendor/a/** !text !eol !filter !ident !working-tree-encoding !crlf"* ]]
   [ "$(git rev-parse HEAD)" = "$before" ]
   [ "$(path_mode HEAD vendor/a)" = 160000 ]
   [ -z "$(git status --porcelain)" ]
@@ -929,7 +967,10 @@ commit_attributes() {
   git -c protocol.file.allow=always submodule -q update --init --recursive
   run splice clone --from-submodule --recursive vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"vendor/a/libs/inner: attributes in vendor/a/.gitattributes or above it would change how Git checks out or stores some of its files, unlike in upstream -- add 'libs/inner/** !text !eol !filter !ident !working-tree-encoding !crlf' to vendor/a/.gitattributes, commit it, and run clone again"* ]]
+  [[ "$output" == *"vendor/a/libs/inner: attributes in vendor/a/.gitattributes or above it would change how Git checks out or stores some of its files, unlike in upstream
+     add this line to vendor/a/.gitattributes, commit it, and run clone
+     again:
+     libs/inner/** !text !eol !filter !ident !working-tree-encoding !crlf"* ]]
   [ "$(path_mode HEAD vendor/a)" = 040000 ]
   [ "$(path_mode HEAD vendor/a/libs/inner)" = 160000 ]
   echo 'libs/inner/** !text !eol !filter !ident !working-tree-encoding !crlf' >>vendor/a/.gitattributes
@@ -946,7 +987,8 @@ commit_attributes() {
   git commit -q -m "add #a"
   run splice clone --from-submodule "#a"
   [ "$status" -eq 1 ]
-  [[ "$output" == *"add '\#a/** !text !eol !filter !ident !working-tree-encoding !crlf' to .gitattributes"* ]]
+  [[ "$output" == *"
+     \#a/** !text !eol !filter !ident !working-tree-encoding !crlf"* ]]
 }
 
 @test "clone --from-submodule: the line it names escapes a leading character a .gitattributes line would read otherwise" {
@@ -958,7 +1000,8 @@ commit_attributes() {
     git commit -q -m "add $path"
     run splice clone --from-submodule "$path"
     [ "$status" -eq 1 ]
-    [[ "$output" == *"add '$expected !text !eol !filter !ident !working-tree-encoding !crlf' to .gitattributes"* ]] || {
+    [[ "$output" == *"
+     $expected !text !eol !filter !ident !working-tree-encoding !crlf"* ]] || {
       echo "$path: $output, expected $expected"
       return 1
     }
@@ -1009,7 +1052,8 @@ TABLE
       echo "$attributes: $output"
       return 1
     }
-    [[ "$output" == *"add 'vendor/a/** !text !eol !filter !ident !working-tree-encoding !crlf' to .gitattributes"* ]]
+    [[ "$output" == *"
+     vendor/a/** !text !eol !filter !ident !working-tree-encoding !crlf"* ]]
   done
 }
 
@@ -1025,7 +1069,8 @@ TABLE
       echo "$attributes: $output"
       return 1
     }
-    [[ "$output" == *"add '$line' to .gitattributes"* ]]
+    [[ "$output" == *"
+     $line"* ]]
   done
   commit_attributes "*.bat -crlf\n$line\n"
   run splice clone --from-submodule vendor/a

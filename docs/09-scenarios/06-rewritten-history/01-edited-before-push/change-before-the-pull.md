@@ -39,7 +39,8 @@ $ R="$(git splice rebuild vendor/a)" && git worktree add -q -b edited ../edited 
 $ git -C ../edited commit -q --amend -m "fix the parser" &&
 >   git splice push --rebuilt-commit edited vendor/a
 ok   vendor/a: pushed ce80186 to main
-??   vendor/a: run 'git splice pull --bump vendor/a' before the next change to it -- that records ce80186 as the synced commit
+??   vendor/a: record ce80186 as the synced commit before the next change to it
+     git splice pull --bump vendor/a
 ```
 
 The next change, before any pull:
@@ -68,7 +69,11 @@ $ git splice pull vendor/a
 ok   vendor/a fetched
 Auto-merging vendor/a/file.txt
 CONFLICT (content): Merge conflict in vendor/a/file.txt
-!!   vendor/a: conflict -- resolve it, then 'git commit' (or 'git cherry-pick --abort' to give up)
+!!   vendor/a: conflict
+     resolve it, then:
+     git commit
+     or to give up:
+     git cherry-pick --abort
 !!   vendor/a: pull failed
 !!   Failed: vendor/a
 [1]

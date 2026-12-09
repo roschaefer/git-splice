@@ -68,7 +68,8 @@ The refusal first, since a pull changes the state it needs:
 ```scrut
 $ git splice pull --rebase vendor/a
 ok   vendor/a fetched
-!!   vendor/a: 'feature' lacks the synced commit 48aa825, and its reflog here doesn't show it ever had it -- --rebase would drop that commit's changes
+!!   vendor/a: 'feature' lacks the synced commit 48aa825, and its reflog here doesn't show it ever had it
+     --rebase would drop that commit's changes
 !!   Failed: vendor/a
 [1]
 ```

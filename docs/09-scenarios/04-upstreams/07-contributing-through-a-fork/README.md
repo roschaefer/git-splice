@@ -63,7 +63,8 @@ The fork has no `patches` yet, so the first push creates it:
 
 ```scrut
 $ git splice push vendor/a
-===  vendor/a: no upstream branches recorded -- attempting push to 'fork/patches'
+===  vendor/a: no upstream branches recorded
+     attempting push to 'fork/patches'
 ok   vendor/a: pushed 62ed92f to fork/patches
 ```
 
@@ -223,7 +224,8 @@ records it:
 ```scrut
 $ cd "$MONOREPO" && git splice pull -m "r: record the merged fix" vendor/a
 ok   vendor/a fetched from fork (patches moved 91d70da..f87adc5)
-ok   vendor/a: recorded f87adc5 as the synced commit -- the folder already has its files
+ok   vendor/a: recorded f87adc5 as the synced commit
+     the folder already has its files
 ```
 
 ```scrut

@@ -22,7 +22,9 @@ setup() {
   cd "$monorepo"
   run splice key vendor/a
   [ "$status" -eq 1 ]
-  [ "$output" = "!!   vendor/a: its upstream has no key yet -- 'git splice fetch vendor/a' records one" ]
+  [ "$output" = "!!   vendor/a: its upstream has no key yet
+     to record one:
+     git splice fetch vendor/a" ]
   [ -z "$(git config --local --get-regexp '^splice\.' || true)" ]
 }
 
@@ -55,10 +57,12 @@ setup() {
   git config --local splice.other.url https://example.com/other.git
   run splice key vendor/a Lib
   [ "$status" -eq 1 ]
-  [[ "$output" == "!!   'Lib' isn't a valid key -- "* ]]
+  [[ "$output" == "!!   'Lib' isn't a valid key
+     "* ]]
   run splice key vendor/a other
   [ "$status" -eq 1 ]
-  [[ "$output" == "!!   key 'other' is taken -- "* ]]
+  [[ "$output" == "!!   key 'other' is taken
+     "* ]]
   [ "$(splice key vendor/a)" = upstream ]
 }
 
@@ -94,7 +98,8 @@ setup() {
   cd "$monorepo"
   run splice key --upstream fork vendor/a
   [ "$status" -eq 1 ]
-  [ "$output" = "!!   vendor/a has no upstream 'fork' -- its upstream is 'origin'" ]
+  [ "$output" = "!!   vendor/a has no upstream 'fork'
+     its upstream is 'origin'" ]
 }
 
 @test "key: --upstream needs a name" {
@@ -139,7 +144,9 @@ setup() {
     fi"
   run splice key vendor/a lib
   [ "$status" -eq 1 ]
-  [ "$output" = "!!   key 'upstream' is gone -- run 'git splice key' again" ]
+  [ "$output" = "!!   key 'upstream' is gone
+     run it again:
+     git splice key vendor/a lib" ]
   [ ! -e .git/splice-keys.lock ]
 }
 
@@ -168,7 +175,9 @@ setup() {
   } >>.git/config
   run splice fetch vendor/a
   [ "$status" -eq 1 ]
-  [ "$output" = "!!   couldn't make a valid key for $upstream -- record one yourself: git config --local splice.<key>.url $upstream" ]
+  [ "$output" = "!!   couldn't make a valid key for $upstream
+     record one yourself:
+     git config --local splice.<key>.url $upstream" ]
   [ -z "$(git config --local "splice.$name-1000.url" || true)" ]
   git config --local splice.mine.url "$upstream"
   splice fetch vendor/a >/dev/null

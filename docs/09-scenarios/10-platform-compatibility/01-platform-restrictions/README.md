@@ -41,7 +41,8 @@ $ mv ../monorepo ../$'repo-\xff' &&
 
 ```scrut
 $ git splice status
-!!   '.*/repo-�' isn't supported as the repository's path -- rename the folder: its name isn't valid UTF-8 (regex)
+!!   '.*/repo-�' isn't supported as the repository's path (regex)
+     rename the folder: its name isn't valid UTF-8
 [1]
 ```
 
@@ -87,7 +88,8 @@ $ git update-ref HEAD "$original" &&
 
 ```scrut
 $ git splice status
-!!   'caf�/.splice' isn't supported as a splice path -- rename the folder: its name isn't valid UTF-8
+!!   'caf�/.splice' isn't supported as a splice path
+     rename the folder: its name isn't valid UTF-8
 [1]
 ```
 

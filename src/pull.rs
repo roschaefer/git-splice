@@ -108,9 +108,11 @@ impl PullProgress {
         let resumed = rebase_under_way()?;
         if let Some(branch) = &resumed {
             if !rebase_tree {
-                return die(format!(
-                "a 'pull --rebase --recursive' is under way for '{branch}' -- re-run it, or 'git switch {branch}' to give up"
-            ));
+                return die(Status::new(format!(
+                    "a 'pull --rebase --recursive' is under way for '{branch}'"
+                ))
+                .hint("re-run it to go on; to give up:")
+                .command(cmd(["git", "switch", branch])));
             }
             repo.monorepo_branch = branch.clone();
         }
@@ -254,11 +256,17 @@ impl PullProgress {
                 Some(NotFetched::Above(failed)) => log_err(format!(
                     "{path}: not pulled, since {failed} above it wasn't fetched"
                 )),
-                Some(NotFetched::Below(failed)) => log_err(format!(
-                    "{path}: not pulled, since {failed} below it wasn't fetched -- 'git splice merge {}{}' merges what was fetched anyway",
-                    repo.selection_options(path),
-                    shell_path(path)
-                )),
+                Some(NotFetched::Below(failed)) => log_err(
+                    Status::new(format!(
+                        "{path}: not pulled, since {failed} below it wasn't fetched"
+                    ))
+                    .hint("to merge what was fetched anyway:")
+                    .command(
+                        cmd(["git", "splice", "merge"])
+                            .args(repo.selection_words(path))
+                            .operands([path]),
+                    ),
+                ),
             }
         }
 
@@ -333,9 +341,13 @@ impl PullProgress {
     fn say_if_detached(&self) -> Res<()> {
         if self.rebasing && rebase_under_way()?.is_some() {
             let branch = &self.branch;
-            log_err(format!(
-            "The pulls are on a detached HEAD, '{branch}' is as it was -- re-run pull to go on, or 'git switch {branch}' to give up"
-        ));
+            log_err(
+                Status::new(format!(
+                    "The pulls are on a detached HEAD, '{branch}' is as it was"
+                ))
+                .hint("re-run pull to go on; to give up:")
+                .command(cmd(["git", "switch", branch])),
+            );
         }
         Ok(())
     }
@@ -417,18 +429,15 @@ fn rewind_to_last_pull(tops: &[String], branch: &str) -> Res<()> {
     }
     if let Some(blocker) = rebase_blocker(&base) {
         return fail(match blocker {
-            RebaseBlocker::Merge => format!(
-                "there's a merge commit since the last pull, {}, whose own changes --rebase would drop -- pull without --rebase",
-                short(&base)
-            ),
-            RebaseBlocker::Published(published) => format!(
-                "'{published}' has commits since the last pull, {}, which --rebase would rewrite -- pull on a branch nobody else has, e.g. a pull request's",
-                short(&base)
-            ),
+            RebaseBlocker::Merge => Status::new(format!("there's a merge commit since the last pull, {}, whose own changes --rebase would drop", short(&base))).hint("pull without --rebase"),
+            RebaseBlocker::Published(published) => Status::new(format!("'{published}' has commits since the last pull, {}, which --rebase would rewrite", short(&base))).hint("pull on a branch nobody else has, e.g. a pull request's"),
         });
     }
     if !git(&["diff-index", "--quiet", "HEAD", "--"]).ok() {
-        return fail("the work tree has changes -- commit or stash them, then pull --rebase");
+        return fail(
+            Status::new("the work tree has changes")
+                .hint("commit or stash them, then pull --rebase"),
+        );
     }
     if !git(&["update-ref", START, &base]).ok()
         || !git(&["symbolic-ref", REBASING, &format!("refs/heads/{branch}")]).ok()
@@ -463,15 +472,19 @@ fn replay_own_commits(branch: &str) -> Res<bool> {
         Rebased::Done => {}
         Rebased::Conflict => {
             log_err(
-                "conflict while rebasing onto the pull -- resolve it, then 'git rebase --continue' (or 'git rebase --abort' to give up)",
+                Status::new("conflict while rebasing onto the pull")
+                    .hint("resolve it, then:")
+                    .command(cmd(["git", "rebase", "--continue"]))
+                    .hint("or to give up:")
+                    .command(cmd(["git", "rebase", "--abort"])),
             );
             return Ok(false);
         }
         Rebased::NotStarted => {
-            return fail(format!(
-                "git rebase didn't start, see above -- the pulls are at {}",
-                short(&pulled)
-            ));
+            return fail(
+                Status::new("git rebase didn't start, see above")
+                    .hint(format!("the pulls are at {}", short(&pulled))),
+            );
         }
     }
     log_ok(format!(
@@ -541,19 +554,22 @@ fn fold_pulls(tops: &[String]) -> Res<()> {
                 .any(|file| file.starts_with(&format!("{top}/")))
         });
         let Some(top) = top else {
-            log_warn(format!(
-                "{} isn't a pull -- the pulls since the recursive pull started stay separate commits",
-                short(commit)
-            ));
+            log_warn(
+                Status::new(format!("{} isn't a pull", short(commit)))
+                    .hint("the pulls since the recursive pull started stay separate commits"),
+            );
             return Ok(());
         };
         if let Some((_, group)) = groups.last_mut().filter(|(last, _)| last == top) {
             group.push(commit.clone());
         } else if groups.iter().any(|(other, _)| other == top) {
-            log_warn(format!(
-                "{} pulls {top} after another splice -- the pulls since the recursive pull started stay separate commits",
-                short(commit)
-            ));
+            log_warn(
+                Status::new(format!(
+                    "{} pulls {top} after another splice",
+                    short(commit)
+                ))
+                .hint("the pulls since the recursive pull started stay separate commits"),
+            );
             return Ok(());
         } else {
             groups.push((top.clone(), vec![commit.clone()]));

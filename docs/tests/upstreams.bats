@@ -87,7 +87,9 @@ add_upstream() {
     # shellcheck disable=SC2086 # the command and its arguments
     run splice $command
     [ "$status" -eq 1 ]
-    [ "$output" = "!!   vendor/a names upstreams 'origin' and 'fork', but no default -- pass --upstream <name>, or commit one: git config --file vendor/a/.splice splice.default-upstream <name>" ]
+    [ "$output" = "!!   vendor/a names upstreams 'origin' and 'fork', but no default
+     pass --upstream <name>, or commit one:
+     git config --file vendor/a/.splice splice.default-upstream <name>" ]
   done
   [ -z "$(git for-each-ref refs/splices/company-lib refs/splices/upstream-fork)" ]
 }
@@ -98,7 +100,9 @@ add_upstream() {
   add_upstream vendor/a fork "$fork" mirror
   run splice status vendor/a
   [ "$status" -eq 1 ]
-  [ "$output" = "!!   vendor/a/.splice: default-upstream 'mirror' isn't one of its upstreams ('origin' and 'fork') -- fix it: git config --file vendor/a/.splice splice.default-upstream <name>" ]
+  [ "$output" = "!!   vendor/a/.splice: default-upstream 'mirror' isn't one of its upstreams ('origin' and 'fork')
+     fix it:
+     git config --file vendor/a/.splice splice.default-upstream <name>" ]
 }
 
 @test "upstreams: a name given twice, or with other characters than letters, digits, '.', '_' and '-', is refused" {
@@ -108,13 +112,15 @@ add_upstream() {
   git commit -q -am "origin twice"
   run splice status vendor/a
   [ "$status" -eq 1 ]
-  [ "$output" = "!!   vendor/a/.splice names upstream 'origin' twice -- keep one" ]
+  [ "$output" = "!!   vendor/a/.splice names upstream 'origin' twice
+     keep one" ]
   git config --file vendor/a/.splice --unset-all upstream.origin.url
   git config --file vendor/a/.splice "upstream.my fork.url" "$fork"
   git commit -q -am "a name with a space"
   run splice status vendor/a
   [ "$status" -eq 1 ]
-  [ "$output" = "!!   vendor/a/.splice: 'my fork' isn't supported as an upstream's name -- use letters, digits, '.', '_' and '-'" ]
+  [ "$output" = "!!   vendor/a/.splice: 'my fork' isn't supported as an upstream's name
+     use letters, digits, '.', '_' and '-'" ]
 }
 
 @test "upstreams: a second url for a name is refused even when it's empty or has no value, which git config --get would read instead of the first" {
@@ -125,7 +131,8 @@ add_upstream() {
     git commit -q -am "origin twice, the second time empty"
     run splice status vendor/a
     [ "$status" -eq 1 ]
-    [ "$output" = "!!   vendor/a/.splice names upstream 'origin' twice -- keep one" ]
+    [ "$output" = "!!   vendor/a/.splice names upstream 'origin' twice
+     keep one" ]
     git reset -q --hard HEAD~
   done
 }
@@ -153,10 +160,13 @@ add_upstream() {
   git commit -q -m "the earlier format" -- vendor/a/.splice
   run splice status vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"vendor/a/.splice has default-branch in [splice], from an earlier version -- it belongs to an upstream now: upstream.<name>.default-branch"* ]]
+  [[ "$output" == *"vendor/a/.splice has default-branch in [splice], from an earlier version
+     it belongs to an upstream now: upstream.<name>.default-branch"* ]]
 }
 
-known_keys="the keys are splice.id, splice.commit, splice.default-upstream, upstream.<name>.url, upstream.<name>.default-branch, upstream.<name>.default-pin"
+known_keys="the keys are splice.id, splice.commit, splice.default-upstream,
+     upstream.<name>.url, upstream.<name>.default-branch,
+     upstream.<name>.default-pin"
 
 @test "upstreams: an unknown key in .splice gets a warning that lists the known keys, and the command goes on" {
   scenario_several_upstreams "$monorepo" "$upstream"
@@ -166,7 +176,8 @@ known_keys="the keys are splice.id, splice.commit, splice.default-upstream, upst
   run splice status
   [ "$status" -eq 0 ]
   [ "$output" = "$(printf '%s\n' \
-    "??   vendor/a/.splice: unknown key upstream.origin.defualt-branch -- $known_keys" \
+    "??   vendor/a/.splice: unknown key upstream.origin.defualt-branch
+     $known_keys" \
     "On branch main" \
     "" \
     "  up to date  vendor/a")" ]
@@ -195,8 +206,10 @@ known_keys="the keys are splice.id, splice.commit, splice.default-upstream, upst
   run splice pull --all
   [ "$status" -eq 0 ]
   [ "$(grep -c '^??' <<<"$output")" -eq 2 ]
-  [[ "$output" == *"??   vendor/a/b/.splice: unknown key upstream.origin.defualt-branch -- $known_keys"* ]]
-  [[ "$output" == *"??   vendor/a/b/.splice: unknown key splice.colour -- $known_keys"* ]]
+  [[ "$output" == *"??   vendor/a/b/.splice: unknown key upstream.origin.defualt-branch
+     $known_keys"* ]]
+  [[ "$output" == *"??   vendor/a/b/.splice: unknown key splice.colour
+     $known_keys"* ]]
   [ "$(splice_config vendor/a/b commit)" = "$(git -C "$b_fork" rev-parse main)" ]
 }
 
@@ -208,8 +221,11 @@ known_keys="the keys are splice.id, splice.commit, splice.default-upstream, upst
   git commit -q -m "uri, not url" -- vendor/a/.splice
   run splice diff vendor/a
   [ "$status" -eq 1 ]
-  [ "${lines[0]}" = "??   vendor/a/.splice: unknown key upstream.origin.uri -- $known_keys" ]
-  [[ "${lines[1]}" == "!!   vendor/a/.splice names no upstream -- "* ]]
+  [ "$output" = "??   vendor/a/.splice: unknown key upstream.origin.uri
+     $known_keys
+!!   vendor/a/.splice names no upstream
+     add one:
+     git config --file vendor/a/.splice upstream.origin.url <url>" ]
 }
 
 @test "upstreams: the keys a .splice can have get no warning, in any case Git reads them in" {
@@ -239,7 +255,8 @@ known_keys="the keys are splice.id, splice.commit, splice.default-upstream, upst
   git -C "$mirror" update-ref refs/heads/main "$target^"
   splice fetch --upstream mirror vendor/a
   run splice merge --upstream mirror --bump vendor/a
-  [ "$output" = "ok   vendor/a: nothing to bump -- the fetched 'mirror/main' is older than the synced commit" ]
+  [ "$output" = "ok   vendor/a: nothing to bump
+     the fetched 'mirror/main' is older than the synced commit" ]
 }
 
 @test "fetch: fetches every upstream of a splice, or only the one --upstream names" {
@@ -293,15 +310,18 @@ known_keys="the keys are splice.id, splice.commit, splice.default-upstream, upst
   head="$(git rev-parse HEAD)"
   run splice pull --upstream fork --all
   [ "$status" -eq 1 ]
-  [ "$output" = "!!   no upstream 'fork' in vendor/b -- name only the splices that have one: vendor/a" ]
+  [ "$output" = "!!   no upstream 'fork' in vendor/b
+     name only the splices that have one: vendor/a" ]
   [ "$(git rev-parse HEAD)" = "$head" ]
   [ -z "$(git for-each-ref refs/splices/upstream-fork)" ]
   run splice push --upstream fork vendor/b vendor/a
-  [ "$output" = "!!   no upstream 'fork' in vendor/b -- name only the splices that have one: vendor/a" ]
+  [ "$output" = "!!   no upstream 'fork' in vendor/b
+     name only the splices that have one: vendor/a" ]
   run splice status --upstream mirror
   [ "$output" = "!!   none of these splices has an upstream 'mirror': vendor/a vendor/b" ]
   run splice status --upstream mirror vendor/b
-  [ "$output" = "!!   vendor/b has no upstream 'mirror' -- its upstream is 'origin'" ]
+  [ "$output" = "!!   vendor/b has no upstream 'mirror'
+     its upstream is 'origin'" ]
 }
 
 @test "push --upstream: pushes to the named upstream, and records what it has now" {
@@ -349,18 +369,24 @@ known_keys="the keys are splice.id, splice.commit, splice.default-upstream, upst
     # shellcheck disable=SC2086 # the command and its arguments
     run splice $command
     [ "$status" -eq 1 ]
-    [ "$output" = "!!   vendor/a/b follows the default branch of vendor/a, whose upstreams have different default branches (origin: main, fork: trunk), but no default -- commit one: git config --file vendor/a/.splice splice.default-upstream <name>" ]
+    [ "$output" = "!!   vendor/a/b follows the default branch of vendor/a, whose upstreams have different default branches (origin: main, fork: trunk), but no default
+     commit one:
+     git config --file vendor/a/.splice splice.default-upstream <name>" ]
   done
   run splice clone "$upstream" vendor/a/c
   [ "$status" -eq 1 ]
-  [ "$output" = "!!   vendor/a/c follows the default branch of vendor/a, whose upstreams have different default branches (origin: main, fork: trunk), but no default -- commit one: git config --file vendor/a/.splice splice.default-upstream <name>" ]
+  [ "$output" = "!!   vendor/a/c follows the default branch of vendor/a, whose upstreams have different default branches (origin: main, fork: trunk), but no default
+     commit one:
+     git config --file vendor/a/.splice splice.default-upstream <name>" ]
   [ ! -e vendor/a/c ]
   make_bare_repo "$BATS_TEST_TMPDIR/empty.git"
   mkdir vendor/a/d && echo d >vendor/a/d/file.txt
   git add vendor/a/d && git commit -q -m "add vendor/a/d"
   run splice init vendor/a/d "$BATS_TEST_TMPDIR/empty.git"
   [ "$status" -eq 1 ]
-  [ "$output" = "!!   vendor/a/d follows the default branch of vendor/a, whose upstreams have different default branches (origin: main, fork: trunk), but no default -- commit one: git config --file vendor/a/.splice splice.default-upstream <name>" ]
+  [ "$output" = "!!   vendor/a/d follows the default branch of vendor/a, whose upstreams have different default branches (origin: main, fork: trunk), but no default
+     commit one:
+     git config --file vendor/a/.splice splice.default-upstream <name>" ]
   [ ! -e vendor/a/d/.splice ]
 }
 
@@ -395,7 +421,9 @@ known_keys="the keys are splice.id, splice.commit, splice.default-upstream, upst
   splice fetch
   run splice merge --all
   [ "$status" -eq 1 ]
-  [ "${lines[1]}" = "??   vendor/a/b: no upstream branches recorded -- run 'git splice fetch vendor/a/b' first" ]
+  [ "${lines[1]}" = "??   vendor/a/b: no upstream branches recorded" ]
+  [ "${lines[2]}" = "     fetch first:" ]
+  [ "${lines[3]}" = "     git splice fetch vendor/a/b" ]
   splice fetch vendor/a/b
   run splice merge vendor/a/b
   [ "$status" -eq 0 ]
@@ -453,7 +481,8 @@ known_keys="the keys are splice.id, splice.commit, splice.default-upstream, upst
   [ "$status" -eq 0 ]
   run splice status --upstream fork vendor/a
   [ "$status" -eq 1 ]
-  [ "$output" = "!!   vendor/a has no upstream 'fork' -- its upstream is 'origin'" ]
+  [ "$output" = "!!   vendor/a has no upstream 'fork'
+     its upstream is 'origin'" ]
 }
 
 @test "upstreams: an id key without a value reads as no id" {
@@ -481,7 +510,9 @@ known_keys="the keys are splice.id, splice.commit, splice.default-upstream, upst
   run splice pull vendor/a
   [ "$status" -eq 1 ]
   [[ "$output" != *"fetched from origin"* ]]
-  [[ "$output" == *"!!   vendor/a: its synced commit ${synced:0:7} isn't on fork, the upstream this pull fetched -- 'git splice fetch vendor/a' fetches every upstream"* ]]
+  [[ "$output" == *"!!   vendor/a: its synced commit ${synced:0:7} isn't on fork, the upstream this pull fetched
+     to fetch every upstream:
+     git splice fetch vendor/a"* ]]
   [[ "$output" != *"pick a side"* ]]
   splice fetch vendor/a
   run splice pull vendor/a

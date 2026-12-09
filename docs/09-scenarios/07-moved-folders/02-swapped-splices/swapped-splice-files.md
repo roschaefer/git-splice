@@ -30,7 +30,9 @@ $ build_scenario scenario_swapped_splices
 
 ```scrut
 $ git splice init vendor/b "$UPSTREAM-b"
-ok   vendor/b: initialized -- 'git splice push vendor/b' publishes it
+ok   vendor/b: initialized
+     to publish it:
+     git splice push vendor/b
 ```
 
 ```scrut
@@ -96,7 +98,8 @@ ok   swapped-splice-files-swapped.drawio.svg: a tree of 3 rows
 
 ```scrut
 $ git splice push vendor/a
-===  vendor/a: no upstream branches recorded -- attempting push to 'main'
+===  vendor/a: no upstream branches recorded
+     attempting push to 'main'
 ok   vendor/a: pushed 707c682 to main
 ```
 

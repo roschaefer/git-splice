@@ -20,7 +20,8 @@ $ build_scenario scenario_init_then_cloned
 
 ```scrut
 $ git splice push lib/a
-===  lib/a: no upstream branches recorded -- attempting push to 'main'
+===  lib/a: no upstream branches recorded
+     attempting push to 'main'
 ok   lib/a: pushed f9832ad to main
 ```
 

@@ -154,22 +154,31 @@ impl Repo<'_> {
 
     fn merge_one(&mut self, path: &str, branch: &str, verb: &str) -> Res<()> {
         let c = &self.classify_splice(path, branch)?;
-        let option = self.upstream_option(path);
+        let option = self.upstream_words(path);
         let label = c.upstream_label.clone();
         match c.state {
             State::NoLocalBranches if verb != "pull" => {
-                log_warn(format!(
-                    "{path}: no upstream branches recorded -- run 'git splice fetch {option}{}' first",
-                    shell_path(path)
-                ));
+                log_warn(
+                    Status::new(format!("{path}: no upstream branches recorded"))
+                        .hint("fetch first:")
+                        .command(
+                            cmd(["git", "splice", "fetch"])
+                                .args(&option)
+                                .operands([path]),
+                        ),
+                );
                 return Err(Fail::Soft);
             }
             State::MissingPin => {
-                return fail(format!(
-                    "{path}: {} isn't here -- run 'git splice fetch {option}{}', or check that upstream has it",
-                    c.target.description(),
-                    shell_path(path)
-                ));
+                return fail(
+                    Status::new(format!("{path}: {} isn't here", c.target.description()))
+                        .hint("fetch it, or check that upstream has it:")
+                        .command(
+                            cmd(["git", "splice", "fetch"])
+                                .args(&option)
+                                .operands([path]),
+                        ),
+                );
             }
             State::NoLocalBranches | State::MissingBranch => {
                 if self.branch_arg_applies(path) {
@@ -178,10 +187,7 @@ impl Repo<'_> {
                     ));
                 }
                 if !self.tracked_branch(path, branch).is_empty() {
-                    return fail(format!(
-                        "{path}: upstream has no '{label}' branch, which branch.{branch}.splice tracks -- 'git splice fetch --branch <name> --track {}' tracks another, '--no-track' none",
-                        shell_path(path)
-                    ));
+                    return fail(Status::new(format!("{path}: upstream has no '{label}' branch, which branch.{branch}.splice tracks")).hint("to track another branch:").command(cmd(["git", "splice", "fetch", "--branch"]).fill_in("<name>").args(["--track"]).operands([path])).hint("or none:").command(cmd(["git", "splice", "fetch", "--no-track"]).operands([path])));
                 }
                 let behind = match quietly(|| self.compare_with_default_branch(path)) {
                     Ok(d) if d.behind_commits != "0" => {
@@ -193,9 +199,10 @@ impl Repo<'_> {
                     }
                     _ => String::new(),
                 };
-                log_ok(format!(
-                    "{path}: upstream has no '{label}' branch -- nothing to {verb}{behind}"
-                ));
+                log_ok(
+                    Status::new(format!("{path}: upstream has no '{label}' branch"))
+                        .hint(format!("nothing to {verb}{behind}")),
+                );
                 return Ok(());
             }
             State::UpToDate => return self.record_equal_tree(c, path, verb),
@@ -209,20 +216,15 @@ impl Repo<'_> {
             State::MissingSynced => {
                 // A pull fetched it by its id, if upstream still had it.
                 if verb != "pull" {
-                    log_warn(format!(
-                        "{path}: {}",
+                    log_warn(
                         self.missing_synced_message(path, &c.synced)
-                    ));
+                            .prefix(&format!("{path}: ")),
+                    );
                     return Err(Fail::Soft);
                 }
                 // The pull fetched only the upstream it pulls from.
                 if self.several_upstreams(path) {
-                    log_err(format!(
-                        "{path}: its synced commit {} isn't on {}, the upstream this pull fetched -- 'git splice fetch {}' fetches every upstream",
-                        short(&c.synced),
-                        self.name_of(path),
-                        shell_path(path)
-                    ));
+                    log_err(Status::new(format!("{path}: its synced commit {} isn't on {}, the upstream this pull fetched", short(&c.synced), self.name_of(path))).hint("to fetch every upstream:").command(cmd(["git", "splice", "fetch"]).operands([path])));
                     return Err(Fail::Soft);
                 }
                 log_err(format!(
@@ -259,12 +261,7 @@ impl Repo<'_> {
             // files lets the rebuild start there again. Anything else is
             // rebuilt on top of the fork point, and joined in as a merge.
             if !merge_gives(&c.rebuilt, &fork, &target) {
-                return fail(format!(
-                    "{path}: upstream rewrote '{label}' since {}, and the folder has changes '{label}' lacks -- run 'git splice {verb} --rebase {}{}' to redo them on top: a {verb} now would publish the rewritten-away commits again with the next push",
-                    short(&fork),
-                    self.selection_options(path),
-                    shell_path(path)
-                ));
+                return fail(Status::new(format!("{path}: upstream rewrote '{label}' since {}, and the folder has changes '{label}' lacks", short(&fork))).hint(format!("a {verb} now would publish the rewritten-away commits again with the next push; to redo the changes on top:")).command(cmd(["git", "splice", verb, "--rebase"]).args(self.selection_words(path)).operands([path])));
             }
             fork
         } else {
@@ -320,11 +317,16 @@ impl Repo<'_> {
     /// is left to a plain pull, which merges them.
     fn refuse_remade(&self, path: &str, synced: &str) -> Res<()> {
         if let Some(fetched) = self.remade.get(path) {
-            return fail(format!(
-                "{path}: synced commit {} was made again here -- --rebase doesn't replay what's above {}; pull without --rebase",
-                short(synced),
-                short(fetched)
-            ));
+            return fail(
+                Status::new(format!(
+                    "{path}: synced commit {} was made again here",
+                    short(synced)
+                ))
+                .hint(format!(
+                    "--rebase doesn't replay what's above {}; pull without --rebase",
+                    short(fetched)
+                )),
+            );
         }
         Ok(())
     }
@@ -424,19 +426,19 @@ impl Repo<'_> {
             ));
         }
         if c.synced.is_empty() {
-            return fail(format!(
-                "{path}: no synced commit recorded yet, e.g. after init -- nothing to rebase onto; {verb} without --rebase"
-            ));
+            return fail(
+                Status::new(format!(
+                    "{path}: no synced commit recorded yet, e.g. after init"
+                ))
+                .hint(format!("nothing to rebase onto; {verb} without --rebase")),
+            );
         }
         self.refuse_unreadable_state_files(path, None, &target, verb, FIX_UPSTREAM)?;
         self.refuse_remade(path, &c.synced)?;
         refuse_lacking_synced(c, path)?;
         let base = self.sync_point_commit(path, &c.synced)?;
         let Some(base) = base else {
-            return fail(format!(
-                "{path}: no commit since the synced commit {} has exactly its files, e.g. after a {verb} that merged local changes -- nothing to rebase onto; {verb} without --rebase",
-                short(&c.synced)
-            ));
+            return fail(Status::new(format!("{path}: no commit since the synced commit {} has exactly its files, e.g. after a {verb} that merged local changes", short(&c.synced))).hint(format!("nothing to rebase onto; {verb} without --rebase")));
         };
         if Some(&base) == git(&["rev-parse", "HEAD"]).out().as_ref() {
             self.merge_rebase = false;
@@ -447,14 +449,8 @@ impl Repo<'_> {
         refuse_changed_submodule(path, &c.synced, &target)?;
         if let Some(blocker) = rebase_blocker(&base) {
             return fail(match blocker {
-                RebaseBlocker::Merge => format!(
-                    "{path}: there's a merge commit since {}, whose own changes --rebase would drop -- {verb} without --rebase",
-                    short(&base)
-                ),
-                RebaseBlocker::Published(published) => format!(
-                    "{path}: '{published}' has commits since {}, which --rebase would rewrite -- {verb} on a branch nobody else has, e.g. a pull request's",
-                    short(&base)
-                ),
+                RebaseBlocker::Merge => Status::new(format!("{path}: there's a merge commit since {}, whose own changes --rebase would drop", short(&base))).hint(format!("{verb} without --rebase")),
+                RebaseBlocker::Published(published) => Status::new(format!("{path}: '{published}' has commits since {}, which --rebase would rewrite", short(&base))).hint(format!("{verb} on a branch nobody else has, e.g. a pull request's")),
             });
         }
         let blob = state_blob_in(path, &base, &[("commit", &target)])?;
@@ -472,14 +468,19 @@ impl Repo<'_> {
         match rebase_onto(&pull, &base, None) {
             Rebased::Done => {}
             Rebased::Conflict => {
-                return fail(format!(
-                    "{path}: conflict while rebasing onto the {verb} -- resolve it, then 'git rebase --continue' (or 'git rebase --abort' to give up)"
-                ));
+                return fail(
+                    Status::new(format!("{path}: conflict while rebasing onto the {verb}"))
+                        .hint("resolve it, then:")
+                        .command(cmd(["git", "rebase", "--continue"]))
+                        .hint("or to give up:")
+                        .command(cmd(["git", "rebase", "--abort"])),
+                );
             }
             Rebased::NotStarted => {
-                return fail(format!(
-                    "{path}: git rebase didn't start, see above -- nothing changed"
-                ));
+                return fail(
+                    Status::new(format!("{path}: git rebase didn't start, see above"))
+                        .hint("nothing changed"),
+                );
             }
         }
         log_ok(format!(
@@ -537,10 +538,13 @@ impl Repo<'_> {
         }
         let folder = tree_of(&target).ok_or(Fail::Soft)?;
         self.commit_synced(c, path, &folder, &target, verb)?;
-        log_ok(format!(
-            "{path}: recorded {} as the synced commit -- the folder already has its files",
-            short(&target)
-        ));
+        log_ok(
+            Status::new(format!(
+                "{path}: recorded {} as the synced commit",
+                short(&target)
+            ))
+            .hint("the folder already has its files"),
+        );
         Ok(())
     }
 
@@ -550,17 +554,19 @@ impl Repo<'_> {
     fn bump_synced(&mut self, c: &Classified, path: &str) -> Res<()> {
         let target = commit_of(&c.target_ref).unwrap_or_default();
         if target == c.synced {
-            log_ok(format!(
-                "{path}: nothing to bump -- already synced at {}",
-                short(&target)
-            ));
+            log_ok(
+                Status::new(format!("{path}: nothing to bump"))
+                    .hint(format!("already synced at {}", short(&target))),
+            );
             return Ok(());
         }
         if !newer_than_synced(&c.synced, &target) {
-            log_ok(format!(
-                "{path}: nothing to bump -- the fetched '{}' is older than the synced commit",
-                c.upstream_label
-            ));
+            log_ok(
+                Status::new(format!("{path}: nothing to bump")).hint(format!(
+                    "the fetched '{}' is older than the synced commit",
+                    c.upstream_label
+                )),
+            );
             return Ok(());
         }
         let folder = git(&["rev-parse", &format!("HEAD:{path}")])
@@ -671,11 +677,15 @@ impl Repo<'_> {
         if verb == "pull" {
             return self.prepare_fetch(branch, &entries).map(Some);
         } else if used_is_new && (!self.splice_fetched(path) || !synced_commit_here(path)) {
-            log_warn(format!(
-                "{path}: no upstream branches recorded -- run 'git splice fetch {}{}' first",
-                self.upstream_option(path),
-                shell_path(path)
-            ));
+            log_warn(
+                Status::new(format!("{path}: no upstream branches recorded"))
+                    .hint("fetch first:")
+                    .command(
+                        cmd(["git", "splice", "fetch"])
+                            .args(self.upstream_words(path))
+                            .operands([path]),
+                    ),
+            );
             return Err(Fail::Soft);
         }
         Ok(None)
@@ -917,9 +927,10 @@ impl MergeProgress {
                         Some(above) if self.recursive && !named => {
                             log_ok(format!("{path}: removed by the {verb} of {above}"));
                         }
-                        _ => log_ok(format!(
-                            "{path}: not a splice any more -- nothing to {verb}"
-                        )),
+                        _ => log_ok(
+                            Status::new(format!("{path}: not a splice any more"))
+                                .hint(format!("nothing to {verb}")),
+                        ),
                     }
                     self.settle(path, Task::Removed);
                     return Ok(None);
@@ -935,10 +946,10 @@ impl MergeProgress {
                         .filter(|above| path.starts_with(&format!("{above}/")))
                         .find(|above| splice_config(above, "id", "HEAD") == id);
                     if let Some(above) = copied {
-                        log_ok(format!(
-                            "{path}: a copy of {above}, which it's inside -- not {}",
-                            past_tense(verb)
-                        ));
+                        log_ok(
+                            Status::new(format!("{path}: a copy of {above}, which it's inside"))
+                                .hint(format!("not {}", past_tense(verb))),
+                        );
                         let above = above.clone();
                         self.settle(path, Task::Copy { of: above });
                         return Ok(None);
@@ -1098,15 +1109,20 @@ impl MergeProgress {
         let verb = self.verb.as_str();
         if !self.skipped.is_empty() {
             let conclude = if rebase_in_progress() {
-                "git rebase --continue"
+                cmd(["git", "rebase", "--continue"])
             } else {
-                "git commit"
+                cmd(["git", "commit"])
             };
-            log_err(format!(
-                "Not {} yet: {} -- resolve the conflict, run '{conclude}', then re-run {verb}",
-                past_tense(verb),
-                self.skipped.join(" ")
-            ));
+            log_err(
+                Status::new(format!(
+                    "Not {} yet: {}",
+                    past_tense(verb),
+                    self.skipped.join(" ")
+                ))
+                .hint("resolve the conflict, then:")
+                .command(conclude)
+                .hint(format!("and re-run {verb}")),
+            );
         }
         for failed in &self.failures {
             repo.context.leave_out(failed);
@@ -1121,11 +1137,7 @@ impl MergeProgress {
 
 fn refuse_lacking_synced(c: &Classified, path: &str) -> Res<()> {
     if lacks_synced_by_reflog(c) {
-        return fail(format!(
-            "{path}: '{}' lacks the synced commit {}, and its reflog here doesn't show it ever had it -- --rebase would drop that commit's changes",
-            c.upstream_label,
-            short(&c.synced)
-        ));
+        return fail(Status::new(format!("{path}: '{}' lacks the synced commit {}, and its reflog here doesn't show it ever had it", c.upstream_label, short(&c.synced))).hint("--rebase would drop that commit's changes"));
     }
     Ok(())
 }
@@ -1176,9 +1188,7 @@ fn refuse_changed_submodule(path: &str, base: &str, target: &str) -> Res<()> {
         (fields.split(' ').nth(1) == Some(GITLINK)).then_some(file)
     });
     if let Some(inner) = inner {
-        return fail(format!(
-            "{path}: upstream has a submodule, {inner}, which nobody could check out in the monorepo -- turn it into a splice in the upstream first"
-        ));
+        return fail(Status::new(format!("{path}: upstream has a submodule, {inner}, which nobody could check out in the monorepo")).hint("turn it into a splice in the upstream first"));
     }
     Ok(())
 }
@@ -1208,23 +1218,28 @@ impl Repo<'_> {
             return die(format!("--rebuilt-commit: unknown commit: {commit}"));
         };
         let Some(rebuilt) = self.rebuild_splice(path, "HEAD")? else {
-            return die(format!(
-                "{path}: no rebuild to continue, e.g. before its first fetch -- run 'git splice fetch {}' first",
-                shell_path(path)
-            ));
+            return die(Status::new(format!(
+                "{path}: no rebuild to continue, e.g. before its first fetch"
+            ))
+            .hint("fetch first:")
+            .command(cmd(["git", "splice", "fetch"]).operands([path])));
         };
         let Some(base) = git(&["merge-base", &rebuilt, &given]).out() else {
-            return die(format!(
-                "{path}: {} shares no history with its rebuild -- --rebuilt-commit takes a commit made on top of 'git splice rebuild {}'",
-                short(&given),
-                shell_path(path)
-            ));
+            return die(Status::new(format!(
+                "{path}: {} shares no history with its rebuild",
+                short(&given)
+            ))
+            .hint("--rebuilt-commit takes a commit made on top of the rebuild:")
+            .command(cmd(["git", "splice", "rebuild"]).operands([path])));
         };
         if base == given {
-            log_ok(format!(
-                "{path}: {} is part of the rebuild already -- nothing to merge",
-                short(&given)
-            ));
+            log_ok(
+                Status::new(format!(
+                    "{path}: {} is part of the rebuild already",
+                    short(&given)
+                ))
+                .hint("nothing to merge"),
+            );
             return Ok(());
         }
         if upstream_has_state_file(&given) {
@@ -1268,10 +1283,13 @@ impl Repo<'_> {
         ) {
             Err(_) => return die(format!("{path}: merge failed")),
             Ok(false) => {
-                log_ok(format!(
-                    "{path}: {}'s changes are in the folder already -- nothing to merge",
-                    short(&given)
-                ));
+                log_ok(
+                    Status::new(format!(
+                        "{path}: {}'s changes are in the folder already",
+                        short(&given)
+                    ))
+                    .hint("nothing to merge"),
+                );
                 return Ok(());
             }
             Ok(true) => {}
@@ -1314,12 +1332,7 @@ impl Repo<'_> {
             ];
             args.extend(prefixes.iter().map(String::as_str));
             if git(&args).out().is_some_and(|found| !found.is_empty()) {
-                return die(format!(
-                    "{path}: {} has {}, a commit of its upstream that the rebuild lacks, which would come in as a local change -- 'git splice pull {}' takes the upstream's commits in instead",
-                    short(given),
-                    short(commit),
-                    shell_path(path)
-                ));
+                return die(Status::new(format!("{path}: {} has {}, a commit of its upstream that the rebuild lacks, which would come in as a local change", short(given), short(commit))).hint("to take the upstream's commits in instead:").command(cmd(["git", "splice", "pull"]).operands([path])));
             }
         }
         Ok(())
@@ -1333,7 +1346,8 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
     let rebuilt_commit = args.rebuilt_commit.clone();
     if !rebuilt_commit.is_empty() && !args.message_template.is_empty() {
         return die(
-            "--rebuilt-commit keeps the message of the commit it merges -- -m replaces it, --message-template doesn't go with it",
+            Status::new("--rebuilt-commit keeps the message of the commit it merges")
+                .hint("-m replaces it, --message-template doesn't go with it"),
         );
     }
     if !rebuilt_commit.is_empty() {
@@ -1346,9 +1360,10 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
             ("--no-fork-point", args.has_flag("--no-fork-point")),
         ];
         if let Some((option, _)) = given.into_iter().find(|(_, given)| *given) {
-            return die(format!(
-                "--rebuilt-commit merges the given commit, not an upstream branch -- {option} doesn't go with it"
-            ));
+            return die(Status::new(
+                "--rebuilt-commit merges the given commit, not an upstream branch",
+            )
+            .hint(format!("{option} doesn't go with it")));
         }
     }
     let mut repo = Repo::new(context, args);

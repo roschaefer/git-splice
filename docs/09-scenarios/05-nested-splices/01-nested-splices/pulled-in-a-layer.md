@@ -96,10 +96,15 @@ comes up in this repository:
 ```scrut
 $ git splice pull --branch main b
 ok   b fetched
-??   b: synced commit 701ab17 isn't on main -- made it again here: 11f4ee8 and 1 commit on top
+??   b: synced commit 701ab17 isn't on main
+     made it again here: 11f4ee8 and 1 commit on top
 Auto-merging b/file.txt
 CONFLICT (content): Merge conflict in b/file.txt
-!!   b: conflict -- resolve it, then 'git commit' (or 'git cherry-pick --abort' to give up)
+!!   b: conflict
+     resolve it, then:
+     git commit
+     or to give up:
+     git cherry-pick --abort
 !!   b: pull failed
 !!   Failed: b
 [1]

@@ -62,7 +62,10 @@ pinned_to_v1() {
   [ "$output" = "$(printf 'On branch main\n\n  ahead 1  vendor/a -> tags/v1')" ]
   run splice push vendor/a
   [ "$status" -eq 1 ]
-  [ "$output" = "$(printf "%s\n%s" "!!   vendor/a: pinned at the tag 'v1' -- a tag isn't pushed to: push from a feature branch, or follow a branch again: git config --file vendor/a/.splice --unset upstream.origin.default-pin" "!!   Failed: vendor/a")" ]
+  [ "$output" = "$(printf "%s\n%s" "!!   vendor/a: pinned at the tag 'v1'
+     a tag isn't pushed to: push from a feature branch, or follow a
+     branch again:
+     git config --file vendor/a/.splice --unset upstream.origin.default-pin" "!!   Failed: vendor/a")" ]
   [ "$(git -C "$upstream" rev-parse v1)" = "$(git rev-parse "$(upstream_tag_ref "$upstream" v1)")" ]
 }
 
@@ -101,7 +104,8 @@ pinned_to_v1() {
   commit_local "$monorepo" vendor/a "a local fix"
   run splice push vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   vendor/a: pinned at the commit ${pinned:0:7} -- a commit isn't pushed to"* ]]
+  [[ "$output" == *"!!   vendor/a: pinned at the commit ${pinned:0:7}
+     a commit isn't pushed to"* ]]
 }
 
 @test "pin: a name that is both a branch and a tag upstream pins the tag" {
@@ -120,7 +124,10 @@ pinned_to_v1() {
   splice fetch >/dev/null
   run splice status
   [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   vendor/a: default-pin names 'stable', a branch upstream, not a tag -- to follow it: git config --file vendor/a/.splice upstream.origin.default-branch stable && git config --file vendor/a/.splice --unset upstream.origin.default-pin"* ]]
+  [ "$output" = "!!   vendor/a: default-pin names 'stable', a branch upstream, not a tag
+     to follow it:
+     git config --file vendor/a/.splice upstream.origin.default-branch stable
+     git config --file vendor/a/.splice --unset upstream.origin.default-pin" ]
 }
 
 @test "pin: default-branch and default-pin for the same upstream are refused" {
@@ -129,7 +136,9 @@ pinned_to_v1() {
   git commit -q -m "vendor/a: follow and pin" -- vendor/a/.splice
   run splice status vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   vendor/a/.splice has both default-branch and default-pin for upstream.origin -- follow the branch or pin, not both: git config --file vendor/a/.splice --unset upstream.origin.default-pin"* ]]
+  [ "$output" = "!!   vendor/a/.splice has both default-branch and default-pin for upstream.origin
+     follow the branch or pin, not both:
+     git config --file vendor/a/.splice --unset upstream.origin.default-pin" ]
 }
 
 @test "pin: a tag that moved upstream keeps its commit here, and fetch says how to take the new one" {
@@ -141,7 +150,10 @@ pinned_to_v1() {
   new="$(git -C "$upstream" rev-parse v1)"
   run splice fetch
   [ "$status" -eq 0 ]
-  [[ "$output" == *"??   vendor/a: the tag 'v1' moved upstream, from ${old:0:7} to ${new:0:7} -- kept ${old:0:7}; to take the new one: git update-ref $(upstream_tag_ref "$upstream" v1) $new"* ]]
+  [ "$output" = "ok   vendor/a fetched
+??   vendor/a: the tag 'v1' moved upstream, from ${old:0:7} to ${new:0:7}
+     kept ${old:0:7}; to take the new one:
+     git update-ref $(upstream_tag_ref "$upstream" v1) $new" ]
   [ "$(git rev-parse "$(upstream_tag_ref "$upstream" v1)")" = "$old" ]
 }
 
@@ -154,7 +166,9 @@ pinned_to_v1() {
   [ "$output" = "$(printf "On branch main\n\n  !! the tag 'v9' isn't here  vendor/a -> tags/v9  run 'git splice fetch vendor/a', or check that upstream has it")" ]
   run splice pull vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   vendor/a: the tag 'v9' isn't here -- run 'git splice fetch vendor/a', or check that upstream has it"* ]]
+  [[ "$output" == *"!!   vendor/a: the tag 'v9' isn't here
+     fetch it, or check that upstream has it:
+     git splice fetch vendor/a"* ]]
 }
 
 @test "pin: a feature branch fetches the tag too, so an unchanged splice in a fresh clone doesn't push as a new branch" {
@@ -192,7 +206,10 @@ pinned_to_v1() {
   [ "${#new}" -eq 64 ]
   run splice fetch
   [ "$status" -eq 0 ]
-  [[ "$output" == *"??   vendor/a: the tag 'v1' moved upstream, from ${old:0:7} to ${new:0:7} -- kept ${old:0:7}; to take the new one: git update-ref $(upstream_tag_ref "$upstream" v1) $new"* ]]
+  [ "$output" = "ok   vendor/a fetched
+??   vendor/a: the tag 'v1' moved upstream, from ${old:0:7} to ${new:0:7}
+     kept ${old:0:7}; to take the new one:
+     git update-ref $(upstream_tag_ref "$upstream" v1) $new" ]
 }
 
 @test "pin: a tag that an upstream without branches lacks is reported, not taken for a missing branch" {
@@ -204,5 +221,7 @@ pinned_to_v1() {
   splice fetch >/dev/null
   run splice pull vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   vendor/a: the tag 'v9' isn't here -- run 'git splice fetch vendor/a', or check that upstream has it"* ]]
+  [[ "$output" == *"!!   vendor/a: the tag 'v9' isn't here
+     fetch it, or check that upstream has it:
+     git splice fetch vendor/a"* ]]
 }

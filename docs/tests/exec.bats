@@ -43,7 +43,8 @@ nested_updates() {
     nested_updates
     run splice pull --recursive --exec "test \"\$GIT_SPLICE_EVENT\" != $event" vendor/a
     [ "$status" -eq 1 ]
-    [[ "$output" == *"--exec stopped pull at $event"*", what it did so far stays -- re-run pull to go on" ]]
+    [[ "$output" == *"--exec stopped pull at $event"*", what it did so far stays
+     re-run pull to go on" ]]
     run splice pull --recursive vendor/a
     [ "$status" -eq 0 ]
     [ "$(git rev-list --count "$start..HEAD")" -eq 1 ]
@@ -75,7 +76,8 @@ nested_updates() {
   cd "$monorepo"
   run splice push --all --exec 'test "$GIT_SPLICE_EVENT" != after-push'
   [ "$status" -eq 1 ]
-  [[ "$output" == *"--exec stopped push at after-push of vendor/a/b, what it did so far stays -- re-run push to go on" ]]
+  [[ "$output" == *"--exec stopped push at after-push of vendor/a/b, what it did so far stays
+     re-run push to go on" ]]
   [ "$(git -C "$upstream" log -1 --format=%s main)" != "a local" ]
   run splice push --all
   [ "$status" -eq 0 ]
@@ -102,7 +104,8 @@ nested_updates() {
     seed_bare_repo "$upstream" "change for $change"
     run splice pull --exec "test \"\$GIT_SPLICE_EVENT\" != after-fetch || { $change; }" vendor/a
     [ "$status" -eq 1 ]
-    [[ "$output" == *"repository state changed at a pull checkpoint -- start a new pull" ]]
+    [[ "$output" == *"repository state changed at a pull checkpoint
+     start a new pull" ]]
     git reset -q --hard
     git clean -qfd
     git config --unset hook.changed || true
@@ -116,7 +119,8 @@ nested_updates() {
   before="$(git --git-dir="$upstream" rev-parse main)"
   run splice push --exec 'test "$GIT_SPLICE_EVENT" != after-rebuild || git config hook.changed true' vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"repository state changed at a push checkpoint -- start a new push" ]]
+  [[ "$output" == *"repository state changed at a push checkpoint
+     start a new push" ]]
   [ "$(git --git-dir="$upstream" rev-parse main)" = "$before" ]
 }
 

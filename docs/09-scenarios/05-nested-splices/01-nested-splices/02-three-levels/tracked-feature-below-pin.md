@@ -31,7 +31,9 @@ Without a choice of its own, the middle splice refuses:
 
 ```scrut
 $ git splice status
-!!   vendor/a/b follows the default branch of vendor/a, which pins the tag 'v1' -- record one for vendor/a/b: git config --file vendor/a/b/.splice upstream.<name>.default-branch <branch>
+!!   vendor/a/b follows the default branch of vendor/a, which pins the tag 'v1'
+     record one for vendor/a/b:
+     git config --file vendor/a/b/.splice upstream.<name>.default-branch <branch>
 [1]
 ```
 

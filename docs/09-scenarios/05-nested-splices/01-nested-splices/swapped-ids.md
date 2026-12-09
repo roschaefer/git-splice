@@ -197,7 +197,11 @@ $ git splice pull vendor/a/b
 ok   vendor/a/b fetched (main moved ddf42f3..a5da290)
 Auto-merging vendor/a/b/file.txt
 CONFLICT (content): Merge conflict in vendor/a/b/file.txt
-!!   vendor/a/b: conflict -- resolve it, then 'git commit' (or 'git cherry-pick --abort' to give up)
+!!   vendor/a/b: conflict
+     resolve it, then:
+     git commit
+     or to give up:
+     git cherry-pick --abort
 !!   vendor/a/b: pull failed
 !!   Failed: vendor/a/b
 [1]

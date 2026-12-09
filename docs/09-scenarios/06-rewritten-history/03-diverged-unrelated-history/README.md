@@ -43,7 +43,8 @@ On branch main
 
 ```scrut
 $ git splice merge vendor/a
-??   vendor/a: upstream and the splice share no history -- pick a side:
+??   vendor/a: upstream and the splice share no history
+     pick a side:
 
   # keep the upstream version, discarding local changes under vendor/a:
   git rm -r -q -- vendor/a && git commit -m 'remove vendor/a'
@@ -62,7 +63,8 @@ $ git splice merge vendor/a
 
 ```scrut
 $ git splice push vendor/a
-??   vendor/a: upstream and the splice share no history -- pick a side:
+??   vendor/a: upstream and the splice share no history
+     pick a side:
 
   # keep the upstream version, discarding local changes under vendor/a:
   git rm -r -q -- vendor/a && git commit -m 'remove vendor/a'

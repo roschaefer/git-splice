@@ -35,7 +35,8 @@ On branch main
 
 ```scrut
 $ git splice push vendor/a
-??   vendor/a: uncommitted changes aren't pushed -- commit them first
+??   vendor/a: uncommitted changes aren't pushed
+     commit them first
 ok   vendor/a: pushed e859a6b to main
 ```
 

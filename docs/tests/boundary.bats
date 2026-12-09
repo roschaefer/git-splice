@@ -131,7 +131,9 @@ setup() {
   splice fetch vendor/a >/dev/null
   run splice boundary vendor/a
   [ "$status" -eq 1 ]
-  [ "$output" = "!!   vendor/a: this shallow clone may cut off where its rebuild starts, at $(git rev-parse --short=7 HEAD) -- run 'git fetch --unshallow'" ]
+  [ "$output" = "!!   vendor/a: this shallow clone may cut off where its rebuild starts, at $(git rev-parse --short=7 HEAD)
+     fetch the whole history:
+     git fetch --unshallow" ]
 }
 
 @test "boundary: a shallow clone that cuts off the mount refuses" {

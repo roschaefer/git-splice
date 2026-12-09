@@ -257,7 +257,8 @@ no cherry-pick in progress:
 
 ```scrut
 $ git splice merge --rebuilt-commit work-on-a vendor/a
-ok   vendor/a: dbb456a's changes are in the folder already -- nothing to merge
+ok   vendor/a: dbb456a's changes are in the folder already
+     nothing to merge
 ```
 
 ```scrut

@@ -135,7 +135,11 @@ $ git splice pull vendor/pkg-a
 ok   vendor/pkg-a fetched
 Auto-merging vendor/pkg-a/file.txt
 CONFLICT (content): Merge conflict in vendor/pkg-a/file.txt
-!!   vendor/pkg-a: conflict -- resolve it, then 'git commit' (or 'git cherry-pick --abort' to give up)
+!!   vendor/pkg-a: conflict
+     resolve it, then:
+     git commit
+     or to give up:
+     git cherry-pick --abort
 !!   vendor/pkg-a: pull failed
 !!   Failed: vendor/pkg-a
 [1]

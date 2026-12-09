@@ -51,7 +51,8 @@ The push sends the amended commit, but warns about the stale index state:
 
 ```scrut
 $ git splice push vendor/lib
-??   vendor/lib: uncommitted changes aren't pushed -- commit them first
+??   vendor/lib: uncommitted changes aren't pushed
+     commit them first
 ok   vendor/lib: pushed df5904d to main
 ```
 
@@ -66,7 +67,8 @@ Moving with Sapling detaches Git's `HEAD`, so syncing refuses:
 ```scrut
 $ sl prev -q && git splice status
 [5646f5] add vendor/lib
-!!   not on a branch (detached HEAD) -- git splice requires a named branch
+!!   not on a branch (detached HEAD)
+     every git splice command needs a named branch
 [1]
 ```
 

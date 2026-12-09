@@ -41,12 +41,19 @@ $ git -C "$UPSTREAM" ls-tree --format='%(objectmode) %(objecttype) %(path)' main
 $ git splice clone --from-submodule --recursive vendor/a
 ===  vendor/a: fetching https://git.example.com/a.git
 ok   vendor/a: cloned bebc84b from the submodule
-===  vendor/a: the submodule's repository stays in */monorepo/.git/modules/vendor/a -- remove it once you don't need it (glob)
+===  vendor/a: the submodule's repository stays in */monorepo/.git/modules/vendor/a (glob)
+     remove it once you don't need it
 ===  vendor/a/libs/inner: fetching https://git.example.com/inner.git
 ok   vendor/a/libs/inner: cloned 84c4dba from the submodule
-===  vendor/a/libs/inner: pinned at 84c4dba, as the submodule was -- pull brings in nothing and push refuses on main until it follows a branch: git config --file vendor/a/libs/inner/.splice --unset upstream.origin.default-pin
-===  vendor/a/libs/inner: the submodule's repository stays in */monorepo/.git/modules/vendor/a/modules/libs/inner -- remove it once you don't need it (glob)
-===  vendor/a: upstream still has libs/inner as a submodule -- 'git splice push vendor/a' turns it into a splice there too
+===  vendor/a/libs/inner: pinned at 84c4dba, as the submodule was
+     pull brings in nothing and push refuses on main until it follows a
+     branch:
+     git config --file vendor/a/libs/inner/.splice --unset upstream.origin.default-pin
+===  vendor/a/libs/inner: the submodule's repository stays in */monorepo/.git/modules/vendor/a/modules/libs/inner (glob)
+     remove it once you don't need it
+===  vendor/a: upstream still has libs/inner as a submodule
+     to turn it into a splice there too:
+     git splice push vendor/a
 ```
 
 The folder differs from the upstream by the conversion of `libs/inner`:

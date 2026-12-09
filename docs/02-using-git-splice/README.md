@@ -81,7 +81,8 @@ Pushing all splices creates `feature` only in `pkg-b`'s upstream:
 ```scrut
 $ git splice push --all
 ok   vendor/pkg-a: nothing to push (upstream has no 'feature' branch, and a PR to 'main' would show no changes)
-??   vendor/pkg-b: no local record of upstream's 'feature' branch -- attempting push
+??   vendor/pkg-b: no local record of upstream's 'feature' branch
+     attempting push
 ok   vendor/pkg-b: pushed 5023101 to feature
 ```
 

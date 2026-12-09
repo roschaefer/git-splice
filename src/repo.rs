@@ -198,25 +198,17 @@ struct StateFile {
 }
 
 /// Why a state file can't be read: the fact, starting with the file's name,
-/// and how to fix it in the monorepo, or nothing.
-pub struct Unreadable {
-    pub fact: String,
-    pub hint: String,
-}
+/// and how to fix it in the monorepo, if there's a way.
+pub type Unreadable = Status;
 
-impl Unreadable {
-    pub fn message(&self) -> String {
-        self.joined(" -- ")
-    }
-
-    /// The fact, then the hint after <separator>: a fact may contain " -- "
-    /// itself, e.g. in an upstream's name.
-    pub fn joined(&self, separator: &str) -> String {
-        if self.hint.is_empty() {
-            self.fact.clone()
-        } else {
-            format!("{}{separator}{}", self.fact, self.hint)
-        }
+impl Status {
+    /// The two ways to give the monorepo a default branch, for a refusal
+    /// that needs one.
+    pub fn how_to_set_monorepo_default_branch(self) -> Status {
+        self.hint("set it, then re-run:")
+            .command(cmd(["git", "config", "init.defaultBranch"]).fill_in("<branch>"))
+            .hint("or:")
+            .command(cmd(["git", "remote", "set-head", "origin", "--auto"]))
     }
 }
 
@@ -225,8 +217,8 @@ pub fn in_tree_of(unreadable: &str) -> String {
     format!("in the splice tree of {unreadable}, whose {STATE_FILE} can't be read")
 }
 
-fn unreadable<T>(fact: String, hint: String) -> Result<T, Unreadable> {
-    Err(Unreadable { fact, hint })
+fn unreadable<T>(why: impl Into<Status>) -> Result<T, Unreadable> {
+    Err(why.into())
 }
 
 /// Reads <file> from <tree>, using <rev> to name its source in diagnostics.
@@ -241,7 +233,7 @@ fn read_state_file(
         .q()
         .bytes_and_status()
     else {
-        return unreadable(format!("{file} can't be read"), String::new());
+        return unreadable(format!("{file} can't be read"));
     };
     if !status.success() {
         let error = git(&["config", "--blob", &blob, "--list"]).err_text();
@@ -249,8 +241,7 @@ fn read_state_file(
         let error = error.strip_prefix("error: ").unwrap_or(error);
         let error = error.replace(&format!("in blob {blob}"), &format!("in blob {rev}:{file}"));
         return unreadable(
-            format!("{file} can't be read ({error})"),
-            "fix it and commit it".to_string(),
+            Status::new(format!("{file} can't be read ({error})")).hint("fix it and commit it"),
         );
     }
     let mut urls: Vec<String> = Vec::new();
@@ -273,14 +264,15 @@ fn read_state_file(
         {
             if !valid_upstream_name(name) {
                 return unreadable(
-                    format!("{file}: '{name}' isn't supported as an upstream's name"),
-                    "use letters, digits, '.', '_' and '-'".to_string(),
+                    Status::new(format!(
+                        "{file}: '{name}' isn't supported as an upstream's name"
+                    ))
+                    .hint("use letters, digits, '.', '_' and '-'"),
                 );
             }
             if seen.iter().any(|s| s == name) {
                 return unreadable(
-                    format!("{file} names upstream '{name}' twice"),
-                    "keep one".to_string(),
+                    Status::new(format!("{file} names upstream '{name}' twice")).hint("keep one"),
                 );
             }
             seen.push(name.to_string());
@@ -297,8 +289,10 @@ fn read_state_file(
             default = value.to_string();
         } else if key == "splice.default-branch" {
             return unreadable(
-                format!("{file} has default-branch in [splice], from an earlier version"),
-                "it belongs to an upstream now: upstream.<name>.default-branch".to_string(),
+                Status::new(format!(
+                    "{file} has default-branch in [splice], from an earlier version"
+                ))
+                .hint("it belongs to an upstream now: upstream.<name>.default-branch"),
             );
         } else if key.starts_with("upstream.")
             && (key.ends_with(".default-branch") || key.ends_with(".default-pin"))
@@ -306,45 +300,68 @@ fn read_state_file(
             defaults.push(key[..key.rfind('.').unwrap_or(key.len())].to_string());
         }
     }
-    let q_file = shell_quote(file);
     // Fetch passes the synced commit to git fetch as a refspec: any other
     // value could write a ref of the monorepo's.
     if let Some(commit) = bad_commit {
         return unreadable(
-            format!(
+            Status::new(format!(
                 "{file}: commit '{}' isn't a full commit id in lowercase hex",
                 commit.escape_debug()
+            ))
+            .hint("set the upstream commit it synced:")
+            .command(
+                cmd(["git", "config", "--file", file, "splice.commit"]).fill_in("<commit id>"),
             ),
-            format!("set the upstream commit it synced: git config --file {q_file} splice.commit <commit id>"),
         );
     }
     defaults.sort();
     if let Some(name) = defaults.windows(2).find(|pair| pair[0] == pair[1]) {
         let name = &name[0];
         return unreadable(
-            format!("{file} has both default-branch and default-pin for {name}"),
-            format!(
-                "follow the branch or pin, not both: git config --file {q_file} --unset {name}.default-pin"
-            ),
+            Status::new(format!(
+                "{file} has both default-branch and default-pin for {name}"
+            ))
+            .hint("follow the branch or pin, not both:")
+            .command(cmd([
+                "git",
+                "config",
+                "--file",
+                file,
+                "--unset",
+                &format!("{name}.default-pin"),
+            ])),
         );
     }
     if urls.is_empty() {
         return unreadable(
-            format!("{file} names no upstream"),
-            format!("add one: git config --file {q_file} upstream.{DEFAULT_UPSTREAM}.url <url>"),
+            Status::new(format!("{file} names no upstream"))
+                .hint("add one:")
+                .command(
+                    cmd([
+                        "git",
+                        "config",
+                        "--file",
+                        file,
+                        &format!("upstream.{DEFAULT_UPSTREAM}.url"),
+                    ])
+                    .fill_in("<url>"),
+                ),
         );
     }
     if !default.is_empty() && !names.contains(&default) {
         return unreadable(
-            format!(
+            Status::new(format!(
                 "{file}: default-upstream '{default}' isn't one of its upstreams ({})",
                 join_names(&names)
+            ))
+            .hint("fix it:")
+            .command(
+                cmd(["git", "config", "--file", file, "splice.default-upstream"]).fill_in("<name>"),
             ),
-            format!("fix it: git config --file {q_file} splice.default-upstream <name>"),
         );
     }
     if id.is_empty() {
-        return unreadable(format!("{file} has no id"), String::new());
+        return unreadable(format!("{file} has no id"));
     }
     if names.len() <= 1 {
         default = names[0].clone();
@@ -381,8 +398,8 @@ fn read_splice(tree: &str, rev: &str, file: &str) -> ReadSplice {
     let mut warnings = Vec::new();
     let state = if file.contains(char::REPLACEMENT_CHARACTER) {
         unreadable(
-            format!("'{file}' isn't supported as a splice path"),
-            "rename the folder: its name isn't valid UTF-8".to_string(),
+            Status::new(format!("'{file}' isn't supported as a splice path"))
+                .hint("rename the folder: its name isn't valid UTF-8"),
         )
     } else {
         read_state_file(tree, rev, file, &mut warnings)
@@ -515,9 +532,10 @@ pub fn require_usable_splice_path(path: &str, fix: &str) -> Res<()> {
     if usable_splice_path(path) {
         return Ok(());
     }
-    die(format!(
-        "'{path}' isn't supported as a splice path yet -- {fix} (e.g. no spaces)"
-    ))
+    die(
+        Status::new(format!("'{path}' isn't supported as a splice path yet"))
+            .hint(format!("{fix} (e.g. no spaces)")),
+    )
 }
 
 enum StateKey {
@@ -834,14 +852,12 @@ pub fn rebase_onto(onto: &str, base: &str, branch: Option<&str>) -> Rebased {
 
 pub fn require_no_splice_in_progress() -> Res<()> {
     if splice_in_progress() {
-        return die("a cherry-pick, merge or rebase is in progress -- conclude it first");
+        return die(
+            Status::new("a cherry-pick, merge or rebase is in progress").hint("conclude it first")
+        );
     }
     Ok(())
 }
-
-/// How to fix a monorepo default branch that can't be determined.
-pub const SET_MONOREPO_DEFAULT_BRANCH: &str =
-    "set it (git config init.defaultBranch <branch>, or git remote set-head origin --auto) and re-run";
 
 /// How to fix a .splice that an upstream commit brings in.
 pub const FIX_UPSTREAM: &str = "fix it in the upstream";
@@ -880,7 +896,8 @@ pub fn default_branch_to_record(
 pub fn current_branch() -> Res<String> {
     match git(&["symbolic-ref", "--quiet", "--short", "HEAD"]).out() {
         Some(branch) => Ok(branch),
-        None => die("not on a branch (detached HEAD) -- git splice requires a named branch"),
+        None => die(Status::new("not on a branch (detached HEAD)")
+            .hint("every git splice command needs a named branch")),
     }
 }
 
@@ -961,9 +978,10 @@ impl<'context> Repo<'context> {
         let toplevel = match path_from_output(toplevel) {
             Ok(toplevel) => toplevel,
             Err(lossy) => {
-                return die(format!(
-                    "'{lossy}' isn't supported as the repository's path -- rename the folder: its name isn't valid UTF-8"
+                return die(Status::new(format!(
+                    "'{lossy}' isn't supported as the repository's path"
                 ))
+                .hint("rename the folder: its name isn't valid UTF-8"))
             }
         };
         if std::env::set_current_dir(&toplevel).is_err() {
@@ -971,9 +989,15 @@ impl<'context> Repo<'context> {
         }
         if !git(&["rev-parse", "--quiet", "--verify", "HEAD^{commit}"]).ok() {
             let branch = current_branch()?;
-            return die(format!(
-                "branch '{branch}' has no commits yet -- create one and re-run: git commit --allow-empty -m 'initial commit'"
-            ));
+            return die(Status::new(format!("branch '{branch}' has no commits yet"))
+                .hint("create one and re-run:")
+                .command(cmd([
+                    "git",
+                    "commit",
+                    "--allow-empty",
+                    "-m",
+                    "initial commit",
+                ])));
         }
         self.discover_splices()
     }
@@ -1055,11 +1079,7 @@ impl<'context> Repo<'context> {
             Some(base) => match self.state_files_since(base, &tree) {
                 Some(files) => files,
                 None => {
-                    return die(format!(
-                        "{path}: can't list the {STATE_FILE} files {} changes since {}, e.g. as the history lacks it -- a {verb} could commit a {STATE_FILE} no command can read; fetch the missing history, e.g. with 'git fetch --unshallow'",
-                        short(target),
-                        short(base)
-                    ));
+                    return die(Status::new(format!("{path}: can't list the {STATE_FILE} files {} changes since {}, e.g. as the history lacks it", short(target), short(base))).hint(format!("a {verb} could commit a {STATE_FILE} no command can read; fetch the missing history, e.g.:")).command(cmd(["git", "fetch", "--unshallow"])));
                 }
             },
             None => self.state_files(&tree),
@@ -1070,11 +1090,12 @@ impl<'context> Repo<'context> {
             files,
         };
         for splice in splices.read() {
-            if let Err(Unreadable { fact, .. }) = splice.state {
-                return fail(format!(
-                    "{path}: in {}, {fact} -- a {verb} would commit a {STATE_FILE} no command can read; {hint}",
-                    short(target)
-                ));
+            if let Err(why) = splice.state {
+                return fail(
+                    Status::new(format!("{path}: in {}, {}", short(target), why.fact())).hint(
+                        format!("a {verb} would commit a {STATE_FILE} no command can read; {hint}"),
+                    ),
+                );
             }
         }
         Ok(())
@@ -1088,14 +1109,16 @@ impl<'context> Repo<'context> {
         let splices = self.read_splices("HEAD")?;
         for file in &splices.files {
             if file.contains(char::REPLACEMENT_CHARACTER) {
-                return die(format!(
-                    "'{file}' isn't supported as a splice path -- rename the folder: its name isn't valid UTF-8"
-                ));
+                return die(
+                    Status::new(format!("'{file}' isn't supported as a splice path"))
+                        .hint("rename the folder: its name isn't valid UTF-8"),
+                );
             }
             if file == STATE_FILE {
-                return die(format!(
-                    "a {STATE_FILE} at the repository root isn't supported -- a splice must be a folder"
-                ));
+                return die(Status::new(format!(
+                    "a {STATE_FILE} at the repository root isn't supported"
+                ))
+                .hint("a splice must be a folder"));
             }
             let path = file.strip_suffix(&format!("/{STATE_FILE}")).unwrap_or(file);
             require_usable_splice_path(path, "rename the folder")?;
@@ -1156,9 +1179,9 @@ impl<'context> Repo<'context> {
     pub fn refuse_unreadable_tree(&self, path: &str) -> Res<()> {
         match self.unreadable_in_tree(path) {
             None => Ok(()),
-            Some((unreadable, why)) if unreadable == path => die(why.message()),
+            Some((unreadable, why)) if unreadable == path => die(why.clone()),
             Some((unreadable, why)) => {
-                log_err(why.message());
+                log_err(why.clone());
                 die(format!("{path}: {}", in_tree_of(unreadable)))
             }
         }
@@ -1176,17 +1199,23 @@ impl<'context> Repo<'context> {
                     0 => "none".to_string(),
                     n if n <= SPLICES_NAMED => self.all_paths.join(" "),
                     n => format!(
-                        "{} and {} more -- 'git splice status' lists them",
+                        "{} and {} more",
                         self.all_paths[..SPLICES_NAMED].join(" "),
                         n - SPLICES_NAMED
                     ),
                 };
-                return die(format!(
-                    "which splice? -- name one or more paths, or pass --all (splices: {splices})"
+                let mut message = Status::new("which splice?").hint(format!(
+                    "name one or more paths, or pass --all (splices: {splices})"
                 ));
+                if self.all_paths.len() > SPLICES_NAMED {
+                    message = message
+                        .hint("to list them all:")
+                        .command(cmd(["git", "splice", "status"]));
+                }
+                return die(message);
             }
             if self.all_paths.is_empty() {
-                return die(format!("no splices found -- nothing to {command}"));
+                return die(Status::new("no splices found").hint(format!("nothing to {command}")));
             }
             for path in self.all_paths.clone() {
                 let Some((unreadable, why)) = self.unreadable_in_tree(&path) else {
@@ -1197,7 +1226,7 @@ impl<'context> Repo<'context> {
                 // one says why as it comes up itself.
                 if command != "status" {
                     if unreadable == path {
-                        log_err(why.message());
+                        log_err(why.clone());
                     } else {
                         log_err(format!("{path}: {}", in_tree_of(unreadable)));
                     }
@@ -1218,9 +1247,12 @@ impl<'context> Repo<'context> {
         if matches!(command, "pull" | "merge") {
             for path in &self.selected {
                 if let Some(above) = first_above(path, &self.selected) {
-                    return die(format!(
-                        "{path} is inside {above}, whose {command} decides what's there -- {command} {above} with --recursive, or {path} in a command of its own"
-                    ));
+                    return die(Status::new(format!(
+                        "{path} is inside {above}, whose {command} decides what's there"
+                    ))
+                    .hint(format!(
+                        "{command} {above} with --recursive, or {path} in a command of its own"
+                    )));
                 }
             }
         }
@@ -1286,14 +1318,16 @@ impl<'context> Repo<'context> {
         self.warn_unknown_keys(&splice.warnings);
         match splice.state {
             Ok(state) => self.use_state_file(&splice.path, state),
-            Err(why) => die(why.message()),
+            Err(why) => die(why),
         }
     }
 
     fn warn_unknown_keys(&mut self, warnings: &[String]) {
         for warning in warnings {
             if self.warned_keys.insert(warning.clone()) {
-                log_warn(format!("{warning} -- the keys are {}", state_keys()));
+                log_warn(
+                    Status::new(warning.as_str()).hint(format!("the keys are {}", state_keys())),
+                );
             }
         }
     }
@@ -1429,10 +1463,13 @@ impl<'context> Repo<'context> {
     fn key_to_track(&self, path: &str, action: &str) -> Res<String> {
         let key = self.key_of(path);
         if key.is_empty() {
-            return fail(format!(
-                "{path}: its upstream has no key yet, which {action} needs -- 'git splice fetch {}' records one",
-                shell_path(path)
-            ));
+            return fail(
+                Status::new(format!(
+                    "{path}: its upstream has no key yet, which {action} needs"
+                ))
+                .hint("to record one:")
+                .command(cmd(["git", "splice", "fetch"]).operands([path])),
+            );
         }
         Ok(key)
     }
@@ -1506,14 +1543,30 @@ impl<'context> Repo<'context> {
         }
     }
 
+    /// The same as words, unquoted, for a command a hint suggests.
+    pub fn upstream_words(&self, path: &str) -> Vec<String> {
+        self.upstream_option(path)
+            .split_whitespace()
+            .map(str::to_string)
+            .collect()
+    }
+
     /// The options that select splice <path>'s upstream and branch in this
-    /// command, for the commands that messages suggest.
-    pub fn selection_options(&self, path: &str) -> String {
-        let mut options = self.upstream_option(path);
+    /// command, for the commands that hints suggest, unquoted.
+    pub fn selection_words(&self, path: &str) -> Vec<String> {
+        let mut words = self.upstream_words(path);
         if self.branch_arg_applies(path) {
-            options.push_str(&format!("--branch {} ", shell_quote(&self.args.branch)));
+            words.extend(["--branch".to_string(), self.args.branch.clone()]);
         }
-        options
+        words
+    }
+
+    /// The same, quoted for a shell, with a space after each.
+    pub fn selection_options(&self, path: &str) -> String {
+        self.selection_words(path)
+            .iter()
+            .map(|word| format!("{} ", shell_quote(word)))
+            .collect()
     }
 
     fn require_default_upstream(&self, path: &str) -> Res<()> {
@@ -1527,10 +1580,20 @@ impl<'context> Repo<'context> {
             return Ok(());
         }
         let names = self.upstream_lists.get(path).cloned().unwrap_or_default();
-        die(format!(
-            "{path} names upstreams {}, but no default -- pass --upstream <name>, or commit one: git config --file {} splice.default-upstream <name>",
-            join_names(&names),
-            shell_quote(&format!("{path}/{STATE_FILE}"))
+        die(Status::new(format!(
+            "{path} names upstreams {}, but no default",
+            join_names(&names)
+        ))
+        .hint("pass --upstream <name>, or commit one:")
+        .command(
+            cmd([
+                "git",
+                "config",
+                "--file",
+                &format!("{path}/{STATE_FILE}"),
+                "splice.default-upstream",
+            ])
+            .fill_in("<name>"),
         ))
     }
 
@@ -1559,16 +1622,15 @@ impl<'context> Repo<'context> {
             if paths.len() == 1 {
                 let names = &self.upstream_lists[&paths[0]];
                 if names.len() == 1 {
-                    return die(format!(
-                        "{} has no upstream '{name}' -- its upstream is '{}'",
-                        paths[0], names[0]
-                    ));
+                    return die(
+                        Status::new(format!("{} has no upstream '{name}'", paths[0]))
+                            .hint(format!("its upstream is '{}'", names[0])),
+                    );
                 }
-                return die(format!(
-                    "{} has no upstream '{name}' -- its upstreams are {}",
-                    paths[0],
-                    join_names(names)
-                ));
+                return die(
+                    Status::new(format!("{} has no upstream '{name}'", paths[0]))
+                        .hint(format!("its upstreams are {}", join_names(names))),
+                );
             }
             if having.is_empty() {
                 return die(format!(
@@ -1576,11 +1638,11 @@ impl<'context> Repo<'context> {
                     missing.join(" ")
                 ));
             }
-            return die(format!(
-                "no upstream '{name}' in {} -- name only the splices that have one: {}",
-                missing.join(" "),
-                having.join(" ")
-            ));
+            return die(
+                Status::new(format!("no upstream '{name}' in {}", missing.join(" "))).hint(
+                    format!("name only the splices that have one: {}", having.join(" ")),
+                ),
+            );
         }
         for path in paths {
             let chosen = if name.is_empty() {
@@ -1612,25 +1674,53 @@ impl<'context> Repo<'context> {
             let key = key.strip_prefix("splice.").unwrap_or(key);
             let key = key.strip_suffix(".url").unwrap_or(key);
             if !valid_upstream_key(key) {
-                return die(format!(
-                    "splice.{key}.url in the repository's config: '{key}' isn't a valid key -- rename it: git config --local --rename-section {} splice.<new-key>",
-                    shell_quote(&format!("splice.{key}"))
+                return die(Status::new(format!(
+                    "splice.{key}.url in the repository's config: '{key}' isn't a valid key"
+                ))
+                .hint("rename it:")
+                .command(
+                    cmd([
+                        "git",
+                        "config",
+                        "--local",
+                        "--rename-section",
+                        &format!("splice.{key}"),
+                    ])
+                    .fill_in("splice.<new-key>"),
                 ));
             }
             if url.is_empty() {
-                return die(format!(
-                    "splice.{key}.url in the repository's config is empty -- remove it: git config --local --remove-section splice.{key}"
-                ));
+                return die(Status::new(format!(
+                    "splice.{key}.url in the repository's config is empty"
+                ))
+                .hint("remove it:")
+                .command(cmd([
+                    "git",
+                    "config",
+                    "--local",
+                    "--remove-section",
+                    &format!("splice.{key}"),
+                ])));
             }
             if self.url_of_key.contains_key(key) {
-                return die(format!(
-                    "splice.{key}.url is set more than once in the repository's config -- keep one: git config --local --edit"
-                ));
+                return die(Status::new(format!(
+                    "splice.{key}.url is set more than once in the repository's config"
+                ))
+                .hint("keep one:")
+                .command(cmd(["git", "config", "--local", "--edit"])));
             }
             if let Some(other) = self.key_of_url.get(url) {
-                return die(format!(
-                    "keys '{other}' and '{key}' both name {url} in the repository's config -- remove one: git config --local --remove-section splice.{key}"
-                ));
+                return die(Status::new(format!(
+                    "keys '{other}' and '{key}' both name {url} in the repository's config"
+                ))
+                .hint("remove one:")
+                .command(cmd([
+                    "git",
+                    "config",
+                    "--local",
+                    "--remove-section",
+                    &format!("splice.{key}"),
+                ])));
             }
             self.url_of_key.insert(key.to_string(), url.to_string());
             self.key_of_url.insert(url.to_string(), key.to_string());
@@ -1684,9 +1774,10 @@ impl<'context> Repo<'context> {
         let lock = match path_from_output(dir) {
             Ok(dir) => dir.join("splice-keys.lock"),
             Err(lossy) => {
-                return die(format!(
-                    "'{lossy}' isn't supported as the repository's Git directory -- rename the folder: its name isn't valid UTF-8"
+                return die(Status::new(format!(
+                    "'{lossy}' isn't supported as the repository's Git directory"
                 ))
+                .hint("rename the folder: its name isn't valid UTF-8"))
             }
         };
         for _ in 0..KEY_LOCK_TRIES {
@@ -1695,10 +1786,11 @@ impl<'context> Repo<'context> {
             }
             std::thread::sleep(std::time::Duration::from_millis(100));
         }
-        die(format!(
-            "another git splice is recording an upstream key -- if none is running, remove {}",
-            lock.display()
-        ))
+        die(
+            Status::new("another git splice is recording an upstream key")
+                .hint("if none is running, remove this folder:")
+                .line(shell_quote(&lock.display().to_string())),
+        )
     }
 
     /// Upstream <url>'s key, recording one in the repository's config first if
@@ -1732,10 +1824,13 @@ impl<'context> Repo<'context> {
             key = format!("{last}-{n}");
         }
         if !valid_upstream_key(&key) {
-            return die(format!(
-                "couldn't make a valid key for {url} -- record one yourself: git config --local splice.<key>.url {}",
-                shell_quote(url)
-            ));
+            return die(Status::new(format!("couldn't make a valid key for {url}"))
+                .hint("record one yourself:")
+                .command(
+                    cmd(["git", "config", "--local"])
+                        .fill_in("splice.<key>.url")
+                        .args([url]),
+                ));
         }
         if !git(&["config", "--local", &format!("splice.{key}.url"), url]).ok() {
             return die(format!(
@@ -1840,9 +1935,7 @@ impl<'context> Repo<'context> {
             current_branch,
         )
         .or_else(|MonorepoDefaultUnknown| {
-            die(format!(
-                "{path}: upstream's default branch is '{upstream_default}', and the monorepo's can't be determined -- {SET_MONOREPO_DEFAULT_BRANCH}"
-            ))
+            die(Status::new(format!("{path}: upstream's default branch is '{upstream_default}', and the monorepo's can't be determined")).how_to_set_monorepo_default_branch())
         })
     }
 
@@ -1900,10 +1993,15 @@ impl<'context> Repo<'context> {
     ) -> Res<String> {
         let target = self.resolve_default_target(above, upstream)?;
         if target.kind != TargetKind::Branch {
-            return die(format!(
-                "{path} follows the default branch of {above}, which pins {} -- record one for {path}: git config --file {} upstream.<name>.default-branch <branch>",
-                target.description(),
-                shell_quote(&format!("{path}/{STATE_FILE}"))
+            return die(Status::new(format!(
+                "{path} follows the default branch of {above}, which pins {}",
+                target.description()
+            ))
+            .hint(format!("record one for {path}:"))
+            .command(
+                cmd(["git", "config", "--file", &format!("{path}/{STATE_FILE}")])
+                    .fill_in("upstream.<name>.default-branch")
+                    .fill_in("<branch>"),
             ));
         }
         Ok(target.name)
@@ -1933,11 +2031,7 @@ impl<'context> Repo<'context> {
             }
         }
         if seen.len() > 1 {
-            return die(format!(
-                "{path} follows the default branch of {above}, whose upstreams have different default branches ({}), but no default -- commit one: git config --file {} splice.default-upstream <name>",
-                branches.join(", "),
-                shell_quote(&format!("{above}/{STATE_FILE}"))
-            ));
+            return die(Status::new(format!("{path} follows the default branch of {above}, whose upstreams have different default branches ({}), but no default", branches.join(", "))).hint("commit one:").command(cmd(["git", "config", "--file", &format!("{above}/{STATE_FILE}"), "splice.default-upstream"]).fill_in("<name>")));
         }
         Ok(branch)
     }
@@ -2022,11 +2116,27 @@ impl<'context> Repo<'context> {
         let prefix = format!("refs/splices/{}/", if key.is_empty() { "." } else { &key });
         let reference = format!("{prefix}tags/{pin}");
         if !ref_exists(&reference) && ref_exists(&format!("{prefix}heads/{pin}")) {
-            let q_file = shell_quote(&format!("{path}/{STATE_FILE}"));
-            return die(format!(
-                "{path}: default-pin names '{pin}', a branch upstream, not a tag -- to follow it: git config --file {q_file} upstream.{name}.default-branch {} && git config --file {q_file} --unset upstream.{name}.default-pin",
-                shell_quote(pin)
-            ));
+            let state_file = format!("{path}/{STATE_FILE}");
+            return die(Status::new(format!(
+                "{path}: default-pin names '{pin}', a branch upstream, not a tag"
+            ))
+            .hint("to follow it:")
+            .command(cmd([
+                "git",
+                "config",
+                "--file",
+                &state_file,
+                &format!("upstream.{name}.default-branch"),
+                pin,
+            ]))
+            .command(cmd([
+                "git",
+                "config",
+                "--file",
+                &state_file,
+                "--unset",
+                &format!("upstream.{name}.default-pin"),
+            ])));
         }
         Ok(Target {
             kind: TargetKind::Tag,
@@ -2339,7 +2449,7 @@ mod tests {
             git(&["commit", "-qm", "remove state file"]);
             let splice = splices.read().next().unwrap();
             assert_eq!(
-                splice.state.err().unwrap().fact,
+                splice.state.err().unwrap().fact(),
                 "vendor/a/.splice can't be read (bad config line 1 in blob HEAD:vendor/a/.splice)"
             );
         });
@@ -2391,7 +2501,7 @@ mod tests {
             for splice in splices {
                 assert_eq!(splice.path, "vendor/�");
                 assert_eq!(
-                    splice.state.err().unwrap().fact,
+                    splice.state.err().unwrap().fact(),
                     "'vendor/�/.splice' isn't supported as a splice path"
                 );
             }
@@ -2427,7 +2537,7 @@ mod tests {
                 ["vendor/a", "vendor/a/b", "vendor/c"]
             );
             assert_eq!(
-                splices[0].state.as_ref().err().unwrap().fact,
+                splices[0].state.as_ref().err().unwrap().fact(),
                 "vendor/a/.splice names no upstream"
             );
             assert!(splices[1].state.is_ok());

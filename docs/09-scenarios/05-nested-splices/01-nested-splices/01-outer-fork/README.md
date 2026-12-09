@@ -59,7 +59,8 @@ one:
 
 ```scrut
 $ git splice pull --upstream fork --all
-!!   no upstream 'fork' in vendor/a/b -- name only the splices that have one: vendor/a
+!!   no upstream 'fork' in vendor/a/b
+     name only the splices that have one: vendor/a
 [1]
 ```
 

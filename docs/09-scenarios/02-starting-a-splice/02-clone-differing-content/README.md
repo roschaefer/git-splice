@@ -26,7 +26,9 @@ $ build_scenario scenario_clone_differing_content
 ```scrut
 $ git splice clone "$UPSTREAM" vendor/a
 ===  vendor/a: fetching $UPSTREAM
-!!   vendor/a exists and differs from 'main' upstream -- '--merge' keeps both, and every file that differs becomes a conflict to resolve
+!!   vendor/a exists and differs from 'main' upstream
+     '--merge' keeps both, and every file that differs becomes a
+     conflict to resolve
 [1]
 ```
 
@@ -35,7 +37,11 @@ $ git splice clone --merge "$UPSTREAM" vendor/a
 ===  vendor/a: fetching $UPSTREAM
 Auto-merging vendor/a/file.txt
 CONFLICT (add/add): Merge conflict in vendor/a/file.txt
-!!   vendor/a: conflict -- resolve it, then 'git commit' (or 'git cherry-pick --abort' to give up)
+!!   vendor/a: conflict
+     resolve it, then:
+     git commit
+     or to give up:
+     git cherry-pick --abort
 !!   vendor/a: clone failed
 [1]
 ```

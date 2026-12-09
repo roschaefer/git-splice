@@ -60,7 +60,8 @@ EOF
   cd "$monorepo"
   run splice push --track vendor/a
   [ "$status" -eq 1 ]
-  [ "$output" = "!!   --track tracks the branch --branch names -- add --branch <name>" ]
+  [ "$output" = "!!   --track tracks the branch --branch names
+     add --branch <name>" ]
   ! git config --local --get-all branch.feature.splice
 }
 
@@ -143,7 +144,11 @@ EOF
   git -C "$upstream" branch -q -D development
   run splice pull vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   vendor/a: upstream has no 'development' branch, which branch.feature.splice tracks -- 'git splice fetch --branch <name> --track vendor/a' tracks another, '--no-track' none"* ]]
+  [[ "$output" == *"!!   vendor/a: upstream has no 'development' branch, which branch.feature.splice tracks
+     to track another branch:
+     git splice fetch --branch <name> --track vendor/a
+     or none:
+     git splice fetch --no-track vendor/a"* ]]
 }
 
 @test "track: fetch --branch --track tracks a branch without a pull or push, and status compares with it" {
@@ -206,7 +211,8 @@ EOF
   cd "$monorepo"
   run splice fetch --branch main --track --no-track vendor/a
   [ "$status" -eq 1 ]
-  [ "$output" = "!!   --track and --no-track contradict each other -- give one" ]
+  [ "$output" = "!!   --track and --no-track contradict each other
+     give one" ]
 }
 
 @test "track: push --track doesn't track a branch the push didn't create, and keeps the tracked one" {
@@ -215,6 +221,7 @@ EOF
   splice fetch --branch main --track vendor/a >/dev/null 2>&1
   run splice push --branch development --track vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   vendor/a: upstream has no 'development' branch to track -- the push didn't create it"* ]]
+  [[ "$output" == *"!!   vendor/a: upstream has no 'development' branch to track
+     the push didn't create it"* ]]
   [ "$(git config --local --get-all branch.feature.splice)" = "$(splice key vendor/a):main" ]
 }

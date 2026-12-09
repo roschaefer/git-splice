@@ -91,7 +91,7 @@ fn splice_git_log(
 fn log_one(repo: &mut Repo, path: &str, branch: &str) -> Res<()> {
     let c = repo.classify_splice(path, branch)?;
     let graph = repo.args.has_flag("--graph");
-    let option = repo.upstream_option(path);
+    let option = repo.upstream_words(path);
     let label = c.upstream_label.clone();
     match c.state {
         State::NoLocalBranches | State::MissingBranch => {
@@ -128,10 +128,10 @@ fn log_one(repo: &mut Repo, path: &str, branch: &str) -> Res<()> {
             }
             // As a PR from the branch push creates would: against the default
             // branch.
-            log_step(format!(
-                "{path} (upstream has no '{label}' branch -- compared with '{}')",
-                d.default_branch
-            ));
+            log_step(
+                Status::new(format!("{path} (upstream has no '{label}' branch)"))
+                    .hint(format!("compared with '{}'", d.default_branch)),
+            );
             let target = commit_of(&d.default_ref).unwrap_or_default();
             let range = format!("{}...{}", d.rebuilt, d.default_ref);
             return splice_git_log(
@@ -143,18 +143,22 @@ fn log_one(repo: &mut Repo, path: &str, branch: &str) -> Res<()> {
             );
         }
         State::MissingSynced => {
-            log_warn(format!(
-                "{path}: {}",
+            log_warn(
                 repo.missing_synced_message(path, &c.synced)
-            ));
+                    .prefix(&format!("{path}: ")),
+            );
             return Err(Fail::Soft);
         }
         State::MissingPin => {
-            return fail(format!(
-                "{path}: {} isn't here -- run 'git splice fetch {option}{}', or check that upstream has it",
-                c.target.description(),
-                shell_path(path)
-            ));
+            return fail(
+                Status::new(format!("{path}: {} isn't here", c.target.description()))
+                    .hint("fetch it, or check that upstream has it:")
+                    .command(
+                        cmd(["git", "splice", "fetch"])
+                            .args(&option)
+                            .operands([path]),
+                    ),
+            );
         }
         State::UpToDate if c.rebuilt.is_empty() => return Ok(()),
         State::UnrelatedHistory if c.rebuilt.is_empty() => {

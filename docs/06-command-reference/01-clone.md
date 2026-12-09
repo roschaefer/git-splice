@@ -132,8 +132,12 @@ $ cat .gitmodules
 $ git splice clone --from-submodule vendor/pkg-b
 ===  vendor/pkg-b: fetching https://git.example.com/pkg-b.git
 ok   vendor/pkg-b: cloned 9b3cb02 from the submodule
-===  vendor/pkg-b: pinned at 9b3cb02, as the submodule was -- pull brings in nothing and push refuses on main until it follows a branch: git config --file vendor/pkg-b/.splice --unset upstream.origin.default-pin
-===  vendor/pkg-b: the submodule's repository stays in $WALKTHROUGH/monorepo/.git/modules/vendor/pkg-b -- remove it once you don't need it
+===  vendor/pkg-b: pinned at 9b3cb02, as the submodule was
+     pull brings in nothing and push refuses on main until it follows a
+     branch:
+     git config --file vendor/pkg-b/.splice --unset upstream.origin.default-pin
+===  vendor/pkg-b: the submodule's repository stays in $WALKTHROUGH/monorepo/.git/modules/vendor/pkg-b
+     remove it once you don't need it
 ```
 
 One commit replaces the submodule with its files and a `.splice`, and
