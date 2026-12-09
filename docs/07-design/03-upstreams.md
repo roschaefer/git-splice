@@ -61,9 +61,13 @@ commits say: each rebuilt commit keeps the message, author, committer
 and dates of the monorepo commit it copies
 ([the rebuild](../03-concepts/02-sync-model.md#r-the-rebuild)).
 A message that names a customer, or an author's work email, reaches the
-public upstream with the folder's changes. Review them before a push
-with [`git splice log`](../06-command-reference/03-log.md), which shows
-the commits a push sends and their authors.
+public upstream with the folder's changes. Review them before a push:
+[`git splice log`](../06-command-reference/03-log.md) marks the commits
+a push sends, and the rebuilt commits are ordinary commits to inspect,
+e.g. with `git log --format=fuller "$(git splice rebuild <path>)"`, which
+shows each message whole, with its author and committer. To change one,
+edit the [rebuild](../06-command-reference/10-rebuild.md#editing-it-before-the-push)
+and push it with `--rebuilt-commit`.
 
 Copybara and ShipIt rewrite authors and messages on the way out.
 `git-splice` doesn't: a rewrite must give the same commit in every clone,
