@@ -8,7 +8,9 @@ splice below was pushed after its last bump: the rebuild above then
 records it at the commit its push sent, but the folder still records
 the synced commit. Where the merge base records a third commit below,
 as here, the merge conflicts in the `.splice` of the splice below, a
-file only `git-splice` wrote.
+file only `git-splice` wrote. Where [the splice below was never
+bumped](bumped-after-an-edited-push-never-bumped-below.md), it merges
+cleanly and moves the record below.
 
 ## Output
 

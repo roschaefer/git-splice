@@ -27,6 +27,7 @@ A problem without a scenario is only in the
 | [lfs-upstream](04-upstreams/08-lfs-upstream/README.md) | [#407](https://github.com/roschaefer/git-splice/issues/407) | `clone` of an upstream that stores files in Git LFS fails; Git LFS isn't supported yet. |
 | [lfs-upstream: retrained-upstream](04-upstreams/08-lfs-upstream/01-cloned-by-hand/01-retrained-upstream/README.md) | [#407](https://github.com/roschaefer/git-splice/issues/407) | `pull` of a changed Git LFS file fails, as `clone` does. |
 | [nested-splices: a bump after pushing an edited rebuild](05-nested-splices/01-nested-splices/bumped-after-an-edited-push.md) | [#691](https://github.com/roschaefer/git-splice/issues/691) | After a push below without a bump, `push --rebuilt-commit` above asks for `pull --bump`, which merges instead: the edited rebuild records the commit the push below sent, the folder the synced commit. It conflicts in the `.splice` below where the merge base records a third commit there. |
+| [nested-splices: a bump after pushing an edited rebuild, the splice below never bumped](05-nested-splices/01-nested-splices/bumped-after-an-edited-push-never-bumped-below.md) | [#691](https://github.com/roschaefer/git-splice/issues/691) | Where the splice below was pushed but never bumped, the same `pull --bump` merges without a conflict, moves the record below to the commit the push below sent, and says "pulled", not "bumped". |
 | [nested-splices: a fresh clone after a rewrite below](05-nested-splices/01-nested-splices/rewritten-below-fresh-clone.md) | [#643](https://github.com/roschaefer/git-splice/issues/643) | After the monorepo pulls a rewrite of the inner upstream from above, a fresh clone can't rebuild the inner splice: the rebuild asks for the rewritten-away commit, which no upstream has any more, so a change below can't be pushed. |
 | [edited-before-push: a change before the pull](06-rewritten-history/01-edited-before-push/change-before-the-pull.md) | [#82](https://github.com/roschaefer/git-splice/issues/82) | The next push publishes the original commit next to its edited version; `pull -s ours` isn't implemented. |
 | [mirrors: mirrors that swap paths](07-moved-folders/03-mirrors/swapped-paths.md) | [#193](https://github.com/roschaefer/git-splice/issues/193) | After two mirrors swap paths, each path keeps its own history, so a push can publish what a mirror removed, and a moved commit reaches the upstream without its message and author. |
@@ -86,6 +87,7 @@ ok 04-upstreams/08-lfs-upstream/01-cloned-by-hand/monorepo-lfs-url.md limitation
 ok 04-upstreams/08-lfs-upstream/README.md bug #407
 ok 04-upstreams/09-encrypted-upstream/splice-in-plaintext.md limitation
 ok 04-upstreams/10-upstream-mailmap/README.md limitation
+ok 05-nested-splices/01-nested-splices/bumped-after-an-edited-push-never-bumped-below.md bug #691
 ok 05-nested-splices/01-nested-splices/bumped-after-an-edited-push.md bug #691
 ok 05-nested-splices/01-nested-splices/rewritten-below-fresh-clone.md bug #643
 ok 05-nested-splices/01-nested-splices/spliced-elsewhere-after-a-revert-below.md limitation
