@@ -68,7 +68,7 @@ assert_state() {
   git config --file vendor/a/.splice splice.commit 1234567890123456789012345678901234567890
   git commit -q -am "record a commit nobody has"
   local head
-  head="$(git -C "$upstream" rev-parse --short main)"
+  head="$(git -C "$upstream" rev-parse --short=7 main)"
   run splice status
   [ "$status" -eq 0 ]
   [ "$output" = "$(printf "On branch main\n\n  up to date, synced commit 1234567 isn't here  vendor/a  run 'git splice pull --bump vendor/a' to record $head before the next change")" ]

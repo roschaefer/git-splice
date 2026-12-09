@@ -413,6 +413,7 @@ ok   pulled-after-the-tag.drawio.svg: 9 commits, 11 arrows, 3 boxes, 1 lanes
 
 Without a repository that has *s*, the clone has only the ways `pull`
 offered, unless a bump recorded *q* [before the library went
-on](#a-fresh-clone-before-the-library-goes-on). A bump on `main` after the library's merge, rather than on
-`feature`, records a commit the library keeps
+on](#a-fresh-clone-before-the-library-goes-on). A bump on `main` after
+the library's merge, rather than on `feature`, records a commit the
+library keeps
 ([when not to bump](../../../04-advanced-workflows/03-bump.md#when-not-to-bump)).
