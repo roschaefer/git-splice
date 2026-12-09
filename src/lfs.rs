@@ -50,12 +50,15 @@ fn server_key(source: &[&str]) -> Option<String> {
 
 /// The first setting the monorepo's Git LFS reads that names an LFS
 /// server: Git config of any scope, else the monorepo's .lfsconfig. Git
-/// LFS reads .lfsconfig from the working tree, else from the index.
+/// LFS reads .lfsconfig from the working tree, else from the index, else
+/// from HEAD.
 pub fn monorepo_lfs_server() -> Option<String> {
     let lfsconfig = if std::path::Path::new(".lfsconfig").exists() {
         ["--file", ".lfsconfig"]
-    } else {
+    } else if git(&["cat-file", "-e", ":.lfsconfig"]).q().ok() {
         ["--blob", ":.lfsconfig"]
+    } else {
+        ["--blob", "HEAD:.lfsconfig"]
     };
     server_key(&[]).or_else(|| server_key(&lfsconfig))
 }
