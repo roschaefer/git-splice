@@ -7,9 +7,10 @@ pull request's commit, and the library deletes the branch. There, a
 fresh clone of the monorepo makes the commit again from the monorepo's
 history. Here the library's maintainer signed the commit before the
 bump. `git-splice` never signs a rebuilt commit, since a signature would
-make each rebuild differ, so no rebuild gives the signed one. A clone
-that can't fetch it stops until a repository that still has it shares
-it.
+make each rebuild differ, so no rebuild gives the signed one. In a clone
+that can't fetch it, the commands that need it stop, and `pull` offers
+only ways out that give up one side, until a repository that still has
+the commit shares it.
 
 ## Output
 
@@ -141,7 +142,18 @@ On branch main
   \?\? synced commit [0-9a-f]{7} isn't here  vendor/a  run 'git splice fetch vendor/a', or check that upstream has it (regex)
 ```
 
-`push`, `diff` and `log` stop the same way. `pull` takes the missing
+`push` stops the same way:
+
+```scrut
+$ git splice push vendor/a
+\?\?   vendor/a: synced commit [0-9a-f]{7} isn't here (regex)
+     fetch it, or check that upstream has it:
+     git splice fetch vendor/a
+!!   Failed: vendor/a
+[1]
+```
+
+`pull` takes the missing
 synced commit for unrelated history, and offers to pick a side. Its last
 way, `push --force`, would overwrite the library's `main`:
 
