@@ -84,13 +84,23 @@ $ git splice push vendor/a
 
 ### Pull, then push
 
-A pull records *b'*. The folder already has its files, so only
-`.splice` changes:
+A pull records *b'*. A rebase is no way out once Bob has shared the
+merge, and the pull works either way.
 
 ```scrut
 $ git splice pull -m "p: pull vendor/a" vendor/a
 ok   vendor/a fetched
 ok   vendor/a: pulled 025503d
+```
+
+The folder already has *b'*'s files, so only `.splice` changes:
+
+```scrut
+$ git show --stat --format=%s HEAD
+p: pull vendor/a
+
+ vendor/a/.splice | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
 ```
 
 <div align="center">

@@ -2,7 +2,7 @@
 
 Alice and Bob each work in a clone of the monorepo. Alice changed the
 library, *b*, pushed the monorepo, and then pushed the splice. Bob, in
-this monorepo, changes the library too, before he has fetched either push.
+this monorepo, changes the library too, before he has fetched since Alice's pushes.
 
 ## Output
 
