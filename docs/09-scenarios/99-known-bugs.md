@@ -42,6 +42,7 @@ None at the moment.
 | --- | --- | --- |
 | [clone-from-submodule, with a nested submodule, pushed](02-starting-a-splice/08-clone-from-submodule/07-nested-submodules/README.md) | After `clone --from-submodule --recursive`, the next push of the folder above turns the upstream's own submodules into splices there too. | If that upstream's owners keep their submodules, push to a fork of yours. |
 | [squash-merged-pull: feature branch deleted upstream](03-branches-and-teamwork/03-squash-merged-pull/feature-branch-deleted.md) | Recording a commit in `.splice` does not protect it from garbage collection. | Keep a ref on the synced commit, e.g. a tag. |
+| [bumped-on-a-feature-branch: signed before the bump](03-branches-and-teamwork/08-bumped-on-a-feature-branch/signed-before-the-bump.md) | A bump records a commit the library's maintainer signed; once the library deletes it, a fresh clone can't make it again, since rebuilt commits are never signed. | Share the commit from a repository that has it, e.g. with a tag. |
 | [teammate-pushed: merged instead of rebased](03-branches-and-teamwork/09-teammate-pushed/merged.md) | After a teammate pushed the same splice, a merge of the monorepo's `main` is rebuilt as one more commit with the teammate's change, so the upstream gets that change twice. | Rebase onto the monorepo's `main` instead of merging. Once the merge is shared, pull and push, and the change is published twice. |
 | [splice-refs: key renamed while fetching](04-upstreams/05-splice-refs/renamed-while-fetching.md) | A `git splice key` in another worktree during a fetch, pull or push leaves the fetched refs under the old key, and the splice looks up to date until the next fetch. | Fetch again, then delete the refs left under the old key. |
 | [splice-refs: two fetches at once](04-upstreams/05-splice-refs/two-fetches-at-once.md) | Two fetches at once, in two worktrees, may both move one ref, and one fails with `cannot lock ref`. | Run it again. |
@@ -75,6 +76,7 @@ ok 02-starting-a-splice/08-clone-from-submodule/04-monorepo-line-endings/README.
 ok 02-starting-a-splice/08-clone-from-submodule/06-upstream-macro/README.md bug #311
 ok 02-starting-a-splice/08-clone-from-submodule/07-nested-submodules/README.md limitation
 ok 03-branches-and-teamwork/03-squash-merged-pull/feature-branch-deleted.md limitation
+ok 03-branches-and-teamwork/08-bumped-on-a-feature-branch/signed-before-the-bump.md limitation
 ok 03-branches-and-teamwork/09-teammate-pushed/merged.md limitation
 ok 04-upstreams/05-splice-refs/renamed-while-fetching.md limitation
 ok 04-upstreams/05-splice-refs/two-fetches-at-once.md limitation
