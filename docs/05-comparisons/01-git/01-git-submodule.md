@@ -313,13 +313,11 @@ there is a separate step, `git splice push`, for when the fix is ready.
 ## Problem 3: worktrees barely support submodules
 
 `git worktree add` checks out another branch next to this one. The
-submodule stays empty there:
+submodule stays empty there. Then enter the new worktree, `feature`:
 
 ```scrut
 $ git worktree add -q ../feature -b feature && ls -A ../feature/vendor/lib
 ```
-
-The next commands run in the new worktree, `feature`:
 
 ```scrut
 $ cd ../feature
