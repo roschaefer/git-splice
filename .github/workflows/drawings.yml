@@ -39,7 +39,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: DeterminateSystems/nix-installer-action@9c6b7c2d7dfd40c868d9f6bd8cd9139fd5390945 # main
+      - uses: DeterminateSystems/nix-installer-action@420a879af347a08ffc8f16adc3d1c8a154d1b251 # main
 
       # draw.io is Electron, whose sandbox needs unprivileged user
       # namespaces. Ubuntu 24.04 restricts them, and Electron then aborts
