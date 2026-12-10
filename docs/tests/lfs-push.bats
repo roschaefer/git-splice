@@ -46,9 +46,12 @@ has_lfs_content() {
   git add .lfsconfig
   git commit -q -m "keep the LFS content on a server of its own"
   git rm -q .lfsconfig
+  local before
+  before="$(git -C "$upstream" rev-parse main)"
   run splice push vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"the LFS server that the monorepo's lfs.url names"* ]]
+  [[ "$output" == *"vendor/a: Git LFS would upload the content of "*"'s files to the LFS server that the monorepo's lfs.url names"* ]]
+  [ "$(git -C "$upstream" rev-parse main)" = "$before" ]
 }
 
 @test "push: refuses where a file the monorepo's .lfsconfig includes names its own LFS server" {
