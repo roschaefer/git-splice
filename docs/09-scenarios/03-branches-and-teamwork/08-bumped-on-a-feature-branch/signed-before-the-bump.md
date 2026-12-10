@@ -207,8 +207,7 @@ $ git -C "$UPSTREAM" gc -q --prune=now
 ### A fresh clone, before the library goes on
 
 A clone of the monorepo can't fetch *s* now. The folder has *q*'s files,
-so the splice is up to date, but `status` names the missing commit, and
-the commit to record instead:
+so the splice is up to date, but `status` names the missing commit:
 
 ```scrut
 $ cd "$(dirname "$MONOREPO")" &&
@@ -228,10 +227,11 @@ ok   vendor/a fetched
 $ git splice status
 On branch main
 
-  up to date, synced commit [0-9a-f]{7} isn't here  vendor/a  run 'git splice pull --bump vendor/a' to record a726070 before the next change (regex)
+  up to date, synced commit [0-9a-f]{7} isn't here  vendor/a  run 'git splice fetch vendor/a', then 'git splice pull --bump vendor/a' if upstream doesn't have it (regex)
 ```
 
-The bump records *q*, which the library keeps:
+The fetch above found that the library doesn't have it, so the bump
+records *q*, which the library keeps:
 
 ```scrut
 $ git splice pull --bump -m "e: bump vendor/a to the library's merge" vendor/a

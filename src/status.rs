@@ -116,9 +116,9 @@ fn classify_row(repo: &mut Repo, path: &str, branch: &str) -> Res<Row> {
                 )
             } else {
                 format!(
-                    "run 'git splice pull --bump {option}{}' to record {} before the next change",
+                    "run 'git splice fetch {option}{}', then 'git splice pull --bump {option}{}' if upstream doesn't have it",
                     shell_path(path),
-                    short(&c.target_commit.clone().unwrap_or_default())
+                    shell_path(path)
                 )
             },
         ),

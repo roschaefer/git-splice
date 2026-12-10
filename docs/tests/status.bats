@@ -62,16 +62,14 @@ assert_state() {
   splice fetch vendor/a >/dev/null 2>&1
   [ "$(splice_state vendor/a)" = up-to-date ]
 }
-@test "status: an up-to-date splice whose synced commit is gone names it, and the commit to record" {
+@test "status: an up-to-date splice whose synced commit is gone names it, and says to fetch, then bump" {
   scenario_up_to_date "$monorepo" "$upstream"
   cd "$monorepo"
   git config --file vendor/a/.splice splice.commit 1234567890123456789012345678901234567890
   git commit -q -am "record a commit nobody has"
-  local head
-  head="$(git -C "$upstream" rev-parse --short=7 main)"
   run splice status
   [ "$status" -eq 0 ]
-  [ "$output" = "$(printf "On branch main\n\n  up to date, synced commit 1234567 isn't here  vendor/a  run 'git splice pull --bump vendor/a' to record $head before the next change")" ]
+  [ "$output" = "$(printf "On branch main\n\n  up to date, synced commit 1234567 isn't here  vendor/a  run 'git splice fetch vendor/a', then 'git splice pull --bump vendor/a' if upstream doesn't have it")" ]
 }
 
 @test "status: pull --bump records the upstream's commit for a splice whose synced commit is gone" {
