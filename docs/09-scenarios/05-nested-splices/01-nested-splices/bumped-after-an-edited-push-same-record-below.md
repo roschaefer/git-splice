@@ -1,12 +1,15 @@
-# Scenario: nested-splices, a bump after pushing an edited rebuild, the splice below never bumped
+# Scenario: nested-splices, a bump after pushing an edited rebuild, the same record below
 
 > **Known bug, [#691](https://github.com/roschaefer/git-splice/issues/691).** This page shows what `git-splice` does today, bug included. See [known bugs and limitations](../../99-known-bugs.md#known-bugs).
 
-This is the case of [a bump after pushing an edited
-rebuild](bumped-after-an-edited-push.md), with the splice below pushed
-but never bumped. `pull --bump` above merges here too, but nothing
-conflicts: it moves the record below to the commit the push of the
-splice below sent, and says "pulled", not "bumped".
+This is [a bump after pushing an edited
+rebuild](bumped-after-an-edited-push.md), where the merge base above
+records the same commit below as the monorepo. `--bump` merges instead
+of recording the edited commit, as there, but here the merge gives the
+records a bump should: it moves the record below to the commit the push
+of the splice below sent, without a conflict. Only "pulled", not
+"bumped", shows the bug. #691's own report is the other case: there
+the merge base recorded a third commit below, and the pull conflicted.
 
 ## Output
 
@@ -30,12 +33,12 @@ $ echo "c" >>vendor/a/b/file.txt &&
 >   git commit -q -a -m "c: change b"
 ```
 
-![The tree: the monorepo at c; vendor/a/ at l, then dashed c'; b/ at m, then dashed c'](bumped-after-an-edited-push-never-bumped-below-before.drawio.svg)
+![The tree: the monorepo at c; vendor/a/ at l, then dashed c'; b/ at m, then dashed c'](bumped-after-an-edited-push-same-record-below-before.drawio.svg)
 
 <!--
 ```scrut
-$ check_drawing "$TESTDIR/bumped-after-an-edited-push-never-bumped-below-before.drawio.svg" l=$(git config --file vendor/a/.splice splice.commit) m=$(git config --file vendor/a/b/.splice splice.commit)
-ok   bumped-after-an-edited-push-never-bumped-below-before.drawio.svg: a tree of 3 rows
+$ check_drawing "$TESTDIR/bumped-after-an-edited-push-same-record-below-before.drawio.svg" l=$(git config --file vendor/a/.splice splice.commit) m=$(git config --file vendor/a/b/.splice splice.commit)
+ok   bumped-after-an-edited-push-same-record-below-before.drawio.svg: a tree of 3 rows
 ```
 -->
 
@@ -46,12 +49,12 @@ $ git splice push vendor/a/b
 ok   vendor/a/b: pushed 8d3f563 to main
 ```
 
-![The tree: the monorepo at c; vendor/a/ at l, then dashed c'; b/ at m, then c', solid](bumped-after-an-edited-push-never-bumped-below-pushed.drawio.svg)
+![The tree: the monorepo at c; vendor/a/ at l, then dashed c'; b/ at m, then c', solid](bumped-after-an-edited-push-same-record-below-pushed.drawio.svg)
 
 <!--
 ```scrut
-$ check_drawing "$TESTDIR/bumped-after-an-edited-push-never-bumped-below-pushed.drawio.svg" l=$(git config --file vendor/a/.splice splice.commit) m=$(git config --file vendor/a/b/.splice splice.commit)
-ok   bumped-after-an-edited-push-never-bumped-below-pushed.drawio.svg: a tree of 3 rows
+$ check_drawing "$TESTDIR/bumped-after-an-edited-push-same-record-below-pushed.drawio.svg" l=$(git config --file vendor/a/.splice splice.commit) m=$(git config --file vendor/a/b/.splice splice.commit)
+ok   bumped-after-an-edited-push-same-record-below-pushed.drawio.svg: a tree of 3 rows
 ```
 -->
 
@@ -93,15 +96,15 @@ index cd7515c..d462f31 100644
  \turl = https://git.example.com/b.git (escaped)
 ```
 
-As lanes: *q* and the rebuild R part at *l*, which records `b/` at
+As lanes: *q* and the rebuild R branch off at *l*, which records `b/` at
 *m*, as the monorepo's H does. Only *q* records *c'*:
 
-![The monorepo's c, H. In the lane vendor/a/: l, U(H) and merge-base(R,T); on it q, T and main; beside it the dashed c', R. Inside it, vendor/a/b/: m, U(H) and U(l); then c', U(q), T and R](bumped-after-an-edited-push-never-bumped-below-lanes.drawio.svg)
+![The monorepo's c, H. In the lane vendor/a/: l, U(H) and merge-base(R,T); on it q, T and main; beside it the dashed c', R. Inside it, vendor/a/b/: m, U(H) and U(l); then c', U(q), T and R](bumped-after-an-edited-push-same-record-below-lanes.drawio.svg)
 
 <!--
 ```scrut
-$ check_drawing "$TESTDIR/bumped-after-an-edited-push-never-bumped-below-lanes.drawio.svg" c=HEAD l="$l" q="$Q" m=$(git config --file vendor/a/b/.splice splice.commit)
-ok   bumped-after-an-edited-push-never-bumped-below-lanes.drawio.svg: 6 commits, 9 arrows, 6 boxes, 2 lanes
+$ check_drawing "$TESTDIR/bumped-after-an-edited-push-same-record-below-lanes.drawio.svg" c=HEAD l="$l" q="$Q" m=$(git config --file vendor/a/b/.splice splice.commit)
+ok   bumped-after-an-edited-push-same-record-below-lanes.drawio.svg: 6 commits, 9 arrows, 6 boxes, 2 lanes
 ```
 -->
 
@@ -111,7 +114,7 @@ Two of the three sides record *m*, so the merge takes *q*'s *c'*
 without a conflict:
 
 ```scrut
-$ git splice pull --bump vendor/a
+$ git splice pull --bump -m "p: pull vendor/a" vendor/a
 ok   vendor/a fetched
 ok   vendor/a/b fetched
 ok   vendor/a: pulled ef0077b
@@ -129,18 +132,18 @@ The pull *p* changed both records, `vendor/a/` to *q* and `b/` to *c'*:
 
 ```scrut
 $ git show --stat --format=%s HEAD
-splice: pull vendor/a from main at ef0077b
+p: pull vendor/a
 
  vendor/a/.splice   | 2 +-
  vendor/a/b/.splice | 2 +-
  2 files changed, 2 insertions(+), 2 deletions(-)
 ```
 
-![The tree: the monorepo at p; vendor/a/ at q; b/ at c'](bumped-after-an-edited-push-never-bumped-below-after.drawio.svg)
+![The tree: the monorepo at p; vendor/a/ at q; b/ at c'](bumped-after-an-edited-push-same-record-below-after.drawio.svg)
 
 <!--
 ```scrut
-$ check_drawing "$TESTDIR/bumped-after-an-edited-push-never-bumped-below-after.drawio.svg" p=HEAD q="$Q"
-ok   bumped-after-an-edited-push-never-bumped-below-after.drawio.svg: a tree of 3 rows
+$ check_drawing "$TESTDIR/bumped-after-an-edited-push-same-record-below-after.drawio.svg" q="$Q"
+ok   bumped-after-an-edited-push-same-record-below-after.drawio.svg: a tree of 3 rows
 ```
 -->
