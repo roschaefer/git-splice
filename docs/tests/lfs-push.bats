@@ -79,6 +79,40 @@ has_lfs_content() {
   [ "$status" -eq 0 ]
 }
 
+@test "push: uploads to the LFS push server the upstream's .lfsconfig names" {
+  lfs_splice_with_a_new_file
+  git config --file vendor/a/.lfsconfig lfs.url https://lfs.example.invalid/upstream
+  git config --file vendor/a/.lfsconfig lfs.pushurl https://push.example.invalid/upstream
+  git add vendor/a/.lfsconfig
+  git commit -q -m "keep the upstream's LFS content on a server of its own"
+  run splice push vendor/a
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"https://push.example.invalid/upstream/objects/batch"* ]]
+  ! has_lfs_content "$upstream/lfs" HEAD vendor/a/rules.bin
+}
+
+@test "push: leaves the lock check on the LFS server the upstream's .lfsconfig names to the push" {
+  lfs_splice_with_a_new_file
+  git config --file vendor/a/.lfsconfig lfs.url https://lfs.example.invalid/upstream
+  git add vendor/a/.lfsconfig
+  git commit -q -m "keep the upstream's LFS content on a server of its own"
+  git config lfs.https://lfs.example.invalid/upstream.locksverify true
+  run splice push vendor/a
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"https://lfs.example.invalid/upstream/locks/verify"* ]]
+  [[ "$output" == *"vendor/a: push failed"* ]]
+}
+
+@test "push: refuses an upstream .lfsconfig Git can't read" {
+  lfs_splice_with_a_new_file
+  printf '[lfs\n' >vendor/a/.lfsconfig
+  git add vendor/a/.lfsconfig
+  git commit -q -m "break the upstream's .lfsconfig"
+  run splice push vendor/a
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"vendor/a: Git can't read the .lfsconfig of "* ]]
+}
+
 @test "push: uploads to the upstream's LFS server where nothing names another" {
   lfs_splice_with_a_new_file
   run splice push vendor/a

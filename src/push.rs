@@ -3,7 +3,7 @@
 use crate::args::parse_args;
 use crate::context::ExecutionContext;
 use crate::execution::{Execution, ExecutionEvent, ExecutionOutcome, Operation};
-use crate::lfs::{monorepo_lfs_server, pushes_lfs_files};
+use crate::lfs::{monorepo_lfs_server, pushes_lfs_files, upstream_lfs_settings};
 use crate::merge::EqualTree;
 use crate::repo::*;
 use crate::util::*;
@@ -25,6 +25,9 @@ struct PreparedPush {
     /// be at, as Git's --force-with-lease takes it. None without
     /// --force-if-includes, and when no fetch or push recorded the branch.
     lease: Option<String>,
+    /// Git config ("key=value") for the push, so that Git LFS uploads to
+    /// the server the upstream's .lfsconfig names.
+    lfs_settings: Vec<String>,
 }
 
 /// How far push may overwrite the upstream branch.
@@ -43,24 +46,36 @@ enum Force {
 /// fetch's entries differ.
 const PUSH_REFLOG_MESSAGE: &str = "git splice push";
 
-/// Refuses a push of <rebuilt> to <url> where Git LFS's pre-push hook
-/// would upload the content of its files to the monorepo's own LFS server.
-/// Git LFS picks the server in the monorepo, and the monorepo's lfs.url and
-/// lfs.pushurl win over the upstream's.
-fn refuse_monorepo_lfs_server(path: &str, url: &str, rebuilt: &str, fetched_ref: &str) -> Res<()> {
-    let Some(key) = monorepo_lfs_server() else {
-        return Ok(());
-    };
-    match pushes_lfs_files(url, rebuilt, fetched_ref) {
-        Some(false) => Ok(()),
-        None => fail(format!(
-            "{path}: Git LFS can't tell which files a push of {} would upload to the LFS server that the monorepo's {key} names",
-            short(rebuilt)
-        )),
-        Some(true) => fail(format!(
-            "{path}: Git LFS would upload the content of {}'s files to the LFS server that the monorepo's {key} names, not to the upstream's",
-            short(rebuilt)
-        )),
+/// The Git config ("key=value") a push of <rebuilt> to <url> needs, so
+/// that Git LFS's pre-push hook uploads the content of the pushed files to
+/// the upstream's LFS server. Git LFS picks the server in the monorepo:
+/// the monorepo's lfs.url and lfs.pushurl win over the upstream's, so push
+/// refuses where Git LFS would upload to the monorepo's; and it never reads
+/// the upstream's .lfsconfig, so push hands the servers that one names to
+/// Git LFS.
+fn lfs_settings(path: &str, url: &str, rebuilt: &str, fetched_ref: &str) -> Res<Vec<String>> {
+    if let Some(key) = monorepo_lfs_server() {
+        return match pushes_lfs_files(url, rebuilt, fetched_ref) {
+            Some(false) => Ok(Vec::new()),
+            None => fail(format!(
+                "{path}: Git LFS can't tell which files a push of {} would upload to the LFS server that the monorepo's {key} names",
+                short(rebuilt)
+            )),
+            Some(true) => fail(format!(
+                "{path}: Git LFS would upload the content of {}'s files to the LFS server that the monorepo's {key} names, not to the upstream's",
+                short(rebuilt)
+            )),
+        };
+    }
+    match upstream_lfs_settings(rebuilt) {
+        Some(settings) => Ok(settings),
+        None => match pushes_lfs_files(url, rebuilt, fetched_ref) {
+            Some(false) => Ok(Vec::new()),
+            _ => fail(format!(
+                "{path}: Git can't read the .lfsconfig of {}",
+                short(rebuilt)
+            )),
+        },
     }
 }
 
@@ -239,7 +254,7 @@ impl Repo<'_> {
             .target_commit
             .clone()
             .filter(|_| force == Force::IfIncludes);
-        refuse_monorepo_lfs_server(path, &url, &rebuilt, &fetched_ref)?;
+        let lfs_settings = lfs_settings(path, &url, &rebuilt, &fetched_ref)?;
         Ok(Some(PreparedPush {
             path: path.to_string(),
             url,
@@ -250,6 +265,7 @@ impl Repo<'_> {
             without_synced,
             source_commit,
             lease,
+            lfs_settings,
         }))
     }
 
@@ -308,7 +324,11 @@ impl Repo<'_> {
                 prepared.branch
             )
         });
-        let mut args = vec!["push"];
+        let mut args = Vec::new();
+        for setting in &prepared.lfs_settings {
+            args.extend(["-c", setting.as_str()]);
+        }
+        args.push("push");
         if force == Force::Always {
             args.push("--force");
         }
@@ -529,7 +549,7 @@ impl PushExecution<'_> {
 
 enum PushPhase {
     Prepare,
-    Publish(PreparedPush),
+    Publish(Box<PreparedPush>),
     Done,
 }
 
@@ -606,7 +626,7 @@ impl PushProgress {
                             path: prepared.path.clone(),
                             commit: prepared.rebuilt_commit.clone(),
                         };
-                        self.phase = PushPhase::Publish(prepared);
+                        self.phase = PushPhase::Publish(Box::new(prepared));
                         Ok(Some(event))
                     }
                 }
