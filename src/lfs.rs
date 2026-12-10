@@ -9,8 +9,8 @@ use crate::util::*;
 /// on a push of <commit> to <url>, where the upstream has <fetched_ref>.
 /// Git LFS answers itself: it uploads every LFS pointer in the pushed
 /// commits, whatever the .gitattributes say. Without Git LFS no hook
-/// uploads anything; where Git LFS can't answer, it might.
-pub fn pushes_lfs_files(url: &str, commit: &str, fetched_ref: &str) -> bool {
+/// uploads anything. None when Git LFS can't answer.
+pub fn pushes_lfs_files(url: &str, commit: &str, fetched_ref: &str) -> Option<bool> {
     let upstream_has = git(&["rev-parse", "--verify", "--quiet", fetched_ref])
         .q()
         .out()
@@ -29,8 +29,9 @@ pub fn pushes_lfs_files(url: &str, commit: &str, fetched_ref: &str) -> bool {
     ))
     .out();
     match planned {
-        Some(planned) => planned.lines().any(|line| line.starts_with("push ")),
-        None => git(&["lfs", "version"]).q().ok(),
+        Some(planned) => Some(planned.lines().any(|line| line.starts_with("push "))),
+        None if !git(&["lfs", "version"]).q().ok() => Some(false),
+        None => None,
     }
 }
 
