@@ -65,7 +65,7 @@ has_lfs_content() {
   git config lfs.https://lfs.example.invalid/monorepo.locksverify true
   run splice push vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"the LFS server that lfs.url in .git/config names"* ]]
+  [[ "$output" == *"Git LFS would upload the content of "*"the LFS server that lfs.url in .git/config names"* ]]
 }
 
 @test "push: names the setting Git LFS uploads to: Git config's lfs.pushurl before its lfs.url, local before global" {
