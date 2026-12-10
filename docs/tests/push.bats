@@ -993,7 +993,7 @@ seed" ]
   git commit -q --amend -m "local change, reworded"
   echo "second" >>vendor/a/file.txt
   git commit -q -am "second change"
-  printf '#!/bin/sh\necho "no pushes today" >&2\nexit 1\n' >"$upstream/hooks/pre-receive"
+  printf '#!/usr/bin/env bash\necho "no pushes today" >&2\nexit 1\n' >"$upstream/hooks/pre-receive"
   chmod +x "$upstream/hooks/pre-receive"
   local tip
   tip="$(git -C "$upstream" rev-parse main)"

@@ -150,7 +150,7 @@ setup() {
   cd "$monorepo"
   local before
   before="$(git rev-parse HEAD)"
-  printf '#!/bin/sh\nexit 1\n' >.git/hooks/pre-commit
+  printf '#!/usr/bin/env bash\nexit 1\n' >.git/hooks/pre-commit
   chmod +x .git/hooks/pre-commit
   run splice init lib/a "$upstream"
   [ "$status" -eq 1 ]
@@ -163,7 +163,7 @@ setup() {
   scenario_init_new_upstream "$monorepo" "$upstream"
   cd "$monorepo"
   git config --local splice.mine.url "$upstream"
-  printf '#!/bin/sh\nexit 1\n' >.git/hooks/pre-commit
+  printf '#!/usr/bin/env bash\nexit 1\n' >.git/hooks/pre-commit
   chmod +x .git/hooks/pre-commit
   run splice init lib/a "$upstream"
   [ "$status" -eq 1 ]

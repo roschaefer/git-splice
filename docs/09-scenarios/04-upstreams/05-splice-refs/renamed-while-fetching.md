@@ -56,7 +56,7 @@ then serves the upstream:
 
 ```scrut
 $ mkdir ../bin && cat >../bin/rename-then-serve <<EOF
-> #!/bin/sh
+> #!/usr/bin/env bash
 > git -C "$PWD/../other" splice key vendor/a lib >&2
 > unset GIT_DIR GIT_WORK_TREE
 > exec git "\${1#git-}" "\$2"
@@ -160,7 +160,7 @@ $ git clone -q "$UPSTREAM" ../plain &&
 
 ```scrut
 $ cat >../bin/remote-rename-then-serve <<EOF
-> #!/bin/sh
+> #!/usr/bin/env bash
 > git -C "$PWD/../plain-other" remote rename origin lib >&2
 > unset GIT_DIR GIT_WORK_TREE
 > exec git "\${1#git-}" "\$2"
