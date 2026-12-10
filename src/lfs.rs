@@ -11,30 +11,35 @@ use crate::util::*;
 /// commits, whatever the .gitattributes say. Without Git LFS no hook
 /// uploads anything. None when Git LFS can't answer.
 ///
-/// The dry run contacts no LFS server: Git LFS would verify locks on
-/// <server>, and an lfs.<server>.locksverify of true wins over
-/// lfs.locksverify.
-pub fn pushes_lfs_files(url: &str, commit: &str, fetched_ref: &str, server: &str) -> Option<bool> {
+/// The dry run contacts no LFS server: Git LFS verifies locks on the
+/// server it would push to even where no file needs uploading, and an
+/// lfs.<server>.locksverify of true wins over lfs.locksverify, so the lock
+/// check is turned off for each of <servers>.
+pub fn pushes_lfs_files(
+    url: &str,
+    commit: &str,
+    fetched_ref: &str,
+    servers: &[&str],
+) -> Option<bool> {
     let upstream_has = git(&["rev-parse", "--verify", "--quiet", fetched_ref])
         .q()
         .out()
         .unwrap_or_else(|| "0".repeat(commit.len()));
-    let no_lock_check = format!("lfs.{server}.locksverify=false");
-    let planned = git(&[
-        "-c",
-        "lfs.locksverify=false",
-        "-c",
-        &no_lock_check,
-        "lfs",
-        "pre-push",
-        "--dry-run",
-        url,
-    ])
-    .q()
-    .input(format!(
-        "{commit} {commit} refs/heads/pushed {upstream_has}\n"
-    ))
-    .out();
+    let no_lock_checks: Vec<String> = servers
+        .iter()
+        .map(|server| format!("lfs.{server}.locksverify=false"))
+        .collect();
+    let mut args = vec!["-c", "lfs.locksverify=false"];
+    for no_lock_check in &no_lock_checks {
+        args.extend(["-c", no_lock_check]);
+    }
+    args.extend(["lfs", "pre-push", "--dry-run", url]);
+    let planned = git(&args)
+        .q()
+        .input(format!(
+            "{commit} {commit} refs/heads/pushed {upstream_has}\n"
+        ))
+        .out();
     match planned {
         Some(planned) => Some(planned.lines().any(|line| line.starts_with("push "))),
         None if !git(&["lfs", "version"]).q().ok() => Some(false),
@@ -42,87 +47,34 @@ pub fn pushes_lfs_files(url: &str, commit: &str, fetched_ref: &str, server: &str
     }
 }
 
-/// A setting that names an LFS server.
-#[derive(Clone)]
-pub struct Setting {
-    /// lfs.url or lfs.pushurl.
-    pub key: String,
-    /// The server's URL.
-    pub value: String,
-    /// Where it is set, for a message: "in .git/config".
-    pub place: String,
-}
-
-/// The settings that name an LFS server, lfs.url and lfs.pushurl, in the
-/// Git config that `git config <source>` reads, includes followed as Git
-/// LFS follows them, in the order Git reads them.
-fn server_settings(source: &[&str]) -> Vec<Setting> {
+/// The settings that name an LFS server, lfs.url and lfs.pushurl, as key
+/// and URL, in the Git config that `git config <source>` reads, includes
+/// followed as Git LFS follows them.
+fn server_settings(source: &[&str]) -> Vec<(String, String)> {
     let mut args = vec!["config", "--includes"];
     args.extend_from_slice(source);
-    args.extend_from_slice(&["-z", "--show-origin", "--get-regexp", r"^lfs\.(push)?url$"]);
+    args.extend_from_slice(&["-z", "--get-regexp", r"^lfs\.(push)?url$"]);
     let listing = git(&args).q().bytes().unwrap_or_default();
     nul_fields(&listing)
-        .chunks_exact(2)
-        .filter_map(|record| {
-            let (key, value) = record[1].split_once('\n')?;
-            Some(Setting {
-                key: key.to_string(),
-                value: value.to_string(),
-                place: origin_place(&record[0]),
-            })
+        .into_iter()
+        .filter_map(|setting| {
+            let (key, value) = setting.split_once('\n')?;
+            Some((key.to_string(), value.to_string()))
         })
         .collect()
 }
 
-/// Where `git config --show-origin` says a setting is set, for a message.
-fn origin_place(origin: &str) -> String {
-    if origin == "command line:" {
-        return "on the command line".to_string();
-    }
-    let place = origin
-        .strip_prefix("file:")
-        .or_else(|| origin.strip_prefix("blob::"))
-        .or_else(|| origin.strip_prefix("blob:"))
-        .unwrap_or(origin);
-    format!("in {place}")
-}
-
-/// The setting the monorepo's Git LFS uploads to the server of. Git LFS
-/// reads lfs.pushurl before lfs.url, and of each the last value in Git
-/// config, of any scope, before one in the monorepo's .lfsconfig. It
-/// reads .lfsconfig from the working tree, else from the index.
-pub fn monorepo_lfs_server() -> Option<Setting> {
-    let lfsconfig: [&str; 2] = if std::path::Path::new(".lfsconfig").exists() {
+/// The settings the monorepo's Git LFS reads that name an LFS server, as
+/// key and URL: Git config of any scope first, then the monorepo's
+/// .lfsconfig. Git LFS reads .lfsconfig from the working tree, else from
+/// the index.
+pub fn monorepo_lfs_servers() -> Vec<(String, String)> {
+    let lfsconfig = if std::path::Path::new(".lfsconfig").exists() {
         ["--file", ".lfsconfig"]
     } else {
         ["--blob", ":.lfsconfig"]
     };
-    let config = server_settings(&[]);
-    let lfsconfig = server_settings(&lfsconfig);
-    ["lfs.pushurl", "lfs.url"]
-        .into_iter()
-        .find_map(|key| last(&config, key).or_else(|| last(&lfsconfig, key)))
-        .cloned()
-}
-
-/// The last of <settings> with <key>: the one Git reads.
-fn last<'a>(settings: &'a [Setting], key: &str) -> Option<&'a Setting> {
-    settings.iter().rev().find(|setting| setting.key == key)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn names_where_a_setting_is_set() {
-        assert_eq!(origin_place("file:.git/config"), "in .git/config");
-        assert_eq!(
-            origin_place("file:/home/u/.gitconfig"),
-            "in /home/u/.gitconfig"
-        );
-        assert_eq!(origin_place("command line:"), "on the command line");
-        assert_eq!(origin_place("blob::.lfsconfig"), "in .lfsconfig");
-        assert_eq!(origin_place("blob:HEAD:.lfsconfig"), "in HEAD:.lfsconfig");
-    }
+    let mut settings = server_settings(&[]);
+    settings.extend(server_settings(&lfsconfig));
+    settings
 }

@@ -54,7 +54,7 @@ $ echo "rules, version 1" >vendor/a/rules.bin &&
 
 ```scrut
 $ git splice push vendor/a
-!!   vendor/a: Git LFS would upload the content of 59a22e3's files to the LFS server that lfs.url in .lfsconfig names, not to the upstream's
+!!   vendor/a: Git LFS would upload the content of 59a22e3's files to the LFS server that the monorepo's lfs.url names, not to the upstream's
 !!   Failed: vendor/a
 [1]
 ```
@@ -104,13 +104,19 @@ $ echo "rules, version 2" >vendor/a/rules.bin &&
 
 ```scrut
 $ git splice push vendor/a
-!!   vendor/a: Git LFS would upload the content of 0e3e7f1's files to the LFS server that lfs.pushurl in .git/config names, not to the upstream's
+!!   vendor/a: Git LFS would upload the content of 0e3e7f1's files to the LFS server that the monorepo's lfs.pushurl names, not to the upstream's
 !!   Failed: vendor/a
 [1]
 ```
 
-`push` names the file that sets it. Take it out there for the push, and
-put it back:
+`git config --show-origin` names the file that sets it:
+
+```scrut
+$ git config --show-origin lfs.pushurl
+file:.git/config\thttps://lfs.example.com/monorepo (escaped)
+```
+
+Take it out there for the push, and put it back:
 
 ```scrut
 $ git config --unset lfs.pushurl

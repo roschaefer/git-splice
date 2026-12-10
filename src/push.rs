@@ -3,7 +3,7 @@
 use crate::args::parse_args;
 use crate::context::ExecutionContext;
 use crate::execution::{Execution, ExecutionEvent, ExecutionOutcome, Operation};
-use crate::lfs::{monorepo_lfs_server, pushes_lfs_files};
+use crate::lfs::{monorepo_lfs_servers, pushes_lfs_files};
 use crate::merge::EqualTree;
 use crate::repo::*;
 use crate::util::*;
@@ -48,22 +48,20 @@ const PUSH_REFLOG_MESSAGE: &str = "git splice push";
 /// Git LFS picks the server in the monorepo, and the monorepo's lfs.url and
 /// lfs.pushurl win over the upstream's.
 fn refuse_monorepo_lfs_server(path: &str, url: &str, rebuilt: &str, fetched_ref: &str) -> Res<()> {
-    let Some(server) = monorepo_lfs_server() else {
+    let settings = monorepo_lfs_servers();
+    let Some((key, _)) = settings.first() else {
         return Ok(());
     };
-    match pushes_lfs_files(url, rebuilt, fetched_ref, &server.value) {
+    let servers: Vec<&str> = settings.iter().map(|(_, server)| server.as_str()).collect();
+    match pushes_lfs_files(url, rebuilt, fetched_ref, &servers) {
         Some(false) => Ok(()),
         None => fail(format!(
-            "{path}: Git LFS can't tell which files a push of {} would upload to the LFS server that {} {} names",
-            short(rebuilt),
-            server.key,
-            server.place
+            "{path}: Git LFS can't tell which files a push of {} would upload to the LFS server that the monorepo's {key} names",
+            short(rebuilt)
         )),
         Some(true) => fail(format!(
-            "{path}: Git LFS would upload the content of {}'s files to the LFS server that {} {} names, not to the upstream's",
-            short(rebuilt),
-            server.key,
-            server.place
+            "{path}: Git LFS would upload the content of {}'s files to the LFS server that the monorepo's {key} names, not to the upstream's",
+            short(rebuilt)
         )),
     }
 }

@@ -36,7 +36,7 @@ has_lfs_content() {
   before="$(git -C "$upstream" rev-parse main)"
   run splice push vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"vendor/a: Git LFS would upload the content of "*"'s files to the LFS server that lfs.url in .lfsconfig names"* ]]
+  [[ "$output" == *"vendor/a: Git LFS would upload the content of "*"'s files to the LFS server that the monorepo's lfs.url names"* ]]
   [ "$(git -C "$upstream" rev-parse main)" = "$before" ]
 }
 
@@ -48,7 +48,7 @@ has_lfs_content() {
   git commit -q -m "keep the LFS content on a server of its own"
   run splice push vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"the LFS server that lfs.url in lfs-server.cfg names"* ]]
+  [[ "$output" == *"the LFS server that the monorepo's lfs.url names"* ]]
 }
 
 @test "push: refuses where the monorepo's Git config names its own LFS push server" {
@@ -56,27 +56,29 @@ has_lfs_content() {
   git config lfs.pushurl https://lfs.example.invalid/monorepo
   run splice push vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"the LFS server that lfs.pushurl in .git/config names"* ]]
+  [[ "$output" == *"the LFS server that the monorepo's lfs.pushurl names"* ]]
 }
 
-@test "push: names the monorepo's own LFS server, though Git LFS verifies locks on it" {
+@test "push: refuses where the monorepo names its own LFS server, though Git LFS verifies locks on it" {
   lfs_splice_with_a_new_file
   git config lfs.url https://lfs.example.invalid/monorepo
   git config lfs.https://lfs.example.invalid/monorepo.locksverify true
   run splice push vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"Git LFS would upload the content of "*"the LFS server that lfs.url in .git/config names"* ]]
+  [[ "$output" == *"Git LFS would upload the content of "*"the LFS server that the monorepo's lfs.url names"* ]]
 }
 
-@test "push: names the setting Git LFS uploads to: Git config's lfs.pushurl before its lfs.url, local before global" {
-  lfs_splice_with_a_new_file
-  git config --global lfs.url https://lfs.example.invalid/company
+@test "push: a monorepo's own LFS server, with locks verified on it, doesn't matter to a splice without Git LFS" {
+  load '../09-scenarios/01-everyday-sync/02-up-to-date/setup'
+  scenario_up_to_date "$monorepo" "$upstream"
+  cd "$monorepo"
   git config lfs.url https://lfs.example.invalid/monorepo
+  git config lfs.https://lfs.example.invalid/monorepo.locksverify true
+  echo change >vendor/a/new.txt
+  git add vendor/a/new.txt
+  git commit -q -m "change below"
   run splice push vendor/a
-  [[ "$output" == *"the LFS server that lfs.url in .git/config names"* ]]
-  git config --global lfs.pushurl https://push.example.invalid/company
-  run splice push vendor/a
-  [[ "$output" == *"the LFS server that lfs.pushurl in $GIT_CONFIG_GLOBAL names"* ]]
+  [ "$status" -eq 0 ]
 }
 
 @test "push: runs no --exec hook where it refuses to upload to the monorepo's own LFS server" {
@@ -119,7 +121,7 @@ has_lfs_content() {
   git commit -q -m "add the rules"
   run splice push vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"the LFS server that lfs.url in .git/config names"* ]]
+  [[ "$output" == *"the LFS server that the monorepo's lfs.url names"* ]]
 }
 
 @test "push: refuses where an earlier pushed commit stores a file in Git LFS, though the last one no longer says so" {
@@ -129,15 +131,7 @@ has_lfs_content() {
   git config lfs.url https://lfs.example.invalid/monorepo
   run splice push vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"the LFS server that lfs.url in .git/config names"* ]]
-}
-
-@test "push: names the global Git config where it sets the LFS server" {
-  lfs_splice_with_a_new_file
-  git config --global lfs.url https://lfs.example.invalid/company
-  run splice push vendor/a
-  [ "$status" -eq 1 ]
-  [[ "$output" == *"the LFS server that lfs.url in $GIT_CONFIG_GLOBAL names"* ]]
+  [[ "$output" == *"the LFS server that the monorepo's lfs.url names"* ]]
 }
 
 @test "push: refuses where Git LFS can't tell which files the push would upload" {
@@ -151,7 +145,7 @@ has_lfs_content() {
   PATH="$BATS_TEST_TMPDIR/bin:$PATH" run splice push vendor/a
   [ "$status" -eq 1 ]
   [ "$(git -C "$upstream" rev-parse main)" = "$before" ]
-  [[ "$output" == *"vendor/a: Git LFS can't tell which files a push of "*" would upload to the LFS server that lfs.url in .git/config names"* ]]
+  [[ "$output" == *"vendor/a: Git LFS can't tell which files a push of "*" would upload to the LFS server that the monorepo's lfs.url names"* ]]
 }
 
 @test "push: a monorepo's own LFS server doesn't matter where Git LFS isn't installed" {
