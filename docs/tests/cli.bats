@@ -11,7 +11,7 @@ setup() {
 @test "cli: no args opens its manual outside a repository without git-splice on PATH" {
   local viewer="$BATS_TEST_TMPDIR/help-viewer"
   cat >"$viewer" <<'SH'
-#!/bin/sh
+#!/usr/bin/env bash
 printf 'manual: %s\n' "$@"
 exit "${HELP_EXIT:-0}"
 SH
@@ -23,6 +23,7 @@ SH
   local bindir="$BATS_TEST_TMPDIR/bin"
   mkdir -p "$bindir"
   ln -s "$(command -v git)" "$bindir/git"
+  ln -s "$(command -v bash)" "$bindir/bash"
   cd "$BATS_TEST_TMPDIR"
 
   run env PATH="$bindir" "$entrypoint"
@@ -204,7 +205,7 @@ SH
 @test "cli: says so when Git fails" {
   local bindir="$BATS_TEST_TMPDIR/broken-git"
   mkdir -p "$bindir"
-  printf '#!/bin/sh\nexit 1\n' >"$bindir/git"
+  printf '#!/usr/bin/env bash\nexit 1\n' >"$bindir/git"
   chmod +x "$bindir/git"
   PATH="$bindir:$PATH" run "$entrypoint" status
   [ "$status" -eq 1 ]
@@ -214,7 +215,7 @@ SH
 @test "cli: refuses a Git older than 2.40" {
   local bindir="$BATS_TEST_TMPDIR/oldgit"
   mkdir -p "$bindir"
-  printf '#!/bin/sh\necho "git version 2.39.5"\n' >"$bindir/git"
+  printf '#!/usr/bin/env bash\necho "git version 2.39.5"\n' >"$bindir/git"
   chmod +x "$bindir/git"
   PATH="$bindir:$PATH" run "$entrypoint" status
   [ "$status" -eq 1 ]

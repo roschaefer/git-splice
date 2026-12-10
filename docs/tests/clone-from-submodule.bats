@@ -836,7 +836,7 @@ resolved_submodule_url() {
   outer_pin="$(git rev-parse HEAD:vendor/a)"
   hooks="$(git rev-parse --git-path hooks)"
   mkdir -p "$hooks"
-  printf '#!/bin/sh\n! git diff --cached --name-only | grep -q libs/inner/.splice\n' >"$hooks/pre-commit"
+  printf '#!/usr/bin/env bash\n! git diff --cached --name-only | grep -q libs/inner/.splice\n' >"$hooks/pre-commit"
   chmod +x "$hooks/pre-commit"
   run splice clone --from-submodule --recursive vendor/a
   [ "$status" -eq 1 ]

@@ -45,7 +45,7 @@ $ git clone -q https://git.example.com/a.git ../a-work &&
 
 ```scrut
 $ export PROGRESS="$TESTDIR/progress.sh" && cat "$PROGRESS"
-#!/bin/sh
+#!/usr/bin/env bash
 # A hook for 'git splice pull --exec': prints at each checkpoint how many
 # splices the pull is done with, from the JSON on its stdin.
 jq -r '([.event.name, .event.path // empty] | join(" "))

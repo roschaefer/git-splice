@@ -216,6 +216,9 @@ setup() {
   precondition too, e.g. that the rebuild has three commits before
   comparing it.
 - **A bug fix starts with a failing test** that reproduces it.
+- **Scripts start with `#!/usr/bin/env bash`**, also the hooks and
+  stubs a test writes. Every script then has the same quoting rules,
+  e.g. `printf %q`, and NixOS has no `/bin/bash`.
 
 ### Writing a unit test
 

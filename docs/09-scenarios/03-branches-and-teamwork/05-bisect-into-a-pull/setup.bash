@@ -8,7 +8,7 @@ scenario_bisect_into_a_pull() {
   add_splice "$monorepo" "$upstream" "vendor/a" main "a: add vendor/a"
   (
     cd "$monorepo"
-    printf '#!/bin/sh\n# Production forbids debug logging.\n! grep -q "level = debug" vendor/a/config.txt 2>/dev/null\n' >check.sh
+    printf '#!/usr/bin/env bash\n# Production forbids debug logging.\n! grep -q "level = debug" vendor/a/config.txt 2>/dev/null\n' >check.sh
     chmod +x check.sh
     git add check.sh
     git commit -q -m "b: add check.sh"
