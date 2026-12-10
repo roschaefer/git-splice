@@ -116,10 +116,13 @@ has_lfs_content() {
   lfs_splice_with_a_new_file
   git config lfs.url https://lfs.example.invalid/monorepo
   mkdir "$BATS_TEST_TMPDIR/bin"
-  printf '#!/bin/sh\n[ "$1" = pre-push ] && exit 2\nexec %q "$@"\n' "$(command -v git-lfs)" >"$BATS_TEST_TMPDIR/bin/git-lfs"
+  printf '#!/usr/bin/env bash\n[ "$1" = pre-push ] && exit 2\nexec %q "$@"\n' "$(command -v git-lfs)" >"$BATS_TEST_TMPDIR/bin/git-lfs"
   chmod +x "$BATS_TEST_TMPDIR/bin/git-lfs"
+  local before
+  before="$(git -C "$upstream" rev-parse main)"
   PATH="$BATS_TEST_TMPDIR/bin:$PATH" run splice push vendor/a
   [ "$status" -eq 1 ]
+  [ "$(git -C "$upstream" rev-parse main)" = "$before" ]
   [[ "$output" == *"vendor/a: Git LFS can't tell which files a push of "*" would upload to the LFS server that the monorepo's lfs.url names"* ]]
 }
 
@@ -132,7 +135,7 @@ has_lfs_content() {
   git add vendor/a/new.txt
   git commit -q -m "change below"
   mkdir "$BATS_TEST_TMPDIR/bin"
-  printf '#!/bin/sh\nexit 1\n' >"$BATS_TEST_TMPDIR/bin/git-lfs"
+  printf '#!/usr/bin/env bash\nexit 1\n' >"$BATS_TEST_TMPDIR/bin/git-lfs"
   chmod +x "$BATS_TEST_TMPDIR/bin/git-lfs"
   PATH="$BATS_TEST_TMPDIR/bin:$PATH" run splice push vendor/a
   [ "$status" -eq 0 ]
