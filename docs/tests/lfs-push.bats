@@ -151,7 +151,7 @@ has_lfs_content() {
   PATH="$BATS_TEST_TMPDIR/bin:$PATH" run splice push vendor/a
   [ "$status" -eq 1 ]
   [ "$(git -C "$upstream" rev-parse main)" = "$before" ]
-  [[ "$output" == *"vendor/a: Git LFS can't tell which files a push of "*" would upload to the LFS server that the monorepo's lfs.url names"* ]]
+  [[ "$output" == *"vendor/a: Git LFS can't tell which files a push of "*" would upload to the LFS server that lfs.url in .git/config names"* ]]
 }
 
 @test "push: a monorepo's own LFS server doesn't matter where Git LFS isn't installed" {
