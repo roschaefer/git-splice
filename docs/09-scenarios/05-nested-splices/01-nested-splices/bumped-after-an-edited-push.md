@@ -156,7 +156,7 @@ index d462f31..2447f36 100644
 The bump that `push` asked for merges *q* in, and conflicts:
 
 ```scrut
-$ git splice pull --bump vendor/a
+$ git splice pull --bump -m "p: pull vendor/a" vendor/a
 ok   vendor/a fetched
 ok   vendor/a/b fetched
 Auto-merging vendor/a/b/.splice
@@ -186,7 +186,7 @@ index d462f31,2447f36..0000000
  +\tcommit = 8d3f563c9320efc54eea13817067ee3d1a873d21 (escaped)
 ++=======
 + \tcommit = d5a2678cfdbe37f35f376a94e27b888d6bf0eb57 (escaped)
-++>>>>>>> 6bb8ab8 (splice: pull vendor/a from main at f557370)
+++>>>>>>> 1daa4c7 (p: pull vendor/a)
   \tid = 548ac82ad47ea22d (escaped)
   [upstream "origin"]
   \turl = https://git.example.com/b.git (escaped)
@@ -201,7 +201,7 @@ ok   bumped-after-an-edited-push-conflict.drawio.svg: a tree of 3 rows
 ```
 -->
 
-As lanes: *q* and the rebuild R part at *l*. Each of the three records
+As lanes: *q* and the rebuild R branch off at *l*. Each of the three records
 `b/` at another commit: *l* at *m*, the monorepo's H at *c'*, and *q*
 at *e'*:
 
@@ -227,7 +227,7 @@ Updated 1 path from the index
 
 ```scrut
 $ git add vendor/a/b/.splice &&
->   git commit -q -m "p: pull vendor/a, b/ at e'"
+>   git commit -q --no-edit
 ```
 
 ```scrut
