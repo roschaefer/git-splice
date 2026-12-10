@@ -1,7 +1,6 @@
-# Scenario: nested-splices, a bump after pushing an edited rebuild, the same record below
+# Scenario: nested-splices, bumped above, an edited push, never bumped below
 
-This is [a bump after pushing an edited
-rebuild](bumped-after-an-edited-push.md), where the splice below was
+This is [an edited push](edited-push.md), where the splice below was
 pushed but never bumped. The bump records the edited commit, and moves
 the record below from *m* to the commit that push sent.
 
@@ -9,7 +8,7 @@ the record below from *m* to the commit that push sent.
 
 <!--
 ```scrut {fail_fast: true, output_stream: combined}
-$ source "$TESTDIR/../../readme-setup.sh" && export GIT_CONFIG_COUNT=4 GIT_CONFIG_KEY_0="url.$UPSTREAM.insteadOf" GIT_CONFIG_VALUE_0=https://git.example.com/a.git GIT_CONFIG_KEY_1="url.$UPSTREAM-b.git.insteadOf" GIT_CONFIG_VALUE_1=https://git.example.com/b.git GIT_CONFIG_KEY_2=user.name GIT_CONFIG_VALUE_2=Test GIT_CONFIG_KEY_3=user.email GIT_CONFIG_VALUE_3=test@example.com
+$ source "$TESTDIR/../../../readme-setup.sh" && export GIT_CONFIG_COUNT=4 GIT_CONFIG_KEY_0="url.$UPSTREAM.insteadOf" GIT_CONFIG_VALUE_0=https://git.example.com/a.git GIT_CONFIG_KEY_1="url.$UPSTREAM-b.git.insteadOf" GIT_CONFIG_VALUE_1=https://git.example.com/b.git GIT_CONFIG_KEY_2=user.name GIT_CONFIG_VALUE_2=Test GIT_CONFIG_KEY_3=user.email GIT_CONFIG_VALUE_3=test@example.com
 ```
 -->
 
@@ -17,7 +16,7 @@ $ source "$TESTDIR/../../readme-setup.sh" && export GIT_CONFIG_COUNT=4 GIT_CONFI
 with the outer upstream reached as `https://git.example.com/a.git`:
 
 ```scrut
-$ build_scenario scenario_nested_splices https://git.example.com/b.git https://git.example.com/a.git
+$ build_scenario scenario_bumped_above https://git.example.com/b.git https://git.example.com/a.git
 ```
 
 Before: the monorepo changes `vendor/a/b/` with *c*:
@@ -27,12 +26,12 @@ $ echo "c" >>vendor/a/b/file.txt &&
 >   git commit -q -a -m "c: change b"
 ```
 
-![The tree: the monorepo at c; vendor/a/ at l, then dashed c'; b/ at m, then dashed c'](bumped-after-an-edited-push-same-record-below-before.drawio.svg)
+![The tree: the monorepo at c; vendor/a/ at l, then dashed c'; b/ at m, then dashed c'](edited-push-never-bumped-below-before.drawio.svg)
 
 <!--
 ```scrut
-$ check_drawing "$TESTDIR/bumped-after-an-edited-push-same-record-below-before.drawio.svg" l=$(git config --file vendor/a/.splice splice.commit) m=$(git config --file vendor/a/b/.splice splice.commit)
-ok   bumped-after-an-edited-push-same-record-below-before.drawio.svg: a tree of 3 rows
+$ check_drawing "$TESTDIR/edited-push-never-bumped-below-before.drawio.svg" l=$(git config --file vendor/a/.splice splice.commit) m=$(git config --file vendor/a/b/.splice splice.commit)
+ok   edited-push-never-bumped-below-before.drawio.svg: a tree of 3 rows
 ```
 -->
 
@@ -43,12 +42,12 @@ $ git splice push vendor/a/b
 ok   vendor/a/b: pushed 8d3f563 to main
 ```
 
-![The tree: the monorepo at c; vendor/a/ at l, then dashed c'; b/ at m, then c', solid](bumped-after-an-edited-push-same-record-below-pushed.drawio.svg)
+![The tree: the monorepo at c; vendor/a/ at l, then dashed c'; b/ at m, then c', solid](edited-push-never-bumped-below-pushed.drawio.svg)
 
 <!--
 ```scrut
-$ check_drawing "$TESTDIR/bumped-after-an-edited-push-same-record-below-pushed.drawio.svg" l=$(git config --file vendor/a/.splice splice.commit) m=$(git config --file vendor/a/b/.splice splice.commit)
-ok   bumped-after-an-edited-push-same-record-below-pushed.drawio.svg: a tree of 3 rows
+$ check_drawing "$TESTDIR/edited-push-never-bumped-below-pushed.drawio.svg" l=$(git config --file vendor/a/.splice splice.commit) m=$(git config --file vendor/a/b/.splice splice.commit)
+ok   edited-push-never-bumped-below-pushed.drawio.svg: a tree of 3 rows
 ```
 -->
 
@@ -93,12 +92,12 @@ index cd7515c..d462f31 100644
 As lanes: *q* and the rebuild R branch off at *l*, which records `b/` at
 *m*, as the monorepo's H does. Only *q* records *c'*:
 
-![The monorepo's c, H. In the lane vendor/a/: l, U(H) and merge-base(R,T); on it q, T and main; beside it the dashed c', R. Inside it, vendor/a/b/: m, U(H) and U(l); then c', U(q), T and R](bumped-after-an-edited-push-same-record-below-lanes.drawio.svg)
+![The monorepo's c, H. In the lane vendor/a/: l, U(H) and merge-base(R,T); on it q, T and main; beside it the dashed c', R. Inside it, vendor/a/b/: m, U(H) and U(l); then c', U(q), T and R](edited-push-never-bumped-below-lanes.drawio.svg)
 
 <!--
 ```scrut
-$ check_drawing "$TESTDIR/bumped-after-an-edited-push-same-record-below-lanes.drawio.svg" c=HEAD l="$l" q="$Q" m=$(git config --file vendor/a/b/.splice splice.commit)
-ok   bumped-after-an-edited-push-same-record-below-lanes.drawio.svg: 6 commits, 9 arrows, 6 boxes, 2 lanes
+$ check_drawing "$TESTDIR/edited-push-never-bumped-below-lanes.drawio.svg" c=HEAD l="$l" q="$Q" m=$(git config --file vendor/a/b/.splice splice.commit)
+ok   edited-push-never-bumped-below-lanes.drawio.svg: 6 commits, 9 arrows, 6 boxes, 2 lanes
 ```
 -->
 
@@ -132,11 +131,11 @@ p: bump vendor/a
  2 files changed, 2 insertions(+), 2 deletions(-)
 ```
 
-![The tree: the monorepo at p; vendor/a/ at q; b/ at c'](bumped-after-an-edited-push-same-record-below-after.drawio.svg)
+![The tree: the monorepo at p; vendor/a/ at q; b/ at c'](edited-push-never-bumped-below-after.drawio.svg)
 
 <!--
 ```scrut
-$ check_drawing "$TESTDIR/bumped-after-an-edited-push-same-record-below-after.drawio.svg" q="$Q"
-ok   bumped-after-an-edited-push-same-record-below-after.drawio.svg: a tree of 3 rows
+$ check_drawing "$TESTDIR/edited-push-never-bumped-below-after.drawio.svg" q="$Q"
+ok   edited-push-never-bumped-below-after.drawio.svg: a tree of 3 rows
 ```
 -->
