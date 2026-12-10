@@ -120,8 +120,10 @@ sets and unsets one.
 $ git splice merge --help | check-help option --bump
         Also moves the synced commit up to the upstream branch when there's
         nothing to merge, e.g. right after a push, in a commit that only
-        changes the splice's .splice, like a submodule bump. Later rebuilds
-        then start there, instead of rebuilding every pushed commit again.
+        changes the splice's .splice, like a submodule bump, and the
+        .splice of each splice below that the pushed commit records at a
+        commit its upstream has. Later rebuilds then start there, instead of
+        rebuilding every pushed commit again.
 ```
 
 Right after a push, the upstream branch has the pushed commits and the

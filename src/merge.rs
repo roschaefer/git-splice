@@ -28,6 +28,13 @@ fn newer_than_synced(synced: &str, target: &str) -> bool {
     synced.is_empty() || (target != synced && is_ancestor(synced, target))
 }
 
+/// Succeeds if the upstream branch has exactly the rebuild's files, as after
+/// push --rebuilt-commit, though not the rebuild's history.
+fn has_rebuilt_files(c: &Classified) -> bool {
+    !c.rebuilt.is_empty()
+        && tree_of(&c.target_ref).is_some_and(|tree| Some(tree) == tree_of(&c.rebuilt))
+}
+
 /// What a pull does with an upstream commit the folder already has the files of.
 #[derive(PartialEq)]
 pub enum EqualTree {
@@ -239,6 +246,9 @@ impl Repo<'_> {
                 return Err(Fail::Soft);
             }
             State::Pull | State::Diverged => {}
+        }
+        if self.merge_bump && has_rebuilt_files(c) {
+            return self.record_bump(c, path);
         }
         if self.merge_rebase {
             return self.rebase_onto_pull(c, path, branch, verb);
@@ -537,7 +547,7 @@ impl Repo<'_> {
             return Ok(());
         }
         let folder = tree_of(&target).ok_or(Fail::Soft)?;
-        self.commit_synced(c, path, &folder, &target, verb)?;
+        self.commit_synced(c, path, &folder, &folder, &target, verb)?;
         log_ok(
             Status::new(format!(
                 "{path}: recorded {} as the synced commit",
@@ -548,9 +558,10 @@ impl Repo<'_> {
         Ok(())
     }
 
-    /// For --bump: records the upstream branch as the synced commit, in a commit
-    /// that only changes the state file, though it's already part of the
-    /// rebuild's history. Never moves the synced commit backwards.
+    /// For --bump: records the upstream branch as the synced commit, though
+    /// it's already part of the rebuild's history, in a commit that changes
+    /// only state files (see record_bump). Never moves the synced commit
+    /// backwards.
     fn bump_synced(&mut self, c: &Classified, path: &str) -> Res<()> {
         let target = commit_of(&c.target_ref).unwrap_or_default();
         if target == c.synced {
@@ -569,25 +580,101 @@ impl Repo<'_> {
             );
             return Ok(());
         }
+        self.record_bump(c, path)
+    }
+
+    /// For --bump: records the upstream branch as the synced commit. One with
+    /// exactly the rebuild's files brings the records of the splices below
+    /// with it, where their upstreams have the commits it names; otherwise the
+    /// folder stays as it is, whatever its history.
+    fn record_bump(&mut self, c: &Classified, path: &str) -> Res<()> {
+        let target = commit_of(&c.target_ref).unwrap_or_default();
         let folder = git(&["rev-parse", &format!("HEAD:{path}")])
             .out()
             .ok_or(Fail::Soft)?;
-        self.commit_synced(c, path, &folder, &target, "bump")?;
+        let (bumped, below) = match tree_of(&target) {
+            Some(tree) if has_rebuilt_files(c) => match self.records_below(path, &tree) {
+                Some(below) => (tree, below),
+                None => (folder.clone(), Vec::new()),
+            },
+            _ => (folder.clone(), Vec::new()),
+        };
+        self.commit_synced(c, path, &folder, &bumped, &target, "bump")?;
         log_ok(format!(
             "{path}: bumped the synced commit to {}",
             short(&target)
         ));
+        for (nested, recorded) in below {
+            log_ok(
+                Status::new(format!(
+                    "{nested}: bumped the synced commit to {}",
+                    short(&recorded)
+                ))
+                .hint(format!("{path} records it at {}", short(&target))),
+            );
+        }
         Ok(())
     }
 
+    /// The splices below <path> that upstream tree <tree> records at another
+    /// commit than the folder does, with that commit; none if one of those
+    /// commits isn't on a fetched branch or tag of any upstream its splice
+    /// names.
+    fn records_below(&mut self, path: &str, tree: &str) -> Option<Vec<(String, String)>> {
+        let mut changed = Vec::new();
+        for below in self.nested_splices(tree) {
+            let recorded = git(&[
+                "config",
+                "--blob",
+                &format!("{tree}:{below}/{STATE_FILE}"),
+                "splice.commit",
+            ])
+            .out()
+            .unwrap_or_default();
+            let nested = format!("{path}/{below}");
+            if recorded == splice_config(&nested, "commit", "HEAD") {
+                continue;
+            }
+            if !self.on_an_upstream_of(&nested, &recorded) {
+                return None;
+            }
+            changed.push((nested, recorded));
+        }
+        Some(changed)
+    }
+
+    /// Succeeds if commit <commit> is on a fetched branch or tag of any
+    /// upstream splice <path> names: the pull above fetches them all.
+    fn on_an_upstream_of(&mut self, path: &str, commit: &str) -> bool {
+        if quietly(|| contained(self.require_upstream_list(path))).is_err() {
+            return false;
+        }
+        let names = self.upstream_lists.get(path).cloned().unwrap_or_default();
+        names.iter().any(|name| {
+            let url = self.url_of(path, name);
+            let key = self.upstream_key(&url).unwrap_or_default();
+            !key.is_empty()
+                && git(&[
+                    "for-each-ref",
+                    "--count=1",
+                    "--contains",
+                    commit,
+                    &format!("refs/splices/{key}/"),
+                ])
+                .out()
+                .is_some_and(|refs| !refs.is_empty())
+        })
+    }
+
     /// Commits <target> as the synced commit of splice <path>, with the
-    /// message of <verb>, changing only the state file: <folder> is the
-    /// folder's tree, before and after.
+    /// message of <verb>: the folder goes from tree <folder> to tree <new>,
+    /// whose own state file is replaced.
     fn commit_synced(
         &mut self,
         c: &Classified,
         path: &str,
         folder: &str,
+        new: &str,
         target: &str,
         verb: &str,
     ) -> Res<()> {
@@ -599,7 +686,7 @@ impl Repo<'_> {
             path,
             Some(folder),
             Some(&base_blob),
-            folder,
+            new,
             &new_blob,
             &message,
         )
