@@ -123,7 +123,9 @@ b_pushed_after_its_bump() {
   git splice push --rebuilt-commit "$squashed" vendor/a >/dev/null
   run splice pull --bump vendor/a
   [ "$status" -eq 0 ]
-  [ "${lines[-1]}" = "ok   vendor/a: bumped the synced commit to ${squashed:0:7}" ]
+  [ "${lines[-3]}" = "ok   vendor/a: bumped the synced commit to ${squashed:0:7}" ]
+  [ "${lines[-2]}" = "ok   vendor/a/b: bumped the synced commit to $(git -C "$upstream_b" rev-parse --short=7 main)" ]
+  [ "${lines[-1]}" = "     vendor/a records it at ${squashed:0:7}" ]
   [ "$(splice_config vendor/a commit)" = "$squashed" ]
   [ "$(splice_config vendor/a/b commit)" = "$(git -C "$upstream_b" rev-parse main)" ]
   run splice pull --bump vendor/a/b
@@ -139,7 +141,9 @@ b_pushed_after_its_bump() {
   git splice push --force --rebuilt-commit "$squashed" vendor/a >/dev/null
   run splice pull --bump vendor/a
   [ "$status" -eq 0 ]
-  [ "${lines[-1]}" = "ok   vendor/a: bumped the synced commit to ${squashed:0:7}" ]
+  [ "${lines[-3]}" = "ok   vendor/a: bumped the synced commit to ${squashed:0:7}" ]
+  [ "${lines[-2]}" = "ok   vendor/a/b: bumped the synced commit to $(git -C "$upstream_b" rev-parse --short=7 main)" ]
+  [ "${lines[-1]}" = "     vendor/a records it at ${squashed:0:7}" ]
   [ "$(splice_config vendor/a commit)" = "$squashed" ]
   [ "$(splice_config vendor/a/b commit)" = "$(git -C "$upstream_b" rev-parse main)" ]
 }
@@ -163,6 +167,7 @@ b_pushed_after_its_bump() {
   run splice pull --bump vendor/a
   [ "$status" -eq 0 ]
   [ "$(splice_config vendor/a commit)" = "$(git -C "$upstream" rev-parse main)" ]
+  [ "${lines[-1]}" = "ok   vendor/a: bumped the synced commit to $(git -C "$upstream" rev-parse --short=7 main)" ]
   [ "$(splice_config vendor/a/b commit)" = "$below" ]
 }
 

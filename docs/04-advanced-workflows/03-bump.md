@@ -8,7 +8,9 @@ work without it. A push doesn't even change it
 ([why](../03-concepts/02-sync-model.md#r-is-computed-not-stored)).
 
 But if you want to, you can: after a push, `git splice pull --bump`
-commits the pushed commit in `.splice`, and changes nothing else.
+commits the pushed commit in `.splice`, and the records of the
+[splices below it](../09-scenarios/05-nested-splices/01-nested-splices/03-bumped-above/README.md)
+as the pushed commit has them. It changes nothing else.
 
 Here the monorepo pushed *b*, *d* and *e*, which upstream now has as
 *b'*, *d'* and *e'*. Before the bump, `.splice` still names *n*, from the

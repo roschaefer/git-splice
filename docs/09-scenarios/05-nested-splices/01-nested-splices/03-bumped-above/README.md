@@ -70,6 +70,8 @@ $ git splice pull --bump -m "d: bump vendor/a" vendor/a
 ok   vendor/a fetched
 ok   vendor/a/b fetched
 ok   vendor/a: bumped the synced commit to c73d51c
+ok   vendor/a/b: bumped the synced commit to 8d3f563
+     vendor/a records it at c73d51c
 ```
 
 The bump records `b/` at *c'*, the commit the push of `b/` sent, so a

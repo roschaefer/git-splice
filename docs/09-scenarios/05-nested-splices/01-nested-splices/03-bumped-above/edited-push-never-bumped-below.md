@@ -12,8 +12,9 @@ $ source "$TESTDIR/../../../readme-setup.sh" && export GIT_CONFIG_COUNT=4 GIT_CO
 ```
 -->
 
-[`setup.bash`](setup.bash) builds the state of the [README](README.md),
-with the outer upstream reached as `https://git.example.com/a.git`:
+[`setup.bash`](setup.bash) builds the state of the
+[parent scenario](../README.md), with the outer upstream reached as
+`https://git.example.com/a.git`:
 
 ```scrut
 $ build_scenario scenario_bumped_above https://git.example.com/b.git https://git.example.com/a.git
@@ -110,6 +111,8 @@ $ git splice pull --bump -m "p: bump vendor/a" vendor/a
 ok   vendor/a fetched
 ok   vendor/a/b fetched
 ok   vendor/a: bumped the synced commit to ef0077b
+ok   vendor/a/b: bumped the synced commit to 8d3f563
+     vendor/a records it at ef0077b
 ```
 
 ```scrut

@@ -558,9 +558,10 @@ impl Repo<'_> {
         Ok(())
     }
 
-    /// For --bump: records the upstream branch as the synced commit, in a commit
-    /// that only changes the state file, though it's already part of the
-    /// rebuild's history. Never moves the synced commit backwards.
+    /// For --bump: records the upstream branch as the synced commit, though
+    /// it's already part of the rebuild's history, in a commit that changes
+    /// only state files (see record_bump). Never moves the synced commit
+    /// backwards.
     fn bump_synced(&mut self, c: &Classified, path: &str) -> Res<()> {
         let target = commit_of(&c.target_ref).unwrap_or_default();
         if target == c.synced {
@@ -591,23 +592,36 @@ impl Repo<'_> {
         let folder = git(&["rev-parse", &format!("HEAD:{path}")])
             .out()
             .ok_or(Fail::Soft)?;
-        let bumped = match tree_of(&target) {
-            Some(tree) if has_rebuilt_files(c) && self.records_below_fetched(path, &tree) => tree,
-            _ => folder.clone(),
+        let (bumped, below) = match tree_of(&target) {
+            Some(tree) if has_rebuilt_files(c) => match self.records_below(path, &tree) {
+                Some(below) => (tree, below),
+                None => (folder.clone(), Vec::new()),
+            },
+            _ => (folder.clone(), Vec::new()),
         };
         self.commit_synced(c, path, &folder, &bumped, &target, "bump")?;
         log_ok(format!(
             "{path}: bumped the synced commit to {}",
             short(&target)
         ));
+        for (nested, recorded) in below {
+            log_ok(
+                Status::new(format!(
+                    "{nested}: bumped the synced commit to {}",
+                    short(&recorded)
+                ))
+                .hint(format!("{path} records it at {}", short(&target))),
+            );
+        }
         Ok(())
     }
 
-    /// Succeeds if each splice below <path> that upstream tree <tree> records
-    /// at another commit than the folder does has that commit on a fetched
-    /// branch or tag of its upstream.
-    fn records_below_fetched(&self, path: &str, tree: &str) -> bool {
-        self.nested_splices(tree).iter().all(|below| {
+    /// The splices below <path> that upstream tree <tree> records at another
+    /// commit than the folder does, with that commit; none if one of those
+    /// commits isn't on a fetched branch or tag of its splice's upstream.
+    fn records_below(&self, path: &str, tree: &str) -> Option<Vec<(String, String)>> {
+        let mut changed = Vec::new();
+        for below in self.nested_splices(tree) {
             let recorded = git(&[
                 "config",
                 "--blob",
@@ -618,10 +632,10 @@ impl Repo<'_> {
             .unwrap_or_default();
             let nested = format!("{path}/{below}");
             if recorded == splice_config(&nested, "commit", "HEAD") {
-                return true;
+                continue;
             }
             let key = self.key_of(&nested);
-            !key.is_empty()
+            let fetched = !key.is_empty()
                 && git(&[
                     "for-each-ref",
                     "--count=1",
@@ -630,8 +644,13 @@ impl Repo<'_> {
                     &format!("refs/splices/{key}/"),
                 ])
                 .out()
-                .is_some_and(|refs| !refs.is_empty())
-        })
+                .is_some_and(|refs| !refs.is_empty());
+            if !fetched {
+                return None;
+            }
+            changed.push((nested, recorded));
+        }
+        Some(changed)
     }
 
     /// Commits <target> as the synced commit of splice <path>, with the

@@ -14,8 +14,9 @@ $ source "$TESTDIR/../../../readme-setup.sh" && export GIT_CONFIG_COUNT=4 GIT_CO
 ```
 -->
 
-[`setup.bash`](setup.bash) builds the state of the [README](README.md),
-with the outer upstream reached as `https://git.example.com/a.git`:
+[`setup.bash`](setup.bash) builds the state of the
+[parent scenario](../README.md), with the outer upstream reached as
+`https://git.example.com/a.git`:
 
 ```scrut
 $ build_scenario scenario_bumped_above https://git.example.com/b.git https://git.example.com/a.git
@@ -147,9 +148,8 @@ index d462f31..2447f36 100644
  \turl = https://git.example.com/b.git (escaped)
 ```
 
-As lanes: *q* and the rebuild R branch off at *l*. Each of the three
-records `b/` at another commit: *l* at *m*, the monorepo's H at *c'*,
-and *q* at *e'*:
+As lanes: *q* and the rebuild R branch off at *l*. *q* records `b/` at
+*e'*, the monorepo's H at *c'*:
 
 ![The monorepo's c, d and e, H at e. In the lane vendor/a/: l, U(H) and merge-base(R,T); on it q, T and main; beside it the dashed c', then the dashed e', R. Inside it, vendor/a/b/: m, U(l); c', U(H); e', U(q), T and R](edited-push-lanes.drawio.svg)
 
@@ -169,6 +169,8 @@ $ git splice pull --bump -m "p: bump vendor/a" vendor/a
 ok   vendor/a fetched
 ok   vendor/a/b fetched
 ok   vendor/a: bumped the synced commit to f557370
+ok   vendor/a/b: bumped the synced commit to d5a2678
+     vendor/a records it at f557370
 ```
 
 It takes *q*'s record of `b/` too, *e'*, the commit the push of `b/`
