@@ -618,8 +618,9 @@ impl Repo<'_> {
 
     /// The splices below <path> that upstream tree <tree> records at another
     /// commit than the folder does, with that commit; none if one of those
-    /// commits isn't on a fetched branch or tag of its splice's upstream.
-    fn records_below(&self, path: &str, tree: &str) -> Option<Vec<(String, String)>> {
+    /// commits isn't on a fetched branch or tag of any upstream its splice
+    /// names.
+    fn records_below(&mut self, path: &str, tree: &str) -> Option<Vec<(String, String)>> {
         let mut changed = Vec::new();
         for below in self.nested_splices(tree) {
             let recorded = git(&[
@@ -634,23 +635,35 @@ impl Repo<'_> {
             if recorded == splice_config(&nested, "commit", "HEAD") {
                 continue;
             }
-            let key = self.key_of(&nested);
-            let fetched = !key.is_empty()
-                && git(&[
-                    "for-each-ref",
-                    "--count=1",
-                    "--contains",
-                    &recorded,
-                    &format!("refs/splices/{key}/"),
-                ])
-                .out()
-                .is_some_and(|refs| !refs.is_empty());
-            if !fetched {
+            if !self.on_an_upstream_of(&nested, &recorded) {
                 return None;
             }
             changed.push((nested, recorded));
         }
         Some(changed)
+    }
+
+    /// Succeeds if commit <commit> is on a fetched branch or tag of any
+    /// upstream splice <path> names: the pull above fetches them all.
+    fn on_an_upstream_of(&mut self, path: &str, commit: &str) -> bool {
+        if quietly(|| contained(self.require_upstream_list(path))).is_err() {
+            return false;
+        }
+        let names = self.upstream_lists.get(path).cloned().unwrap_or_default();
+        names.iter().any(|name| {
+            let url = self.url_of(path, name);
+            let key = self.upstream_key(&url).unwrap_or_default();
+            !key.is_empty()
+                && git(&[
+                    "for-each-ref",
+                    "--count=1",
+                    "--contains",
+                    commit,
+                    &format!("refs/splices/{key}/"),
+                ])
+                .out()
+                .is_some_and(|refs| !refs.is_empty())
+        })
     }
 
     /// Commits <target> as the synced commit of splice <path>, with the

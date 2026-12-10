@@ -157,6 +157,23 @@ b_pushed_after_its_bump() {
   [ "$(splice_config vendor/a/b commit)" = "$(git -C "$upstream_b" rev-parse main)" ]
 }
 
+@test "nested: pull --bump records a splice below at a commit only its other upstream has" {
+  scenario_nested_splices "$monorepo" "$upstream"
+  local fork="$BATS_TEST_TMPDIR/upstream-b-fork.git"
+  git clone -q --bare "$upstream_b" "$fork"
+  cd "$monorepo"
+  git config --file vendor/a/b/.splice upstream.fork.url "$fork"
+  git config --file vendor/a/b/.splice splice.default-upstream origin
+  git commit -q -m "vendor/a/b: add fork" -- vendor/a/b/.splice
+  commit_local "$monorepo" vendor/a/b "c"
+  git splice push --upstream fork vendor/a/b >/dev/null
+  git splice push vendor/a >/dev/null
+  run splice pull --bump vendor/a
+  [ "$status" -eq 0 ]
+  [ "$(splice_config vendor/a commit)" = "$(git -C "$upstream" rev-parse main)" ]
+  [ "$(splice_config vendor/a/b commit)" = "$(git -C "$fork" rev-parse main)" ]
+}
+
 @test "nested: pull --bump keeps the record of a splice below whose upstream lacks the commit the one above records" {
   scenario_nested_splices "$monorepo" "$upstream"
   cd "$monorepo"
