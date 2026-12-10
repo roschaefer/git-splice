@@ -110,17 +110,17 @@ b_pushed_after_its_bump() {
   scenario_nested_splices "$monorepo" "$upstream"
   cd "$monorepo"
   commit_local "$monorepo" vendor/a/b "c"
-  git splice push vendor/a/b >/dev/null
-  git splice pull --bump vendor/a/b >/dev/null
+  splice push vendor/a/b >/dev/null
+  splice pull --bump vendor/a/b >/dev/null
   commit_local "$monorepo" vendor/a/b "e"
-  git splice push vendor/a/b >/dev/null
+  splice push vendor/a/b >/dev/null
 }
 
 @test "nested: pull --bump records a squashed push of the splice above, and the push of the one below that it records" {
   b_pushed_after_its_bump
   local squashed
-  squashed="$(git commit-tree "$(git splice rebuild vendor/a)^{tree}" -p "$(splice_config vendor/a commit)" -m squashed)"
-  git splice push --rebuilt-commit "$squashed" vendor/a >/dev/null
+  squashed="$(git commit-tree "$(splice rebuild vendor/a)^{tree}" -p "$(splice_config vendor/a commit)" -m squashed)"
+  splice push --rebuilt-commit "$squashed" vendor/a >/dev/null
   run splice pull --bump vendor/a
   [ "$status" -eq 0 ]
   [ "${lines[-3]}" = "ok   vendor/a: bumped the synced commit to ${squashed:0:7}" ]
@@ -137,8 +137,8 @@ b_pushed_after_its_bump() {
 @test "nested: pull --bump records a forced push of the splice above that doesn't build on its synced commit" {
   b_pushed_after_its_bump
   local squashed
-  squashed="$(git commit-tree "$(git splice rebuild vendor/a)^{tree}" -p "$(splice_config vendor/a commit)~1" -m squashed)"
-  git splice push --force --rebuilt-commit "$squashed" vendor/a >/dev/null
+  squashed="$(git commit-tree "$(splice rebuild vendor/a)^{tree}" -p "$(splice_config vendor/a commit)~1" -m squashed)"
+  splice push --force --rebuilt-commit "$squashed" vendor/a >/dev/null
   run splice pull --bump vendor/a
   [ "$status" -eq 0 ]
   [ "${lines[-3]}" = "ok   vendor/a: bumped the synced commit to ${squashed:0:7}" ]
@@ -150,7 +150,7 @@ b_pushed_after_its_bump() {
 
 @test "nested: pull --bump after a plain push above records the push of the splice below too" {
   b_pushed_after_its_bump
-  git splice push vendor/a >/dev/null
+  splice push vendor/a >/dev/null
   run splice pull --bump vendor/a
   [ "$status" -eq 0 ]
   [ "$(splice_config vendor/a commit)" = "$(git -C "$upstream" rev-parse main)" ]
@@ -166,8 +166,8 @@ b_pushed_after_its_bump() {
   git config --file vendor/a/b/.splice splice.default-upstream origin
   git commit -q -m "vendor/a/b: add fork" -- vendor/a/b/.splice
   commit_local "$monorepo" vendor/a/b "c"
-  git splice push --upstream fork vendor/a/b >/dev/null
-  git splice push vendor/a >/dev/null
+  splice push --upstream fork vendor/a/b >/dev/null
+  splice push vendor/a >/dev/null
   run splice pull --bump vendor/a
   [ "$status" -eq 0 ]
   [ "$(splice_config vendor/a commit)" = "$(git -C "$upstream" rev-parse main)" ]
@@ -180,7 +180,7 @@ b_pushed_after_its_bump() {
   commit_local "$monorepo" vendor/a/b "c"
   local below
   below="$(splice_config vendor/a/b commit)"
-  git splice push vendor/a >/dev/null
+  splice push vendor/a >/dev/null
   run splice pull --bump vendor/a
   [ "$status" -eq 0 ]
   [ "$(splice_config vendor/a commit)" = "$(git -C "$upstream" rev-parse main)" ]
