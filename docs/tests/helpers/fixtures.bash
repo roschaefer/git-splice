@@ -238,7 +238,7 @@ splice_state() {
   output="$(splice status "$1")" || return
   label="$(sed -n '3,$p' <<<"$output" | grep -v '^$' | head -n 1 | sed 's/^  //; s/  .*//')"
   case "$label" in
-    "up to date") echo up-to-date ;;
+    "up to date" | "up to date, synced commit "*) echo up-to-date ;;
     "unchanged, no upstream branch" | "new, ahead "* | "?? no upstream branch") echo missing-branch ;;
     "?? never fetched" | "?? no upstream branches recorded") echo no-local-branches ;;
     "?? synced commit "*) echo missing-synced ;;

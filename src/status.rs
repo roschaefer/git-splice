@@ -110,7 +110,8 @@ fn classify_row(repo: &mut Repo, path: &str, branch: &str) -> Res<Row> {
             format!("up to date, synced commit {} isn't here", short(&c.synced)),
             if repo.several_upstreams(path) {
                 format!(
-                    "run 'git splice fetch {}' to fetch every upstream",
+                    "run 'git splice fetch {}' to fetch every upstream, then 'git splice pull --bump {option}{}' if none has it",
+                    shell_path(path),
                     shell_path(path)
                 )
             } else {

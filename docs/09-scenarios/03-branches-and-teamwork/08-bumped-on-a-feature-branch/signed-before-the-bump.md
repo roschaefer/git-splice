@@ -155,7 +155,6 @@ $ check_drawing "$TESTDIR/merged.drawio.svg" \
 >   x=refs/splices/upstream/heads/main s=refs/splices/upstream/heads/feature \
 >   b=HEAD^2~1 c=HEAD^2
 ok   merged.drawio.svg: 6 commits, 8 arrows, 3 boxes, 1 lanes
-[0]
 ```
 -->
 
