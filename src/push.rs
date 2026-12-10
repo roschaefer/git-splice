@@ -71,10 +71,7 @@ fn lfs_settings(path: &str, url: &str, rebuilt: &str, fetched_ref: &str) -> Res<
         Some(settings) => Ok(settings),
         None => match pushes_lfs_files(url, rebuilt, fetched_ref) {
             Some(false) => Ok(Vec::new()),
-            _ => fail(format!(
-                "{path}: Git can't read the .lfsconfig of {}",
-                short(rebuilt)
-            )),
+            _ => fail(format!("{path}: Git can't read {path}/.lfsconfig")),
         },
     }
 }

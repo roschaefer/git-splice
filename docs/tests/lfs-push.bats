@@ -110,7 +110,7 @@ has_lfs_content() {
   git commit -q -m "break the upstream's .lfsconfig"
   run splice push vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"vendor/a: Git can't read the .lfsconfig of "* ]]
+  [[ "$output" == *"vendor/a: Git can't read vendor/a/.lfsconfig"* ]]
 }
 
 @test "push: uploads to the upstream's LFS server where nothing names another" {
