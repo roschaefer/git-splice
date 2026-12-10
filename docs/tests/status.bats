@@ -62,6 +62,27 @@ assert_state() {
   splice fetch vendor/a >/dev/null 2>&1
   [ "$(splice_state vendor/a)" = up-to-date ]
 }
+@test "status: an up-to-date splice whose synced commit is gone names it, and says to fetch, then bump" {
+  scenario_up_to_date "$monorepo" "$upstream"
+  cd "$monorepo"
+  git config --file vendor/a/.splice splice.commit 1234567890123456789012345678901234567890
+  git commit -q -am "record a commit nobody has"
+  run splice status
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(printf "On branch main\n\n  up to date, synced commit 1234567 isn't here  vendor/a  run 'git splice fetch vendor/a', then 'git splice pull --bump vendor/a' if upstream doesn't have it")" ]
+}
+
+@test "status: pull --bump records the upstream's commit for a splice whose synced commit is gone" {
+  scenario_up_to_date "$monorepo" "$upstream"
+  cd "$monorepo"
+  git config --file vendor/a/.splice splice.commit 1234567890123456789012345678901234567890
+  git commit -q -am "record a commit nobody has"
+  splice pull --bump vendor/a >/dev/null 2>&1
+  [ "$(splice_config vendor/a commit)" = "$(git -C "$upstream" rev-parse main)" ]
+  run splice status
+  [ "$output" = "$(printf "On branch main\n\n  up to date  vendor/a")" ]
+}
+
 @test "state: missing-branch" { assert_state feature-branch-unchanged missing-branch; }
 @test "state: push after pulling a divergence" { assert_state diverged-then-pulled push; }
 @test "state: push after our own push and another local change" { assert_state pushed-then-changed push; }

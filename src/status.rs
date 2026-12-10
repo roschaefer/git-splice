@@ -101,6 +101,27 @@ fn classify_row(repo: &mut Repo, path: &str, branch: &str) -> Res<Row> {
             format!("!! {} isn't here", c.target.description()),
             fetch_hint,
         ),
+        // This clone lacks the synced commit, and no rebuild makes it again,
+        // but the upstream branch has the folder's files: the next change to
+        // either side needs a record of a commit the upstream has, as push
+        // reminds too. Another upstream of the splice may still have it.
+        State::UpToDate if !c.synced.is_empty() && !commit_here(&c.synced) => (
+            false,
+            format!("up to date, synced commit {} isn't here", short(&c.synced)),
+            if repo.several_upstreams(path) {
+                format!(
+                    "run 'git splice fetch {}' to fetch every upstream, then 'git splice pull --bump {option}{}' if none has it",
+                    shell_path(path),
+                    shell_path(path)
+                )
+            } else {
+                format!(
+                    "run 'git splice fetch {option}{}', then 'git splice pull --bump {option}{}' if upstream doesn't have it",
+                    shell_path(path),
+                    shell_path(path)
+                )
+            },
+        ),
         State::UpToDate => (true, "up to date".to_string(), String::new()),
         State::Push | State::Pull | State::Diverged => {
             // Ahead: commits of the rebuild R the upstream branch T lacks,

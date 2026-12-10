@@ -496,6 +496,17 @@ known_keys="the keys are splice.id, splice.commit, splice.default-upstream,
   [ "$output" = "!!   vendor/a/.splice has no id" ]
 }
 
+@test "upstreams: status of an up-to-date splice with several upstreams whose synced commit isn't here says to fetch every upstream" {
+  scenario_several_upstreams "$monorepo" "$upstream"
+  cd "$monorepo"
+  add_upstream vendor/a fork "$fork" origin
+  git config --file vendor/a/.splice splice.commit 1234567890123456789012345678901234567890
+  git commit -q -am "record a commit nobody has"
+  run splice status
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(printf "On branch main\n\n  up to date, synced commit 1234567 isn't here  vendor/a -> origin/main  run 'git splice fetch vendor/a' to fetch every upstream, then 'git splice pull --bump vendor/a' if none has it")" ]
+}
+
 @test "upstreams: in a fresh clone, pull says a synced commit only the other upstream has isn't on the one it fetched, and fetch gets it" {
   scenario_several_upstreams "$monorepo" "$upstream"
   seed_bare_repo "$upstream" "origin only" main other.txt

@@ -7,10 +7,11 @@ pull request's commit, and the library deletes the branch. There, a
 fresh clone of the monorepo makes the commit again from the monorepo's
 history. Here the library's maintainer signed the commit before the
 bump. `git-splice` never signs a rebuilt commit, since a signature would
-make each rebuild differ, so no rebuild gives the signed one. In a clone
-that can't fetch it, the commands that need it stop, and `pull` offers
-only ways out that give up one side, until a repository that still has
-the commit shares it.
+make each rebuild differ, so no rebuild gives the signed one. A clone
+that can't fetch it names it in `status`, and a bump records a commit
+the library keeps. Once the library goes on, the commands that need the
+signed commit stop, and `pull` offers only ways out that give up one
+side, until a repository that still has the commit shares it.
 
 ## Output
 
@@ -136,12 +137,29 @@ ok   signed-and-bumped.drawio.svg: 5 commits, 6 arrows, 3 boxes, 1 lanes
 ```
 -->
 
-The monorepo merges `feature`, and the library squash-merges the pull
-request as *q*, deletes its branch, and goes on with *f*:
+The monorepo merges `feature`:
 
 ```scrut
 $ git switch -q main && git merge -q --no-ff -m "d: merge feature" feature
 ```
+
+<div align="center">
+
+![The monorepo's a and d on main, d merging b and c, H and B at d; in vendor/a/, x on main, which is T and U(a), and on top of it s on feature, which is R, U(H) and U(B)](merged.drawio.svg)
+
+</div>
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/merged.drawio.svg" \
+>   x=refs/splices/upstream/heads/main s=refs/splices/upstream/heads/feature \
+>   b=HEAD^2~1 c=HEAD^2
+ok   merged.drawio.svg: 6 commits, 8 arrows, 3 boxes, 1 lanes
+```
+-->
+
+The library squash-merges the pull request as *q* and deletes its
+branch:
 
 ```scrut
 $ cd "$MAINTAINER" &&
@@ -155,34 +173,27 @@ $ git commit -q -m "q: an option (#1)" &&
 >   git push -q origin main :feature
 ```
 
-```scrut
-$ echo "a further change" >other.txt &&
->   git add other.txt &&
->   git commit -q -m "f: a further change" &&
->   git push -q origin main
-```
-
-The monorepo that bumped fetches them. *s* is on no upstream branch any
+The monorepo that bumped fetches it. *s* is on no upstream branch any
 more, but the monorepo has it, and still records it:
 
 ```scrut
 $ cd "$MONOREPO" && git splice fetch vendor/a
-ok   vendor/a fetched (main moved e859a6b..9a6b441)
+ok   vendor/a fetched (main moved e859a6b..a726070)
 ```
 
 <div align="center">
 
-![The monorepo's a and d on main, d merging b and c, H and B at d; in vendor/a/, x with the children q and, dashed, s, which is R, U(H) and U(B); f on q, which is T](squash-merged.drawio.svg)
+![The monorepo's a and d on main, d merging b and c, H and B at d; in vendor/a/, x with the children q and, dashed, s, which is R, U(H) and U(B); q is T](squash-merged.drawio.svg)
 
 </div>
 
 <!--
 ```scrut
 $ check_drawing "$TESTDIR/squash-merged.drawio.svg" \
->   x=refs/splices/upstream/heads/main~2 \
+>   x=refs/splices/upstream/heads/main~1 \
 >   s="$(git config --file vendor/a/.splice splice.commit)" \
 >   b=HEAD^2~1 c=HEAD^2
-ok   squash-merged.drawio.svg: 8 commits, 10 arrows, 3 boxes, 1 lanes
+ok   squash-merged.drawio.svg: 7 commits, 9 arrows, 3 boxes, 1 lanes
 ```
 -->
 
@@ -193,7 +204,105 @@ it:
 $ git -C "$UPSTREAM" gc -q --prune=now
 ```
 
+### A fresh clone, before the library goes on
+
+A clone of the monorepo can't fetch *s* now. The folder has *q*'s files,
+so the splice is up to date, but `status` names the missing commit:
+
+```scrut
+$ cd "$(dirname "$MONOREPO")" &&
+>   git clone -q "file://$MONOREPO" early &&
+>   cd early &&
+>   git config user.name "Colleague" &&
+>   git config user.email "colleague@example.com"
+```
+
+```scrut
+$ git splice fetch vendor/a
+ok   vendor/a fetched
+\?\?   vendor/a: could not fetch commit [0-9a-f]{7} from upstream (regex)
+```
+
+```scrut
+$ git splice status
+On branch main
+
+  up to date, synced commit [0-9a-f]{7} isn't here  vendor/a  run 'git splice fetch vendor/a', then 'git splice pull --bump vendor/a' if upstream doesn't have it (regex)
+```
+
+The fetch above found that the library doesn't have it, so the bump
+records *q*, which the library keeps:
+
+```scrut
+$ git splice pull --bump -m "e: bump vendor/a to the library's merge" vendor/a
+ok   vendor/a fetched
+\?\?   vendor/a: could not fetch commit [0-9a-f]{7} from upstream (regex)
+ok   vendor/a: recorded a726070 as the synced commit
+     the folder already has its files
+```
+
+```scrut
+$ git splice status
+On branch main
+
+  up to date  vendor/a
+```
+
+<div align="center">
+
+![The early clone: a, d and e on main, d merging b and c, H and B at e; in vendor/a/, x with the child q, which is T, R, U(H) and U(B)](bumped-early.drawio.svg)
+
+</div>
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/bumped-early.drawio.svg" \
+>   x=refs/splices/upstream/heads/main~1 \
+>   b=HEAD~1^2~1 c=HEAD~1^2
+ok   bumped-early.drawio.svg: 7 commits, 8 arrows, 2 boxes, 1 lanes
+```
+-->
+
+### The library goes on
+
+Without that bump, the library's next commit, *f*, leaves the folder
+behind:
+
+```scrut
+$ cd "$MAINTAINER" &&
+>   echo "a further change" >other.txt &&
+>   git add other.txt &&
+>   git commit -q -m "f: a further change" &&
+>   git push -q origin main
+```
+
+The monorepo that bumped fetches it. Its folder is behind *f* now, and
+its synced commit is still *s*:
+
+```scrut
+$ cd "$MONOREPO" && git splice fetch vendor/a
+ok   vendor/a fetched (main moved a726070..9a6b441)
+```
+
+<div align="center">
+
+![The monorepo's a and d on main, d merging b and c, H and B at d; in vendor/a/, x with the children q and, dashed, s, which is R, U(H) and U(B); f on q, which is T](went-on.drawio.svg)
+
+</div>
+
+<!--
+```scrut
+$ check_drawing "$TESTDIR/went-on.drawio.svg" \
+>   x=refs/splices/upstream/heads/main~2 \
+>   s="$(git config --file vendor/a/.splice splice.commit)" \
+>   b=HEAD^2~1 c=HEAD^2
+ok   went-on.drawio.svg: 8 commits, 10 arrows, 3 boxes, 1 lanes
+```
+-->
+
 ### A fresh clone stops
+
+A clone of the monorepo has the same history, but not *s*:
 
 ```scrut
 $ cd "$(dirname "$MONOREPO")" &&
@@ -274,7 +383,7 @@ $ git fetch -q origin tag synced-vendor-a
 ```
 
 ```scrut
-$ git splice pull -m "e: pull vendor/a" vendor/a
+$ git splice pull -m "g: pull vendor/a" vendor/a
 ok   vendor/a fetched
 ok   vendor/a: pulled 9a6b441
 ```
@@ -288,7 +397,7 @@ On branch main
 
 <div align="center">
 
-![The colleague's monorepo: a, d and e on main, d merging b and c, H and B at e; in vendor/a/, x with the children q and, dashed, s, which is U(d); f on q, which is T, R, U(H) and U(B)](pulled-after-the-tag.drawio.svg)
+![The colleague's monorepo: a, d and g on main, d merging b and c, H and B at g; in vendor/a/, x with the children q and, dashed, s, which is U(d); f on q, which is T, R, U(H) and U(B)](pulled-after-the-tag.drawio.svg)
 
 </div>
 
@@ -302,6 +411,8 @@ ok   pulled-after-the-tag.drawio.svg: 9 commits, 11 arrows, 3 boxes, 1 lanes
 -->
 
 Without a repository that has *s*, the clone has only the ways `pull`
-offered. A bump on `main` after the library's merge, rather than on
-`feature`, records a commit the library keeps
+offered, unless a bump recorded *q* [before the library went
+on](#a-fresh-clone-before-the-library-goes-on). A bump on `main` after
+the library's merge, rather than on `feature`, records a commit the
+library keeps
 ([when not to bump](../../../04-advanced-workflows/03-bump.md#when-not-to-bump)).
