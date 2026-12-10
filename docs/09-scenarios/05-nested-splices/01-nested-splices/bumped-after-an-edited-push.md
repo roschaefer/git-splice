@@ -1,16 +1,11 @@
 # Scenario: nested-splices, a bump after pushing an edited rebuild
 
-> **Known bug, [#691](https://github.com/roschaefer/git-splice/issues/691).** This page shows what `git-splice` does today, bug included. See [known bugs and limitations](../../99-known-bugs.md#known-bugs).
-
 `push --rebuilt-commit` sends an edited rebuild, e.g. squashed, and asks
-for a `pull --bump` to record it. That bump merges instead when the
-splice below was pushed after its last bump: the rebuild above then
-records it at the commit its push sent, but the folder still records
-the synced commit. Where the merge base records a third commit below,
-as here, the merge conflicts in the `.splice` of the splice below, a
-file only `git-splice` wrote. Where [the merge base records the same commit
-below](bumped-after-an-edited-push-same-record-below.md) as the
-monorepo, it merges cleanly and moves the record below.
+for a `pull --bump` to record it. Here the splice below was pushed after
+its last bump: the rebuild above records it at the commit that push
+sent, while the folder still records the synced commit. The bump
+records the edited commit, and the record below along with it, so
+neither splice has a bump left to do.
 
 ## Output
 
@@ -153,61 +148,11 @@ index d462f31..2447f36 100644
  \turl = https://git.example.com/b.git (escaped)
 ```
 
-## The bump
+As lanes: *q* and the rebuild R branch off at *l*. Each of the three
+records `b/` at another commit: *l* at *m*, the monorepo's H at *c'*,
+and *q* at *e'*:
 
-The bump that `push` asked for merges *q* in, and conflicts:
-
-```scrut
-$ git splice pull --bump -m "p: pull vendor/a" vendor/a
-ok   vendor/a fetched
-ok   vendor/a/b fetched
-Auto-merging vendor/a/b/.splice
-CONFLICT (content): Merge conflict in vendor/a/b/.splice
-!!   vendor/a: conflict
-     resolve it, then:
-     git commit
-     or to give up:
-     git cherry-pick --abort
-!!   vendor/a: pull failed
-!!   Failed: vendor/a
-[1]
-```
-
-The merge base, *l*, records `b/` at *m*; the monorepo at *c'*, and *q*
-at *e'*. Three commits, so Git can't pick one:
-
-```scrut
-$ git diff vendor/a/b/.splice
-diff --cc vendor/a/b/.splice
-index d462f31,2447f36..0000000
---- a/vendor/a/b/.splice
-+++ b/vendor/a/b/.splice
-@@@ -1,5 -1,5 +1,9 @@@
-  [splice]
-++<<<<<<< HEAD
- +\tcommit = 8d3f563c9320efc54eea13817067ee3d1a873d21 (escaped)
-++=======
-+ \tcommit = d5a2678cfdbe37f35f376a94e27b888d6bf0eb57 (escaped)
-++>>>>>>> 1daa4c7 (p: pull vendor/a)
-  \tid = 548ac82ad47ea22d (escaped)
-  [upstream "origin"]
-  \turl = https://git.example.com/b.git (escaped)
-```
-
-![The tree: the monorepo at e; vendor/a/ at l, then dashed e', with q merged in, outlined red, and the folder marked conflict; b/ at c', then e', solid](bumped-after-an-edited-push-conflict.drawio.svg)
-
-<!--
-```scrut
-$ check_drawing "$TESTDIR/bumped-after-an-edited-push-conflict.drawio.svg" e=HEAD l="$Q~1" q="$Q"
-ok   bumped-after-an-edited-push-conflict.drawio.svg: a tree of 3 rows
-```
--->
-
-As lanes: *q* and the rebuild R branch off at *l*. Each of the three records
-`b/` at another commit: *l* at *m*, the monorepo's H at *c'*, and *q*
-at *e'*:
-
-![The monorepo's c, d and e, H at e. In the lane vendor/a/: l, U(H) and merge-base(R,T); on it q, outlined red, T and main; beside it the dashed c', then the dashed e', R. Inside it, vendor/a/b/: m, U(l); c', U(H); e', U(q), T and R](bumped-after-an-edited-push-lanes.drawio.svg)
+![The monorepo's c, d and e, H at e. In the lane vendor/a/: l, U(H) and merge-base(R,T); on it q, T and main; beside it the dashed c', then the dashed e', R. Inside it, vendor/a/b/: m, U(l); c', U(H); e', U(q), T and R](bumped-after-an-edited-push-lanes.drawio.svg)
 
 <!--
 ```scrut
@@ -216,20 +161,23 @@ ok   bumped-after-an-edited-push-lanes.drawio.svg: 10 commits, 14 arrows, 7 boxe
 ```
 -->
 
-## The way out
+## The bump
 
-Take *q*'s side, *e'*, the commit the push of `b/` sent. It has the
-folder's files, so `b/` is synced at it, and a later bump of `b/` has
-nothing left to record:
+The bump that `push` asked for records *q*:
 
 ```scrut
-$ git checkout --theirs vendor/a/b/.splice
-Updated 1 path from the index
+$ git splice pull --bump -m "p: bump vendor/a" vendor/a
+ok   vendor/a fetched
+ok   vendor/a/b fetched
+ok   vendor/a: bumped the synced commit to f557370
 ```
 
+It takes *q*'s record of `b/` too, *e'*, the commit the push of `b/`
+sent:
+
 ```scrut
-$ git add vendor/a/b/.splice &&
->   git commit -q --no-edit
+$ git config --file vendor/a/b/.splice splice.commit
+d5a2678cfdbe37f35f376a94e27b888d6bf0eb57
 ```
 
 ```scrut
@@ -240,6 +188,17 @@ On branch main
   up to date  vendor/a/b
 ```
 
+So a bump of `b/` has nothing left to record:
+
+```scrut
+$ git splice pull --bump vendor/a/b
+ok   vendor/a/b fetched
+ok   vendor/a/b: nothing to bump
+     already synced at d5a2678
+```
+
+After: `vendor/a/` at *q*, and `b/` at *e'*:
+
 ![The tree: the monorepo at p; vendor/a/ at q; b/ at e'](bumped-after-an-edited-push-after.drawio.svg)
 
 <!--
@@ -249,10 +208,12 @@ ok   bumped-after-an-edited-push-after.drawio.svg: a tree of 3 rows
 ```
 -->
 
-## Why the bump merges
+## Why the bump takes the record below
 
-`--bump` records the upstream commit as the synced commit only if it's
-part of the rebuild's history, as after a plain `push`, or if it has the
-folder's files. *q* is neither: it's a commit of its own, and its
-`b/.splice` records *e'*, where the folder records *c'*. So the pull
-merges, as for any upstream commit.
+*q* is a commit of its own, not part of the rebuild's history, and its
+`b/.splice` records *e'* where the folder records *c'*. It has exactly
+the rebuild's files, though, as `push --rebuilt-commit` requires, so
+`--bump` records it, and takes those files: the folder then records
+each splice below at the commit its rebuild is, as long as that
+splice's upstream has it. A bump that kept the folder's *c'* would leave
+`b/` behind its upstream while `status` says it's up to date.

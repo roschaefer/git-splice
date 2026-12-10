@@ -1,15 +1,9 @@
 # Scenario: nested-splices, a bump after pushing an edited rebuild, the same record below
 
-> **Known bug, [#691](https://github.com/roschaefer/git-splice/issues/691).** This page shows what `git-splice` does today, bug included. See [known bugs and limitations](../../99-known-bugs.md#known-bugs).
-
 This is [a bump after pushing an edited
-rebuild](bumped-after-an-edited-push.md), where the merge base above
-records the same commit below as the monorepo. `--bump` merges instead
-of recording the edited commit, as there, but here the merge gives the
-records a bump should: it moves the record below to the commit the push
-of the splice below sent, without a conflict. Only "pulled", not
-"bumped", shows the bug. #691's own report is the other case: there
-the merge base recorded a third commit below, and the pull conflicted.
+rebuild](bumped-after-an-edited-push.md), where the splice below was
+pushed but never bumped. The bump records the edited commit, and moves
+the record below from *m* to the commit that push sent.
 
 ## Output
 
@@ -110,14 +104,13 @@ ok   bumped-after-an-edited-push-same-record-below-lanes.drawio.svg: 6 commits, 
 
 ## The bump
 
-Two of the three sides record *m*, so the merge takes *q*'s *c'*
-without a conflict:
+The bump records *q*:
 
 ```scrut
-$ git splice pull --bump -m "p: pull vendor/a" vendor/a
+$ git splice pull --bump -m "p: bump vendor/a" vendor/a
 ok   vendor/a fetched
 ok   vendor/a/b fetched
-ok   vendor/a: pulled ef0077b
+ok   vendor/a: bumped the synced commit to ef0077b
 ```
 
 ```scrut
@@ -128,11 +121,11 @@ On branch main
   up to date  vendor/a/b
 ```
 
-The pull *p* changed both records, `vendor/a/` to *q* and `b/` to *c'*:
+The bump *p* changed both records, `vendor/a/` to *q* and `b/` to *c'*:
 
 ```scrut
 $ git show --stat --format=%s HEAD
-p: pull vendor/a
+p: bump vendor/a
 
  vendor/a/.splice   | 2 +-
  vendor/a/b/.splice | 2 +-

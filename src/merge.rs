@@ -547,7 +547,7 @@ impl Repo<'_> {
             return Ok(());
         }
         let folder = tree_of(&target).ok_or(Fail::Soft)?;
-        self.commit_synced(c, path, &folder, &target, verb)?;
+        self.commit_synced(c, path, &folder, &folder, &target, verb)?;
         log_ok(
             Status::new(format!(
                 "{path}: recorded {} as the synced commit",
@@ -582,14 +582,20 @@ impl Repo<'_> {
         self.record_bump(c, path)
     }
 
-    /// For --bump: records the upstream branch as the synced commit, keeping
-    /// the folder as it is, whatever its history.
+    /// For --bump: records the upstream branch as the synced commit. One with
+    /// exactly the rebuild's files brings the records of the splices below
+    /// with it, where their upstreams have the commits it names; otherwise the
+    /// folder stays as it is, whatever its history.
     fn record_bump(&mut self, c: &Classified, path: &str) -> Res<()> {
         let target = commit_of(&c.target_ref).unwrap_or_default();
         let folder = git(&["rev-parse", &format!("HEAD:{path}")])
             .out()
             .ok_or(Fail::Soft)?;
-        self.commit_synced(c, path, &folder, &target, "bump")?;
+        let bumped = match tree_of(&target) {
+            Some(tree) if has_rebuilt_files(c) && self.records_below_fetched(path, &tree) => tree,
+            _ => folder.clone(),
+        };
+        self.commit_synced(c, path, &folder, &bumped, &target, "bump")?;
         log_ok(format!(
             "{path}: bumped the synced commit to {}",
             short(&target)
@@ -597,14 +603,46 @@ impl Repo<'_> {
         Ok(())
     }
 
+    /// Succeeds if each splice below <path> that upstream tree <tree> records
+    /// at another commit than the folder does has that commit on a fetched
+    /// branch or tag of its upstream.
+    fn records_below_fetched(&self, path: &str, tree: &str) -> bool {
+        self.nested_splices(tree).iter().all(|below| {
+            let recorded = git(&[
+                "config",
+                "--blob",
+                &format!("{tree}:{below}/{STATE_FILE}"),
+                "splice.commit",
+            ])
+            .out()
+            .unwrap_or_default();
+            let nested = format!("{path}/{below}");
+            if recorded == splice_config(&nested, "commit", "HEAD") {
+                return true;
+            }
+            let key = self.key_of(&nested);
+            !key.is_empty()
+                && git(&[
+                    "for-each-ref",
+                    "--count=1",
+                    "--contains",
+                    &recorded,
+                    &format!("refs/splices/{key}/"),
+                ])
+                .out()
+                .is_some_and(|refs| !refs.is_empty())
+        })
+    }
+
     /// Commits <target> as the synced commit of splice <path>, with the
-    /// message of <verb>, changing only the state file: <folder> is the
-    /// folder's tree, before and after.
+    /// message of <verb>: the folder goes from tree <folder> to tree <new>,
+    /// whose own state file is replaced.
     fn commit_synced(
         &mut self,
         c: &Classified,
         path: &str,
         folder: &str,
+        new: &str,
         target: &str,
         verb: &str,
     ) -> Res<()> {
@@ -616,7 +654,7 @@ impl Repo<'_> {
             path,
             Some(folder),
             Some(&base_blob),
-            folder,
+            new,
             &new_blob,
             &message,
         )

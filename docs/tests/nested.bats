@@ -116,31 +116,53 @@ b_pushed_after_its_bump() {
   git splice push vendor/a/b >/dev/null
 }
 
-@test "nested: pull --bump records a squashed push of the splice above, and keeps the monorepo's record of the one below" {
+@test "nested: pull --bump records a squashed push of the splice above, and the push of the one below that it records" {
   b_pushed_after_its_bump
-  local below squashed
-  below="$(splice_config vendor/a/b commit)"
+  local squashed
   squashed="$(git commit-tree "$(git splice rebuild vendor/a)^{tree}" -p "$(splice_config vendor/a commit)" -m squashed)"
   git splice push --rebuilt-commit "$squashed" vendor/a >/dev/null
   run splice pull --bump vendor/a
   [ "$status" -eq 0 ]
   [ "${lines[-1]}" = "ok   vendor/a: bumped the synced commit to ${squashed:0:7}" ]
   [ "$(splice_config vendor/a commit)" = "$squashed" ]
-  [ "$(splice_config vendor/a/b commit)" = "$below" ]
+  [ "$(splice_config vendor/a/b commit)" = "$(git -C "$upstream_b" rev-parse main)" ]
+  run splice pull --bump vendor/a/b
+  [ "${lines[-2]}" = "ok   vendor/a/b: nothing to bump" ]
   run splice push vendor/a
   [ "$output" = "ok   vendor/a: nothing to push" ]
 }
 
 @test "nested: pull --bump records a forced push of the splice above that doesn't build on its synced commit" {
   b_pushed_after_its_bump
-  local below squashed
-  below="$(splice_config vendor/a/b commit)"
+  local squashed
   squashed="$(git commit-tree "$(git splice rebuild vendor/a)^{tree}" -p "$(splice_config vendor/a commit)~1" -m squashed)"
   git splice push --force --rebuilt-commit "$squashed" vendor/a >/dev/null
   run splice pull --bump vendor/a
   [ "$status" -eq 0 ]
   [ "${lines[-1]}" = "ok   vendor/a: bumped the synced commit to ${squashed:0:7}" ]
   [ "$(splice_config vendor/a commit)" = "$squashed" ]
+  [ "$(splice_config vendor/a/b commit)" = "$(git -C "$upstream_b" rev-parse main)" ]
+}
+
+@test "nested: pull --bump after a plain push above records the push of the splice below too" {
+  b_pushed_after_its_bump
+  git splice push vendor/a >/dev/null
+  run splice pull --bump vendor/a
+  [ "$status" -eq 0 ]
+  [ "$(splice_config vendor/a commit)" = "$(git -C "$upstream" rev-parse main)" ]
+  [ "$(splice_config vendor/a/b commit)" = "$(git -C "$upstream_b" rev-parse main)" ]
+}
+
+@test "nested: pull --bump keeps the record of a splice below whose upstream lacks the commit the one above records" {
+  scenario_nested_splices "$monorepo" "$upstream"
+  cd "$monorepo"
+  commit_local "$monorepo" vendor/a/b "c"
+  local below
+  below="$(splice_config vendor/a/b commit)"
+  git splice push vendor/a >/dev/null
+  run splice pull --bump vendor/a
+  [ "$status" -eq 0 ]
+  [ "$(splice_config vendor/a commit)" = "$(git -C "$upstream" rev-parse main)" ]
   [ "$(splice_config vendor/a/b commit)" = "$below" ]
 }
 
