@@ -3,7 +3,7 @@
 use crate::args::parse_args;
 use crate::context::ExecutionContext;
 use crate::execution::{ExecutionEvent, FetchedUpstream};
-use crate::lfs::uses_lfs;
+use crate::lfs::{upstream_lfs_settings, uses_lfs};
 use crate::repo::*;
 use crate::util::*;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -64,7 +64,20 @@ pub fn download_lfs(url: &str, commit: &str) -> Result<(), String> {
     if commit.is_empty() || lfs_skipped() || !uses_lfs(commit) {
         return Ok(());
     }
-    let (ok, output) = git_merged_output(&["lfs", "fetch", "--", url, commit]);
+    let settings = upstream_lfs_settings(commit)
+        .ok_or_else(|| format!("Git can't read the .lfsconfig of {}", short(commit)))?;
+    // Git LFS reads a file:// server from the URL it's given, not from
+    // lfs.url.
+    let remote = settings
+        .iter()
+        .find_map(|setting| setting.strip_prefix("lfs.url="))
+        .unwrap_or(url);
+    let mut args = Vec::new();
+    for setting in &settings {
+        args.extend_from_slice(&["-c", setting.as_str()]);
+    }
+    args.extend_from_slice(&["lfs", "fetch", "--", remote, commit]);
+    let (ok, output) = git_merged_output(&args);
     if ok {
         return Ok(());
     }
