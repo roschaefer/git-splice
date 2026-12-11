@@ -32,6 +32,28 @@ lfs_oid() {
   [ -f "$(lfs_object .git/lfs "$oid")" ]
 }
 
+@test "clone: downloads from the LFS server the upstream's .lfsconfig names" {
+  local lfs_server="$BATS_TEST_TMPDIR/upstream-lfs.git" tmp="$BATS_TEST_TMPDIR/work"
+  make_bare_repo "$lfs_server"
+  make_bare_repo "$upstream"
+  git clone -q "file://$upstream" "$tmp" 2>/dev/null
+  (
+    cd "$tmp"
+    git config --file .lfsconfig lfs.url "file://$lfs_server"
+    git lfs track '*.bin' >/dev/null
+    echo "weights, version 1" >model.bin
+    git add .lfsconfig .gitattributes model.bin
+    git commit -q -m "add the model, its content on a server of its own"
+    git push -q origin HEAD:main
+  )
+  [ ! -d "$upstream/lfs" ]
+  scenario_lfs_upstream "$monorepo" "$BATS_TEST_TMPDIR/unused"
+  cd "$monorepo"
+  run splice clone "file://$upstream" vendor/a
+  [ "$status" -eq 0 ]
+  [ "$(cat vendor/a/model.bin)" = "weights, version 1" ]
+}
+
 @test "fetch: an upstream without Git LFS files runs no git lfs" {
   load '../09-scenarios/01-everyday-sync/02-up-to-date/setup'
   scenario_up_to_date "$monorepo" "$upstream"

@@ -74,3 +74,26 @@ pub fn monorepo_lfs_server() -> Option<String> {
     };
     server_key(&[]).or_else(|| server_key(&lfsconfig))
 }
+
+/// The lfs.url and lfs.pushurl that the upstream's .lfsconfig in <commit>
+/// names, as "key=value", to hand to Git LFS as they are: Git LFS reads
+/// .lfsconfig only at the top of the repository it runs in, so in the
+/// monorepo never the upstream's. None when Git can't read it.
+pub fn upstream_lfs_settings(commit: &str) -> Option<Vec<String>> {
+    let blob = format!("{commit}:.lfsconfig");
+    if !git(&["cat-file", "-e", &blob]).q().ok() {
+        return Some(Vec::new());
+    }
+    let listing = git(&["config", "--blob", &blob, "-z", "--list"])
+        .q()
+        .bytes()?;
+    Some(
+        nul_fields(&listing)
+            .into_iter()
+            .filter_map(|setting| {
+                let (key, value) = setting.split_once('\n')?;
+                matches!(key, "lfs.url" | "lfs.pushurl").then(|| format!("{key}={value}"))
+            })
+            .collect(),
+    )
+}
