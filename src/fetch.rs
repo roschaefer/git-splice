@@ -332,17 +332,6 @@ fn fetch_shared_upstream(
                 result
             }
         };
-        if let Err(output) = download {
-            reports.push((
-                member.index,
-                Report {
-                    out: String::new(),
-                    err: format!("{output}\n!!   {}", member.failed_label),
-                    failed: true,
-                },
-            ));
-            continue;
-        }
         let out = match (&member.old_sha, &new_sha) {
             (Some(old), Some(new)) if old != new => format!(
                 "ok   {} ({} moved {}..{})",
@@ -392,6 +381,18 @@ fn fetch_shared_upstream(
                     &format!("refs/splices/{key}/tags/{}", member.tag),
                     new,
                 ])),
+            ));
+        }
+        // A merge refuses to check out what the download leaves out, so the
+        // fetch itself goes through: the commits are here.
+        if let Err(output) = download {
+            if !output.is_empty() {
+                err_lines.push(output);
+            }
+            err_lines.push(format!(
+                "??   {}: the Git LFS content of {} isn't downloaded",
+                member.path,
+                short(&target)
             ));
         }
         reports.push((
