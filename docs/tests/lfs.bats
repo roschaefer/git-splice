@@ -32,6 +32,21 @@ lfs_oid() {
   [ -f "$(lfs_object .git/lfs "$oid")" ]
 }
 
+@test "fetch: refuses where the monorepo names its own LFS server, and says why" {
+  scenario_retrained_upstream "$monorepo" "$upstream"
+  cd "$monorepo"
+  git config --file .lfsconfig lfs.url https://lfs.example.invalid/monorepo
+  git add .lfsconfig
+  git commit -q -m "keep the LFS content on a server of its own"
+  run splice fetch vendor/a
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Git LFS would download the content of "*"'s files from the LFS server that the monorepo's lfs.url names, not from the upstream's"* ]]
+  [[ "$output" == *"!!   vendor/a fetch failed"* ]]
+  local oid
+  oid="$(lfs_oid "$(upstream_refs "file://$upstream")main" model.bin)"
+  [ ! -f "$(lfs_object .git/lfs "$oid")" ]
+}
+
 @test "fetch: an upstream without Git LFS files runs no git lfs" {
   load '../09-scenarios/01-everyday-sync/02-up-to-date/setup'
   scenario_up_to_date "$monorepo" "$upstream"
