@@ -60,14 +60,14 @@ up to date, and a change to both takes two commits.
 
 Splice the repository in as a folder. You work on it in the monorepo or
 in its own repository, and the changes flow both ways: one commit can
-change the app and the library, tested together, and each repository
+change the app and the project, tested together, and each repository
 keeps its own history, reviews and CI. Already using a submodule?
 `git splice clone --from-submodule` turns it into a folder, with no more
 gitlinks to bump.
 
 <div align="center">
 
-![The monorepo with app/ and vendor/lib/, and one commit, outlined dashed, covering both; git splice push sends vendor/lib/'s changes to the fork lib-fork.git, labelled my fork, and git splice pull brings the fork's back; from the fork, a pull request goes to lib.git, labelled not mine](docs/images/fix-goes-upstream-with-git-splice.svg)
+![The monorepo with app/ and the folder project/, one commit, outlined dashed, covering both; git-splice syncs project/ both ways with project.git, which keeps its own commits and CI](docs/images/git-splice-syncs-the-folder.svg)
 
 </div>
 
