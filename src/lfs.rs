@@ -5,6 +5,21 @@
 
 use crate::util::*;
 
+/// Whether a .gitattributes in <commit> stores files in Git LFS.
+pub fn uses_lfs(commit: &str) -> bool {
+    git(&[
+        "grep",
+        "--quiet",
+        "--fixed-strings",
+        "filter=lfs",
+        commit,
+        "--",
+        ":(glob)**/.gitattributes",
+    ])
+    .q()
+    .ok()
+}
+
 /// Whether Git LFS's pre-push hook would upload the content of any file
 /// on a push of <commit> to <url>, where the upstream has <fetched_ref>.
 /// Git LFS answers itself: it uploads every LFS pointer in the pushed
