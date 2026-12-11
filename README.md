@@ -43,12 +43,12 @@ other.
 
 ## The common workaround
 
-In Git, a commit always covers every folder of the repository, so no
-folder can sync with a repository of its own. Instead, you keep the
-project outside the monorepo: your fork, the public tools, a team's
-repository with its CI. You clone it separately or as a submodule, and
-point your app at it. But now you maintain two places instead of one: two
-repositories to keep up to date, and a change to both takes two commits.
+In Git, a commit always covers every folder of the repository, so you
+can't push or pull just one folder. Instead, you keep the project outside
+the monorepo: your fork, the public tools, a team's repository with its
+CI. You clone it separately or as a submodule, and point your app at it.
+But now you maintain two places instead of one: two repositories to keep
+up to date, and a change to both takes two commits.
 
 <div align="center">
 
