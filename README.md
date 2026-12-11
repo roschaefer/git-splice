@@ -47,8 +47,8 @@ In Git, a commit always covers every folder of the repository, so no
 folder can sync with a repository of its own. Instead, you keep the
 project outside the monorepo: your fork, the public tools, a team's
 repository with its CI. You clone it separately, and the monorepo only
-gets its releases. But now you maintain two repositories, and a change to
-both takes two commits, never tested together before the release.
+gets its releases. But now you maintain two places instead of one: two
+clones to keep up to date, and a change to both takes two commits.
 
 <div align="center">
 
