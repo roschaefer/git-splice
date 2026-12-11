@@ -51,6 +51,7 @@ GIT LFS
     downloads their content from the upstream's LFS server, which the
     monorepo's doesn't have yet; clone and pull do so too. The monorepo's
     next push uploads it to the monorepo's. With GIT_LFS_SKIP_SMUDGE=1,
-    files stay pointers and nothing is downloaded.
+    files stay pointers and nothing is downloaded. merge downloads nothing:
+    it refuses when content it would check out isn't here.
 
     See also: https://git-splice.roschaefer.de/docs/command-reference/fetch/#git-lfs

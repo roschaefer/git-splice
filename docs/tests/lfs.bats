@@ -81,6 +81,72 @@ lfs_oid() {
   [ ! -e vendor/a ]
 }
 
+@test "merge: refuses before the checkout when the Git LFS content isn't here" {
+  scenario_retrained_upstream "$monorepo" "$upstream"
+  cd "$monorepo"
+  GIT_LFS_SKIP_SMUDGE=1 splice fetch vendor/a
+  local before
+  before="$(git rev-parse HEAD)"
+  run splice merge vendor/a
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"!!   vendor/a: the Git LFS content of vendor/a/model.bin in "*" isn't here -- 'git splice fetch vendor/a' downloads it"* ]]
+  [ "$(git rev-parse HEAD)" = "$before" ]
+  [ -z "$(git status --porcelain)" ]
+  splice fetch vendor/a
+  run splice merge vendor/a
+  [ "$status" -eq 0 ]
+  [ "$(cat vendor/a/model.bin)" = "weights, version 2" ]
+}
+
+@test "merge: refuses when it can't read the Git LFS pointers it would check out" {
+  scenario_retrained_upstream "$monorepo" "$upstream"
+  cd "$monorepo"
+  splice fetch vendor/a
+  local blob before
+  blob="$(git rev-parse "$(upstream_refs "file://$upstream")main:model.bin")"
+  rm ".git/objects/${blob:0:2}/${blob:2}"
+  before="$(git rev-parse HEAD)"
+  run splice merge vendor/a
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"!!   vendor/a: can't read model.bin of "*", so can't tell whether its Git LFS content is here"* ]]
+  [ "$(git rev-parse HEAD)" = "$before" ]
+  [ -z "$(git status --porcelain)" ]
+}
+
+@test "merge --branch: the refusal's fetch names the branch" {
+  scenario_cloned "$monorepo" "$upstream"
+  local tmp="$BATS_TEST_TMPDIR/work"
+  git clone -q "file://$upstream" "$tmp" 2>/dev/null
+  (
+    cd "$tmp"
+    git switch -q -c feature
+    echo "weights, feature" >model.bin
+    git commit -q -am "train the model on the feature branch"
+    git push -q origin feature
+  )
+  cd "$monorepo"
+  GIT_LFS_SKIP_SMUDGE=1 splice fetch --branch feature vendor/a
+  run splice merge --branch feature vendor/a
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"'git splice fetch --branch feature vendor/a' downloads it"* ]]
+}
+
+@test "merge --rebase: refuses before the rebase when the Git LFS content isn't here" {
+  scenario_retrained_upstream "$monorepo" "$upstream"
+  cd "$monorepo"
+  echo local >vendor/a/local.txt
+  git add vendor/a/local.txt
+  git commit -q -m "a local change"
+  GIT_LFS_SKIP_SMUDGE=1 splice fetch vendor/a
+  local before
+  before="$(git rev-parse HEAD)"
+  run splice merge --rebase vendor/a
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"isn't here -- 'git splice fetch vendor/a' downloads it"* ]]
+  [ "$(git rev-parse HEAD)" = "$before" ]
+  [ -z "$(git status --porcelain)" ]
+}
+
 @test "clone --from-submodule: downloads the Git LFS content of a submodule that was never checked out" {
   scenario_lfs_upstream "$monorepo" "$upstream"
   cd "$monorepo"
