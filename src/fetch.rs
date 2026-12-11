@@ -3,7 +3,7 @@
 use crate::args::parse_args;
 use crate::context::ExecutionContext;
 use crate::execution::{ExecutionEvent, FetchedUpstream};
-use crate::lfs::uses_lfs;
+use crate::lfs::{lfs_url, uses_lfs};
 use crate::repo::*;
 use crate::util::*;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -64,7 +64,9 @@ pub fn download_lfs(url: &str, commit: &str) -> Result<(), String> {
     if commit.is_empty() || lfs_skipped() || !uses_lfs(commit) {
         return Ok(());
     }
-    let (ok, output) = git_merged_output(&["lfs", "fetch", "--", url, commit]);
+    let current_dir = std::env::current_dir().unwrap_or_default();
+    let url = lfs_url(url, &current_dir.to_string_lossy(), cfg!(windows));
+    let (ok, output) = git_merged_output(&["lfs", "fetch", "--", &url, commit]);
     if ok {
         return Ok(());
     }
