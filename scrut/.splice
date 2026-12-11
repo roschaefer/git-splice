@@ -1,6 +1,6 @@
 [splice]
 	id = 68163f34d1b20df3
-	commit = 761270a341211cc9add4030e736f9358b332a599
+	commit = 2fbec8eafb0c08d1e99f2a2145234d6e66d7a9eb
 	default-upstream = fork
 [upstream "origin"]
 	url = https://github.com/facebookincubator/scrut
