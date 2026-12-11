@@ -77,6 +77,128 @@ pub fn download_lfs(url: &str, commit: &str) -> Result<(), String> {
     Err(output)
 }
 
+/// The first file whose Git LFS content a checkout of <target> needs and the
+/// local LFS store lacks. Only files that differ from <base> (none: all of
+/// <target>'s) are checked out. Err when the files can't be read, as in a
+/// partial clone that lacks a blob: then nobody can tell.
+pub fn lfs_content_missing(base: &str, target: &str) -> Result<Option<String>, String> {
+    if lfs_skipped() || !uses_lfs(target) {
+        return Ok(None);
+    }
+    let unreadable = |what: &str| format!("can't read {what} of {}", short(target));
+    // NUL-separated, so that a file's name comes unquoted.
+    let listing = if base.is_empty() {
+        git(&["ls-tree", "-r", "-z", target]).bytes()
+    } else {
+        git(&["diff-tree", "-r", "-z", "--no-renames", base, target]).bytes()
+    }
+    .map(|bytes| nul_fields(&bytes))
+    .ok_or_else(|| unreadable("the files"))?;
+    let files = checked_out_files(&listing, base.is_empty());
+    if files.is_empty() {
+        return Ok(None);
+    }
+    // A pointer is at most 1024 bytes.
+    let ids: String = files.iter().map(|(blob, _)| format!("{blob}\n")).collect();
+    let sizes = git(&["cat-file", "--batch-check=%(objectsize)"])
+        .input(ids)
+        .out()
+        .ok_or_else(|| unreadable("the file sizes"))?;
+    let mut sizes = sizes.lines();
+    let mut small: Vec<(&str, &str)> = Vec::new();
+    for &(blob, file) in &files {
+        let size: u64 = sizes
+            .next()
+            .and_then(|size| size.parse().ok())
+            .ok_or_else(|| unreadable(file))?;
+        if size <= 1024 {
+            small.push((blob, file));
+        }
+    }
+    let ids: String = small.iter().map(|(blob, _)| format!("{blob}\n")).collect();
+    let contents = git(&["cat-file", "--batch"])
+        .input(ids)
+        .bytes()
+        .ok_or_else(|| unreadable("the files"))?;
+    let store = git(&["lfs", "env"])
+        .q()
+        .out()
+        .and_then(|env| {
+            env.lines()
+                .find_map(|line| line.strip_prefix("LocalMediaDir=").map(str::to_string))
+        })
+        .ok_or_else(|| "can't find the local Git LFS store".to_string())?;
+    let mut rest = contents.as_slice();
+    for (_, file) in small {
+        let content = next_batch_object(&mut rest).ok_or_else(|| unreadable(file))?;
+        let Some(oid) = lfs_pointer_oid(&content) else {
+            continue;
+        };
+        let object = std::path::Path::new(&store)
+            .join(&oid[0..2])
+            .join(&oid[2..4])
+            .join(&oid);
+        if !object.is_file() {
+            return Ok(Some(file.to_string()));
+        }
+    }
+    Ok(None)
+}
+
+/// (blob, file) of each regular file a checkout writes, from the NUL fields
+/// of `git ls-tree -r -z` (<whole_tree>) or else of `git diff-tree -r -z`.
+fn checked_out_files(fields: &[String], whole_tree: bool) -> Vec<(&str, &str)> {
+    let mut fields = fields.iter();
+    let mut files = Vec::new();
+    while let Some(entry) = fields.next() {
+        // ls-tree: "<mode> <type> <blob>\t<file>"; diff-tree:
+        // ":<old mode> <new mode> <old blob> <new blob> <status>", then <file>.
+        let (info, file) = if whole_tree {
+            match entry.split_once('\t') {
+                Some(split) => split,
+                None => continue,
+            }
+        } else {
+            match fields.next() {
+                Some(file) => (entry.as_str(), file.as_str()),
+                None => break,
+            }
+        };
+        let info: Vec<&str> = info.trim_start_matches(':').split(' ').collect();
+        let (mode, blob) = if whole_tree {
+            (info.first(), info.get(2))
+        } else {
+            (info.get(1), info.get(3))
+        };
+        if let (Some(&("100644" | "100755")), Some(&blob)) = (mode, blob) {
+            files.push((blob, file));
+        }
+    }
+    files
+}
+
+/// The content of the next object in `git cat-file --batch` output, which
+/// <rest> then no longer holds. None for a missing object or cut-off output.
+fn next_batch_object(rest: &mut &[u8]) -> Option<String> {
+    let header_end = rest.iter().position(|&byte| byte == b'\n')?;
+    let size: usize = text(&rest[..header_end]).rsplit(' ').next()?.parse().ok()?;
+    let content = rest.get(header_end + 1..header_end + 1 + size)?;
+    let content = text(content);
+    *rest = rest.get(header_end + 2 + size..).unwrap_or_default();
+    Some(content)
+}
+
+/// The SHA-256 a Git LFS pointer names.
+fn lfs_pointer_oid(content: &str) -> Option<String> {
+    if !content.starts_with("version https://git-lfs.github.com/spec/v1\n") {
+        return None;
+    }
+    let oid = content
+        .lines()
+        .find_map(|line| line.strip_prefix("oid sha256:"))?;
+    (oid.len() == 64 && oid.bytes().all(|byte| byte.is_ascii_hexdigit())).then(|| oid.to_string())
+}
+
 pub fn fetch_by_id(url: &str, commit: &str) -> bool {
     // git fetch reads anything else as a refspec, which could write any ref.
     if !is_commit_id(commit) {
@@ -594,6 +716,36 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
 mod tests {
     use super::*;
     use crate::test_support::{git, with_repository};
+
+    #[test]
+    fn lists_the_regular_files_a_checkout_writes_with_unquoted_names() {
+        let tree = nul_fields(
+            "100644 blob aaa\tm\u{f6}del.bin\x00120000 blob bbb\tlink\x00100755 blob ccc\trun\x00"
+                .as_bytes(),
+        );
+        assert_eq!(
+            checked_out_files(&tree, true),
+            vec![("aaa", "m\u{f6}del.bin"), ("ccc", "run")]
+        );
+        let diff = nul_fields(
+            ":100644 100644 aaa bbb M\x00a b.bin\x00:100644 000000 ccc 000 D\x00gone\x00"
+                .as_bytes(),
+        );
+        assert_eq!(checked_out_files(&diff, false), vec![("bbb", "a b.bin")]);
+    }
+
+    #[test]
+    fn reads_the_sha_256_of_a_git_lfs_pointer() {
+        let oid = "6c93425e5465e1c1cfe0a87e974b4930f5899422f82b34d8092f3e148b7d4cc4";
+        let pointer =
+            format!("version https://git-lfs.github.com/spec/v1\noid sha256:{oid}\nsize 19\n");
+        assert_eq!(lfs_pointer_oid(&pointer).as_deref(), Some(oid));
+        assert_eq!(lfs_pointer_oid("weights, version 1\n"), None);
+        assert_eq!(
+            lfs_pointer_oid("version https://git-lfs.github.com/spec/v1\noid sha256:../../x\n"),
+            None
+        );
+    }
 
     fn upstream() -> String {
         git(&["config", "user.name", "Test"]);
