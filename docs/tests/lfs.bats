@@ -32,6 +32,17 @@ lfs_oid() {
   [ -f "$(lfs_object .git/lfs "$oid")" ]
 }
 
+@test "fetch: downloads only from the upstream the splice uses" {
+  scenario_retrained_upstream "$monorepo" "$upstream"
+  git clone -q --bare "file://$upstream" "$BATS_TEST_TMPDIR/fork.git"
+  cd "$monorepo"
+  git config --file vendor/a/.splice upstream.fork.url "file://$BATS_TEST_TMPDIR/fork.git"
+  git commit -q -m "vendor/a: add a fork without Git LFS content" -- vendor/a/.splice
+  run splice fetch vendor/a
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"ok   vendor/a fetched from fork"* ]]
+}
+
 @test "fetch: an upstream without Git LFS files runs no git lfs" {
   load '../09-scenarios/01-everyday-sync/02-up-to-date/setup'
   scenario_up_to_date "$monorepo" "$upstream"
