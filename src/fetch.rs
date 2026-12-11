@@ -55,18 +55,44 @@ fn lfs_skipped() -> bool {
     })
 }
 
+/// Whether a checkout here replaces Git LFS pointers with their content: Git
+/// LFS is set up, and not with --skip-smudge.
+fn lfs_smudges() -> bool {
+    let setting = |key: &str| git(&["config", "--get", key]).q().out();
+    smudges(
+        setting("filter.lfs.process").as_deref(),
+        setting("filter.lfs.smudge").as_deref(),
+    )
+}
+
+/// Whether Git's filter command for LFS -- filter.lfs.process, else
+/// filter.lfs.smudge -- replaces pointers with their content.
+fn smudges(process: Option<&str>, smudge: Option<&str>) -> bool {
+    process
+        .or(smudge)
+        .is_some_and(|command| !command.split_whitespace().any(|word| word == "--skip"))
+}
+
 /// Downloads the Git LFS content of <commit>'s files from upstream <url>'s LFS
 /// server into this repository's LFS store. A checkout of <commit> looks for
 /// it there before it asks the monorepo's own LFS server, which doesn't have it
 /// yet; the monorepo's next push uploads it there. Content that's here already
-/// isn't downloaded again. On failure, returns what to say.
-pub fn download_lfs(url: &str, commit: &str) -> Result<(), String> {
+/// isn't downloaded again. Where a checkout keeps pointers, nothing is
+/// downloaded, and it returns that as a warning. On failure, returns what to
+/// say.
+pub fn download_lfs(url: &str, commit: &str) -> Result<Option<String>, String> {
     if commit.is_empty() || lfs_skipped() || !uses_lfs(commit) {
-        return Ok(());
+        return Ok(None);
+    }
+    if !lfs_smudges() {
+        return Ok(Some(format!(
+            "{} stores files in Git LFS, and checkouts here keep them as pointers",
+            short(commit)
+        )));
     }
     let (ok, output) = git_merged_output(&["lfs", "fetch", "--", url, commit]);
     if ok {
-        return Ok(());
+        return Ok(None);
     }
     if !git(&["lfs", "version"]).q().ok() {
         return Err(format!(
@@ -191,7 +217,7 @@ fn fetch_shared_upstream(
             moved_tags.push((member.tag.clone(), moved));
         }
     }
-    let mut downloaded: Vec<(String, Result<(), String>)> = Vec::new();
+    let mut downloaded: Vec<(String, Result<Option<String>, String>)> = Vec::new();
     for (i, member) in members.iter().enumerate() {
         let new_sha = git(&["rev-parse", "--verify", "--quiet", &member.target_ref]).out();
         // What a merge would check out: the branch, or else the pin.
@@ -210,17 +236,20 @@ fn fetch_shared_upstream(
                 result
             }
         };
-        if let Err(output) = download {
-            reports.push((
-                member.index,
-                Report {
-                    out: String::new(),
-                    err: format!("{output}\n!!   {}", member.failed_label),
-                    failed: true,
-                },
-            ));
-            continue;
-        }
+        let warning = match download {
+            Ok(warning) => warning,
+            Err(output) => {
+                reports.push((
+                    member.index,
+                    Report {
+                        out: String::new(),
+                        err: format!("{output}\n!!   {}", member.failed_label),
+                        failed: true,
+                    },
+                ));
+                continue;
+            }
+        };
         let out = match (&member.old_sha, &new_sha) {
             (Some(old), Some(new)) if old != new => format!(
                 "ok   {} ({} moved {}..{})",
@@ -271,6 +300,9 @@ fn fetch_shared_upstream(
                     new,
                 ])),
             ));
+        }
+        if let Some(warning) = warning {
+            err_lines.push(format!("??   {}: {warning}", member.path));
         }
         reports.push((
             member.index,
@@ -594,6 +626,22 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
 mod tests {
     use super::*;
     use crate::test_support::{git, with_repository};
+
+    #[test]
+    fn tells_a_filter_that_checks_out_content_from_one_that_keeps_pointers() {
+        let install = Some("git-lfs filter-process");
+        let skip = Some("git-lfs filter-process --skip");
+        for (process, smudge, expected) in [
+            (install, Some("git-lfs smudge -- %f"), true),
+            (skip, Some("git-lfs smudge --skip -- %f"), false),
+            (None, Some("git-lfs smudge -- %f"), true),
+            (None, Some("git-lfs smudge --skip -- %f"), false),
+            (install, Some("git-lfs smudge --skip -- %f"), true),
+            (None, None, false),
+        ] {
+            assert_eq!(smudges(process, smudge), expected, "{process:?} {smudge:?}");
+        }
+    }
 
     fn upstream() -> String {
         git(&["config", "user.name", "Test"]);

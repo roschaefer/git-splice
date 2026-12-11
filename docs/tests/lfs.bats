@@ -81,6 +81,30 @@ lfs_oid() {
   [ ! -e vendor/a ]
 }
 
+@test "clone: without Git LFS set up, says so and checks out pointers" {
+  scenario_lfs_upstream "$monorepo" "$upstream"
+  cd "$monorepo"
+  local bin="$BATS_TEST_TMPDIR/no-lfs"
+  mkdir "$bin"
+  ln -s "$(command -v git)" "$bin/git"
+  GIT_CONFIG_GLOBAL=/dev/null PATH="$bin" run "$ENTRYPOINT" clone "file://$upstream" vendor/a
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"??   vendor/a: "*" stores files in Git LFS, and checkouts here keep them as pointers"* ]]
+  [[ "$(cat vendor/a/model.bin)" == "version https://git-lfs.github.com/spec/v1"* ]]
+}
+
+@test "pull: Git LFS set up with --skip-smudge downloads no Git LFS content" {
+  scenario_retrained_upstream "$monorepo" "$upstream"
+  cd "$monorepo"
+  git lfs install --skip-repo --skip-smudge >/dev/null
+  run splice pull vendor/a
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"??   vendor/a: "*" stores files in Git LFS, and checkouts here keep them as pointers"* ]]
+  local oid
+  oid="$(lfs_oid HEAD vendor/a/model.bin)"
+  [ ! -e "$(lfs_object .git/lfs "$oid")" ]
+}
+
 @test "clone --from-submodule: downloads the Git LFS content of a submodule that was never checked out" {
   scenario_lfs_upstream "$monorepo" "$upstream"
   cd "$monorepo"
