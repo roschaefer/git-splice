@@ -1,4 +1,4 @@
-# cloned-by-hand: the monorepo's own LFS server
+# cloned: the monorepo's own LFS server
 
 > **Limitation.** This page shows behaviour `git-splice` keeps on purpose, and the way out. See [known bugs and limitations](../../../99-known-bugs.md#limitations).
 
@@ -25,7 +25,7 @@ $ source "$TESTDIR/../../../readme-setup.sh" &&
 [`setup.bash`](setup.bash) builds this state:
 
 ```scrut
-$ build_scenario scenario_cloned_by_hand
+$ build_scenario scenario_cloned
 ```
 
 The monorepo names its own LFS server:
