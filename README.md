@@ -6,37 +6,66 @@ with plain Git.
 
 ## The problem
 
-Your app depends on a library from another repository. You find a bug in
-the library while working on the app, but its code isn't yours to change:
-all you get is its releases.
+A monorepo versions everything together: one commit can change several
+projects, and you test them together. But sometimes a folder in it has to
+be a repository of its own as well.
+
+**A public folder in a private monorepo.** You open-source `tools/`.
+Issues, pull requests and contributors arrive at `tools.git`, and their
+commits have to come back into the monorepo.
 
 <div align="center">
 
-![Your monorepo with app/, and the library repository with src/: releases come in, but a fix has no way back](docs/images/readme-problem.drawio.svg)
+![The private monorepo, with a lock, with the folders accounting and tools; tools is connected to the public tools.git, with an eye, where issues, pull requests and contributors come in](docs/images/public-folder-in-a-private-monorepo.svg)
+
+</div>
+
+**A fix that has to go upstream.** Your app uses a library you don't own.
+You fix a bug in its source in `vendor/lib/` and test the fix with the
+app. To become a pull request, the fix has to reach your fork as a
+library commit, without any of the app's code.
+
+<div align="center">
+
+![The folder vendor/lib in the monorepo goes to the fork lib-fork.git, labelled my fork, and from there as a pull request to lib.git, labelled not mine](docs/images/fix-goes-upstream.svg)
+
+</div>
+
+**Each team wants its own CI.** Teams share their code in one place, but
+each wants a repository and pipeline of its own, so they don't block each
+other.
+
+<div align="center">
+
+![A company with the folders team-a, team-b and team-c, each connected to its own repository with its own CI](docs/images/every-team-its-own-ci.svg)
 
 </div>
 
 ## The common workaround
 
-Fork the library and point your package manager at the fork. But now you
-maintain two repositories: the fix lives outside the monorepo, not
-versioned and tested with the app that needs it.
+In Git, a commit always covers every folder of the repository, so no
+folder can sync with a repository of its own. Instead, you keep the
+project outside the monorepo: your fork, the public tools, a team's
+repository with its CI. You clone it separately, and the monorepo only
+gets its releases. But now you maintain two repositories, and a change to
+both takes two commits, never tested together before the release.
 
 <div align="center">
 
-![Your monorepo with app/, your fork of the library with the fix, and the original: the fork sends pull requests and takes releases, and the monorepo and the fork are two places to maintain](docs/images/readme-workaround.drawio.svg)
+![The monorepo with app/ and the package project 1.2, and project.git with its CI, src/ and README.md; each has a commit of its own, outlined dashed, and a release goes from project.git to the package in the monorepo](docs/images/two-repositories-to-maintain.svg)
 
 </div>
 
 ## The solution
 
-Keep the fork, but work on it from the monorepo. The library becomes a
-folder next to the app: one commit can change both, tested together.
-Each repository keeps its own history, reviews and CI.
+Splice the repository in as a folder. You work on it in the monorepo or
+in its own repository, and the changes flow both ways: one commit can
+change the app and the library, tested together, and each repository
+keeps its own history, reviews and CI.
 
 <div align="center">
 
-![Your monorepo with app/ and the spliced lib/, your fork of the library and the original: git splice push and pull connect the monorepo and the fork, pull requests and releases connect the fork and the original](docs/images/readme-solution.drawio.svg)
+![The monorepo with app/ and vendor/lib/, and one commit, outlined dashed, covering both; git splice push sends vendor/lib/'s changes to the fork lib-fork.git, labelled my fork, and git splice pull brings the fork's back; from the fork, a pull request goes to lib.git, labelled not mine](docs/images/fix-goes-upstream-with-git-splice.svg)
 
 </div>
 
@@ -52,7 +81,7 @@ It's worktree friendly, too. The library's own commits are fetched into
 the monorepo's repository, so a linked worktree can check them out: you
 work on two unrelated histories side by side, in one repository.
 
-## Not only libraries
+## More uses
 
 A splice works for any repositories you change together:
 
@@ -62,12 +91,6 @@ A splice works for any repositories you change together:
 - **Services split across repositories:** change an API and its clients
   in one commit, test them together, and push each part to its own
   repository.
-- **Each repository keeps its pipeline:** your pushes arrive as ordinary
-  commits, so GitHub Actions, reviews and releases run in each repository
-  as before.
-- **Private monorepo, public folders:** open-source part of your code
-  as its own repository. `git splice push` sends only the folder's changes,
-  never the monorepo's history, so the rest of the files stay private.
 
 ## How it works
 
