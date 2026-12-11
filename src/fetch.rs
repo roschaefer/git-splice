@@ -144,6 +144,9 @@ struct Member {
     commits: Vec<String>,
     /// A default-pin that names a commit.
     pinned_commit: String,
+    /// Whether the splice uses this upstream, so a merge checks out its
+    /// content.
+    in_use: bool,
 }
 
 /// What to print for an entry of a fetch.
@@ -202,12 +205,16 @@ fn fetch_shared_upstream(
             }
             None => member.pinned_commit.clone(),
         };
-        let download = match downloaded.iter().find(|(commit, _)| *commit == target) {
-            Some((_, result)) => result.clone(),
-            None => {
-                let result = download_lfs(url, &target);
-                downloaded.push((target.clone(), result.clone()));
-                result
+        let download = if !member.in_use {
+            Ok(())
+        } else {
+            match downloaded.iter().find(|(commit, _)| *commit == target) {
+                Some((_, result)) => result.clone(),
+                None => {
+                    let result = download_lfs(url, &target);
+                    downloaded.push((target.clone(), result.clone()));
+                    result
+                }
             }
         };
         if let Err(output) = download {
@@ -386,6 +393,7 @@ impl Repo<'_> {
                     tag,
                     commits: requested_commits,
                     pinned_commit,
+                    in_use: *name == self.name_of(path),
                 });
             }
             jobs.push(FetchJob {
@@ -667,6 +675,7 @@ mod tests {
             tag: String::new(),
             commits: Vec::new(),
             pinned_commit: String::new(),
+            in_use: true,
         };
         let reports = crashed(&[member(0, "vendor/a"), member(2, "vendor/b")]);
         let summary: Vec<_> = reports
