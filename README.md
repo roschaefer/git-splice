@@ -48,7 +48,9 @@ folder can sync with a repository of its own. Instead, you keep the
 project outside the monorepo: your fork, the public tools, a team's
 repository with its CI. You clone it separately, and the monorepo only
 gets its releases. But now you maintain two places instead of one: two
-clones to keep up to date, and a change to both takes two commits.
+clones to keep up to date, and a change to both takes two commits. A
+submodule puts the clone inside the monorepo, but it is still a second
+repository, with a gitlink to bump after every change.
 
 <div align="center">
 
@@ -61,7 +63,9 @@ clones to keep up to date, and a change to both takes two commits.
 Splice the repository in as a folder. You work on it in the monorepo or
 in its own repository, and the changes flow both ways: one commit can
 change the app and the library, tested together, and each repository
-keeps its own history, reviews and CI.
+keeps its own history, reviews and CI. Already using a submodule?
+`git splice clone --from-submodule` turns it into a folder, with no more
+gitlinks to bump.
 
 <div align="center">
 
@@ -77,20 +81,11 @@ the splice. `git splice push` rebuilds yours as library commits, and
 compose repositories as you like, and everyone else keeps working in each
 one with plain `git`.
 
-It's worktree friendly, too. The library's own commits are fetched into
+Unlike submodules, which
+[worktrees barely support](docs/05-comparisons/01-git/01-git-submodule.md#problem-3-worktrees-barely-support-submodules),
+a splice is worktree friendly. The library's own commits are fetched into
 the monorepo's repository, so a linked worktree can check them out: you
 work on two unrelated histories side by side, in one repository.
-
-## More uses
-
-A splice works for any repositories you change together:
-
-- **Instead of submodules:** `git splice clone --from-submodule` turns a
-  submodule into a folder. No more gitlinks to bump, and a change across
-  the boundary is one commit.
-- **Services split across repositories:** change an API and its clients
-  in one commit, test them together, and push each part to its own
-  repository.
 
 ## How it works
 
