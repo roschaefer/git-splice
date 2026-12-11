@@ -3,7 +3,7 @@
 use crate::args::parse_args;
 use crate::context::ExecutionContext;
 use crate::execution::{ExecutionEvent, FetchedUpstream};
-use crate::lfs::uses_lfs;
+use crate::lfs::{monorepo_lfs_server, uses_lfs};
 use crate::repo::*;
 use crate::util::*;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -63,6 +63,15 @@ fn lfs_skipped() -> bool {
 pub fn download_lfs(url: &str, commit: &str) -> Result<(), String> {
     if commit.is_empty() || lfs_skipped() || !uses_lfs(commit) {
         return Ok(());
+    }
+    // Git LFS gives the monorepo's own server priority over the one it
+    // derives from the upstream's URL, and that server can't have the
+    // content before the monorepo's push.
+    if let Some(setting) = monorepo_lfs_server() {
+        return Err(format!(
+            "Git LFS would download the content of {}'s files from the LFS server that the monorepo's {setting} names, not from the upstream's",
+            short(commit)
+        ));
     }
     let (ok, output) = git_merged_output(&["lfs", "fetch", "--", url, commit]);
     if ok {
