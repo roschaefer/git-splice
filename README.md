@@ -46,15 +46,13 @@ other.
 In Git, a commit always covers every folder of the repository, so no
 folder can sync with a repository of its own. Instead, you keep the
 project outside the monorepo: your fork, the public tools, a team's
-repository with its CI. You clone it separately, and the monorepo only
-gets its releases. But now you maintain two places instead of one: two
-clones to keep up to date, and a change to both takes two commits. A
-submodule puts the clone inside the monorepo, but it is still a second
-repository, with a gitlink to bump after every change.
+repository with its CI. You clone it separately or as a submodule, and
+point your app at it. But now you maintain two places instead of one: two
+repositories to keep up to date, and a change to both takes two commits.
 
 <div align="center">
 
-![The monorepo with app/ and the package project 1.2, and project.git with its CI, src/ and README.md; each has a commit of its own, outlined dashed, and a release goes from project.git to the package in the monorepo](docs/images/two-repositories-to-maintain.svg)
+![The monorepo with app/ and the package project 1.2, and project.git with its CI, src/ and README.md; each has a commit of its own, outlined dashed, and a new version goes from project.git to the package in the monorepo](docs/images/two-repositories-to-maintain.svg)
 
 </div>
 
