@@ -43,7 +43,19 @@ lfs_oid() {
   [[ "$output" != *"ran git lfs"* ]]
 }
 
-@test "pull: a failed Git LFS download stops before the merge" {
+@test "fetch: a failed Git LFS download warns, and the fetch goes through" {
+  scenario_retrained_upstream "$monorepo" "$upstream"
+  cd "$monorepo"
+  local oid
+  oid="$(git -C "$upstream" show main:model.bin | sed -n 's/^oid sha256://p')"
+  rm "$(lfs_object "$upstream/lfs" "$oid")"
+  run splice fetch vendor/a
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"ok   vendor/a fetched (main moved "*")"* ]]
+  [[ "$output" == *"??   vendor/a: the Git LFS content of "*" isn't downloaded"* ]]
+}
+
+@test "pull: a failed Git LFS download stops at the merge, before the checkout" {
   scenario_retrained_upstream "$monorepo" "$upstream"
   cd "$monorepo"
   local oid before
@@ -52,7 +64,7 @@ lfs_oid() {
   before="$(git rev-parse HEAD)"
   run splice pull vendor/a
   [ "$status" -eq 1 ]
-  [[ "$output" == *"!!   vendor/a fetch failed"* ]]
+  [[ "$output" == *"!!   vendor/a: the Git LFS content of vendor/a/model.bin in "*" isn't here"* ]]
   [[ "$output" != *"pulled"* ]]
   [ "$(git rev-parse HEAD)" = "$before" ]
   [ -z "$(git status --porcelain)" ]
