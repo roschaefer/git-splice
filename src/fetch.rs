@@ -64,7 +64,20 @@ pub fn download_lfs(url: &str, commit: &str) -> Result<(), String> {
     if commit.is_empty() || lfs_skipped() || !uses_lfs(commit) {
         return Ok(());
     }
-    let (ok, output) = git_merged_output(&["lfs", "fetch", "--", url, commit]);
+    // lfs.fetchinclude and lfs.fetchexclude name the monorepo's paths, not the
+    // upstream's; lfs.fetchrecentalways would also fetch the monorepo's recent
+    // branches, from the upstream.
+    let (ok, output) = git_merged_output(&[
+        "-c",
+        "lfs.fetchrecentalways=false",
+        "lfs",
+        "fetch",
+        "--include=",
+        "--exclude=",
+        "--",
+        url,
+        commit,
+    ]);
     if ok {
         return Ok(());
     }
