@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.29.0](https://github.com/roschaefer/git-splice/compare/v0.28.0...v0.29.0) (2026-12-11)
+
+
+### Features
+
+* **push:** --force-if-includes overwrites only what this branch pushed ([#555](https://github.com/roschaefer/git-splice/issues/555)) ([1536b7c](https://github.com/roschaefer/git-splice/commit/1536b7c54d2bdb17e1c65a5a6782dfd764db29f7)), closes [#200](https://github.com/roschaefer/git-splice/issues/200)
+
+
+### Bug Fixes
+
+* **pull:** --bump records an edited push above, and the pushed splices below it ([#695](https://github.com/roschaefer/git-splice/issues/695)) ([68281d2](https://github.com/roschaefer/git-splice/commit/68281d262ee2f2b19d1b594a2ef0a48ab2e4fec9)), closes [#691](https://github.com/roschaefer/git-splice/issues/691)
+* **push:** refuse where the monorepo names its own LFS server ([#660](https://github.com/roschaefer/git-splice/issues/660)) ([940c28d](https://github.com/roschaefer/git-splice/commit/940c28dcfddc73a8deb3bce9161cd47f1c7ced43))
+* **push:** say Git LFS can't tell, where its dry run fails ([#696](https://github.com/roschaefer/git-splice/issues/696)) ([608b15c](https://github.com/roschaefer/git-splice/commit/608b15c3beb27e93487cf36ccd54cc84cab64766))
+* **status:** name a missing synced commit on an up-to-date splice ([#694](https://github.com/roschaefer/git-splice/issues/694)) ([c528880](https://github.com/roschaefer/git-splice/commit/c5288805101d9b659a85ec2396bd259411ab7a3f)), closes [#692](https://github.com/roschaefer/git-splice/issues/692)
+
+
+### Performance Improvements
+
+* **state:** check a reflog in one walk instead of one per entry ([#670](https://github.com/roschaefer/git-splice/issues/670)) ([7f3ddc0](https://github.com/roschaefer/git-splice/commit/7f3ddc0afd5a3c6dd2b39093012df6d38d0687d9))
+
 ## [0.28.0](https://github.com/roschaefer/git-splice/compare/v0.27.0...v0.28.0) (2026-12-05)
 
 
