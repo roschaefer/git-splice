@@ -1,6 +1,6 @@
 //! git splice fetch.
 
-use crate::args::parse_args;
+use crate::args::parse_command_args;
 use crate::context::ExecutionContext;
 use crate::execution::{ExecutionEvent, FetchedUpstream};
 use crate::repo::*;
@@ -469,7 +469,7 @@ impl FetchResults {
 }
 
 pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
-    let args = parse_args(USAGE, "--upstream --branch --track --no-track", argv)?;
+    let args = parse_command_args(USAGE, argv)?;
     args.require_branch_for_track()?;
     let mut repo = Repo::new(context, args);
     repo.open()?;

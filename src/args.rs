@@ -62,6 +62,17 @@ impl Args {
     }
 }
 
+/// Parses a command's options from their headings in its full reference.
+pub fn parse_command_args(usage: &str, argv: &[String]) -> Res<Args> {
+    let allowed = help::options(usage)
+        .iter()
+        .flat_map(|heading| heading.split_whitespace())
+        .filter(|word| word.starts_with('-') && *word != "--all")
+        .collect::<Vec<_>>()
+        .join(" ");
+    parse_args(usage, &allowed, argv)
+}
+
 /// Parses the arguments of a command. <allowed> names the options it takes,
 /// e.g. "--merge -m". --help prints <usage> and ends the command, -h its
 /// summary.

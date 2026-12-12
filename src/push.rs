@@ -1,6 +1,6 @@
 //! git splice push.
 
-use crate::args::parse_args;
+use crate::args::parse_command_args;
 use crate::context::ExecutionContext;
 use crate::execution::{Execution, ExecutionEvent, ExecutionOutcome, Operation};
 use crate::lfs::{monorepo_lfs_server, pushes_lfs_files};
@@ -492,11 +492,7 @@ pub fn start<'context>(
     context: &'context mut ExecutionContext,
     argv: &[String],
 ) -> Res<PushExecution<'context>> {
-    let args = parse_args(
-        USAGE,
-        "--force --force-if-includes --upstream --branch --track --rebuilt-commit --exec",
-        argv,
-    )?;
+    let args = parse_command_args(USAGE, argv)?;
     args.require_branch_for_track()?;
     let mut repo = Repo::new(context, args);
     repo.open()?;
@@ -684,6 +680,7 @@ impl Operation for PushProgress {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::args::parse_args;
     use crate::test_support::{git, with_repository};
 
     struct SpliceFixture {

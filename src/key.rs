@@ -1,6 +1,6 @@
 //! git splice key.
 
-use crate::args::parse_args;
+use crate::args::parse_command_args;
 use crate::context::ExecutionContext;
 use crate::repo::*;
 use crate::util::*;
@@ -113,7 +113,7 @@ fn rename_upstream_key(repo: &mut Repo, path: &str, old: &str, new: &str) -> Res
 }
 
 pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
-    let args = parse_args(USAGE, "--upstream", argv)?;
+    let args = parse_command_args(USAGE, argv)?;
     args.require(USAGE, "key", 1, 2)?;
     let path = normalize_path(&args.paths[0]);
     let new = args.paths.get(1).cloned().unwrap_or_default();

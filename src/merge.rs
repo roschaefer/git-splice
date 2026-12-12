@@ -1,6 +1,6 @@
 //! git splice merge.
 
-use crate::args::parse_args;
+use crate::args::parse_command_args;
 use crate::context::ExecutionContext;
 use crate::execution::ExecutionEvent;
 use crate::fetch::{FetchFailures, FetchPlan, FetchResults};
@@ -1292,9 +1292,6 @@ pub fn apply_merge_options(repo: &mut Repo) -> Res<()> {
     Ok(())
 }
 
-pub const MERGE_OPTIONS: &str =
-    "--upstream --branch --track --bump --rebase --no-fork-point -m --message-template --shortlog";
-
 impl Repo<'_> {
     /// For --rebuilt-commit: merges <commit>, which continues the splice's
     /// rebuild, e.g. with a pull made in a worktree of it, into the folder.
@@ -1427,7 +1424,7 @@ impl Repo<'_> {
 }
 
 pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
-    let args = parse_args(USAGE, &format!("{MERGE_OPTIONS} --rebuilt-commit"), argv)?;
+    let args = parse_command_args(USAGE, argv)?;
     args.require_one_splice_for_message()?;
     args.require_branch_for_track()?;
     let rebuilt_commit = args.rebuilt_commit.clone();
@@ -1486,6 +1483,7 @@ pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::args::parse_args;
     use crate::test_support::{git, with_repository};
 
     struct IncomingChild {

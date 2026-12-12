@@ -1,6 +1,6 @@
 //! git splice init.
 
-use crate::args::parse_args;
+use crate::args::parse_command_args;
 use crate::context::ExecutionContext;
 use crate::message::{self, Message};
 use crate::repo::*;
@@ -30,7 +30,7 @@ fn empty_upstream_default_branch(url: &str) -> Res<String> {
 }
 
 pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
-    let args = parse_args(USAGE, "-m --message-template", argv)?;
+    let args = parse_command_args(USAGE, argv)?;
     args.require(USAGE, "init", 2, 2)?;
     if args.paths[0].is_empty() || args.paths[1].is_empty() {
         eprint_text(USAGE);
