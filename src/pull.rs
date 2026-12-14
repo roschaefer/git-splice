@@ -1,10 +1,10 @@
 //! git splice pull.
 
-use crate::args::parse_args;
+use crate::args::parse_command_args;
 use crate::context::ExecutionContext;
 use crate::execution::{Execution, ExecutionEvent, ExecutionOutcome, Operation};
 use crate::fetch::{FetchPlan, FetchResults};
-use crate::merge::{apply_merge_options, MergeProgress, MERGE_OPTIONS};
+use crate::merge::{apply_merge_options, MergeProgress};
 use crate::message::{Message, KNOWN};
 use crate::repo::*;
 use crate::tree::{Step, Task, Tasks};
@@ -21,7 +21,7 @@ pub fn start<'context>(
     context: &'context mut ExecutionContext,
     argv: &[String],
 ) -> Res<PullExecution<'context>> {
-    let args = parse_args(USAGE, &format!("{MERGE_OPTIONS} --recursive --exec"), argv)?;
+    let args = parse_command_args(USAGE, argv)?;
     args.require_one_splice_for_message()?;
     args.require_branch_for_track()?;
     let mut repo = Repo::new(context, args);
@@ -728,6 +728,7 @@ impl Operation for PullProgress {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::args::parse_args;
 
     use crate::test_support::{git, with_repository};
 

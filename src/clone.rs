@@ -1,6 +1,6 @@
 //! git splice clone.
 
-use crate::args::parse_args;
+use crate::args::parse_command_args;
 use crate::context::ExecutionContext;
 use crate::fetch::{fetch_by_id, fetch_upstream};
 use crate::message::{self, Message, KNOWN};
@@ -998,11 +998,7 @@ fn clone_from_submodule(repo: &mut Repo, path: &str, recursive: bool) -> Res<i32
 }
 
 pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
-    let args = parse_args(
-        USAGE,
-        "--merge --from-submodule --recursive -m --message-template",
-        argv,
-    )?;
+    let args = parse_command_args(USAGE, argv)?;
     let recursive = args.has_flag("--recursive");
     let merge = args.has_flag("--merge");
     if args.has_flag("--from-submodule") {

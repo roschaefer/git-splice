@@ -61,7 +61,7 @@ the command's `run`. The tool only runs the `git` CLI, so
 | `src/state.rs` | `classify_splice`, the sync state every command acts on, and `splice_in`, the re-rooted cherry-pick behind `merge` and `clone`. |
 | `src/pager.rs` | Paging for `diff` and `log`. |
 | `src/<command>.rs` | One command each: its `run` and its per-splice step. |
-| `src/usage/<command>.txt` | Each command's help. |
+| `src/usage/<command>.txt` | Each command's help. Its OPTIONS headings are the options the command accepts. |
 
 A failure is `Fail::Soft`, which ends one splice's step, or `Fail::Hard`, which
 ends the command.

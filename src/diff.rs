@@ -1,6 +1,6 @@
 //! git splice diff.
 
-use crate::args::parse_args;
+use crate::args::parse_command_args;
 use crate::context::ExecutionContext;
 use crate::repo::*;
 use crate::util::*;
@@ -95,7 +95,7 @@ pub fn run_each_splice(repo: &mut Repo, step: fn(&mut Repo, &str, &str) -> Res<(
 }
 
 pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
-    let mut repo = Repo::new(context, parse_args(USAGE, "--stat --upstream", argv)?);
+    let mut repo = Repo::new(context, parse_command_args(USAGE, argv)?);
     repo.open()?;
     repo.select_splices(Kind::Overview, "diff")?;
     Ok(crate::pager::page_git_output(|| {

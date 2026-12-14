@@ -1,6 +1,6 @@
 //! git splice status.
 
-use crate::args::parse_args;
+use crate::args::parse_command_args;
 use crate::context::ExecutionContext;
 use crate::repo::*;
 use crate::util::*;
@@ -326,7 +326,7 @@ fn print_rows(rows: &[Row]) {
 }
 
 pub fn run(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
-    let mut repo = Repo::new(context, parse_args(USAGE, "--upstream", argv)?);
+    let mut repo = Repo::new(context, parse_command_args(USAGE, argv)?);
     repo.open()?;
     if repo.all_paths.is_empty() && repo.args.paths.is_empty() {
         log_ok(

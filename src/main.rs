@@ -6,7 +6,7 @@
 //! upstream branch named like the monorepo's current branch. See
 //! docs/07-design/README.md.
 
-use git_splice::args::parse_args;
+use git_splice::args::parse_command_args;
 use git_splice::context::ExecutionContext;
 use git_splice::repo::Repo;
 use git_splice::util::*;
@@ -33,7 +33,7 @@ fn require_git_version() -> Res<()> {
 }
 
 fn run_rebuild(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
-    let args = parse_args(USAGE_REBUILD, "", argv)?;
+    let args = parse_command_args(USAGE_REBUILD, argv)?;
     args.require(USAGE_REBUILD, "rebuild", 1, 1)?;
     let path = normalize_path(&args.paths[0]);
     let mut repo = Repo::new(context, args);
@@ -49,7 +49,7 @@ fn run_rebuild(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
 }
 
 fn run_boundary(context: &mut ExecutionContext, argv: &[String]) -> Res<i32> {
-    let args = parse_args(USAGE_BOUNDARY, "", argv)?;
+    let args = parse_command_args(USAGE_BOUNDARY, argv)?;
     args.require(USAGE_BOUNDARY, "boundary", 1, 1)?;
     let path = normalize_path(&args.paths[0]);
     let mut repo = Repo::new(context, args);
