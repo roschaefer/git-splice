@@ -52,7 +52,7 @@ the command's `run`. The tool only runs the `git` CLI, so
 | File | Responsibility |
 |---|---|
 | `src/util.rs` | Logging, failures (`Fail`) and running git. |
-| `src/args.rs` | Argument parsing from the option headings in each command's help. |
+| `src/args.rs` | Argument parsing. |
 | `src/execution.rs` | Typed fetch, merge, rebuild, push and fold observations for an optional execution-context observer. |
 | `src/context.rs` | Caller-owned `ExecutionContext`: immutable content-tree cache, validated supplied rebuilds and optional progress observer shared by operations in one invocation. |
 | `src/repo.rs` | `Repo`: discovery, path selection, reading `.splice`, upstreams, keys and what a splice syncs with. |
@@ -61,7 +61,7 @@ the command's `run`. The tool only runs the `git` CLI, so
 | `src/state.rs` | `classify_splice`, the sync state every command acts on, and `splice_in`, the re-rooted cherry-pick behind `merge` and `clone`. |
 | `src/pager.rs` | Paging for `diff` and `log`. |
 | `src/<command>.rs` | One command each: its `run` and its per-splice step. |
-| `src/usage/<command>.txt` | Each command's full help and accepted options; `src/help.rs` adds the short-help phrases. |
+| `src/usage/<command>.txt` | Each command's help. Its OPTIONS headings are the options the command accepts. |
 
 A failure is `Fail::Soft`, which ends one splice's step, or `Fail::Hard`, which
 ends the command.
