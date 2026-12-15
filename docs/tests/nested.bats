@@ -1739,6 +1739,28 @@ a_conflicts_with_upstream_a() {
   [[ "$output" == *"conflict while rebasing"*"vendor/a/e fetched"* ]]
 }
 
+@test "nested: pull that stops on a conflict downloads Git LFS content only from the upstream a splice it brings in uses, not the one listed last" {
+  scenario_nested_splices "$monorepo" "$upstream"
+  upstream_e="$BATS_TEST_TMPDIR/upstream-e.git"
+  make_bare_repo "$upstream_e"
+  seed_bare_repo "$upstream_e" "*.bin filter=lfs diff=lfs merge=lfs -text" main .gitattributes
+  fork_e="$BATS_TEST_TMPDIR/fork-e.git"
+  git clone -q --bare "$upstream_e" "$fork_e"
+  work_in_upstream_a
+  splice clone "$upstream_e" e >/dev/null
+  git config --file e/.splice upstream.fork.url "$fork_e"
+  git config --file e/.splice splice.default-upstream origin
+  git commit -q -m "e: add a fork" -- e/.splice
+  git push -q origin HEAD:main
+  a_conflicts_with_upstream_a
+  stub_git 'if [ "$1" = lfs ]; then echo "$*" >>"$BATS_TEST_TMPDIR/lfs.log"; exit 0; fi'
+  run splice pull vendor/a
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"vendor/a: conflict"* ]]
+  grep -q -- "-- $upstream_e " "$BATS_TEST_TMPDIR/lfs.log"
+  ! grep -q -- "$fork_e" "$BATS_TEST_TMPDIR/lfs.log"
+}
+
 @test "nested: pull that stops on a conflict lists a splice it brings in whose fetch fails as failed" {
   scenario_nested_splices "$monorepo" "$upstream"
   e_added_in_upstream_a

@@ -103,12 +103,16 @@ impl Repo<'_> {
                 }
                 let synced = splice_config(below, "commit", &theirs);
                 let lacks_synced = !synced.is_empty() && !commit_here(&synced);
+                // Each upstream in turn, for its refs; then the one in use
+                // again, whose content the fetch downloads.
+                let in_use = repo.name_of(below);
                 for name in repo.upstream_lists[below].clone() {
                     repo.use_upstream(below, &name)?;
                     if lacks_synced || !repo.splice_fetched(below) || !repo.pin_here(below) {
                         entries.push((below.clone(), name));
                     }
                 }
+                repo.use_upstream_or_none(below, &in_use)?;
             }
             if entries.is_empty() {
                 return Ok(None);
