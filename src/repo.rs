@@ -1348,13 +1348,19 @@ impl<'context> Repo<'context> {
         self.upstream_lists.insert(path.to_string(), names);
         self.default_upstreams
             .insert(path.to_string(), default.clone());
-        if default.is_empty() {
+        self.use_upstream_or_none(path, &default)
+    }
+
+    /// Makes commands use upstream <name> of splice <path>, or none if
+    /// <name> is empty.
+    pub fn use_upstream_or_none(&mut self, path: &str, name: &str) -> Res<()> {
+        if name.is_empty() {
             self.upstream_names.insert(path.to_string(), String::new());
             self.urls.insert(path.to_string(), String::new());
             self.keys.insert(path.to_string(), String::new());
             Ok(())
         } else {
-            self.use_upstream(path, &default)
+            self.use_upstream(path, name)
         }
     }
 
