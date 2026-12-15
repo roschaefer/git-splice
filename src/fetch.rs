@@ -205,9 +205,7 @@ fn fetch_shared_upstream(
             }
             None => member.pinned_commit.clone(),
         };
-        let download = if !member.in_use {
-            Ok(())
-        } else {
+        let download = if member.in_use {
             match downloaded.iter().find(|(commit, _)| *commit == target) {
                 Some((_, result)) => result.clone(),
                 None => {
@@ -216,6 +214,8 @@ fn fetch_shared_upstream(
                     result
                 }
             }
+        } else {
+            Ok(())
         };
         if let Err(output) = download {
             reports.push((
