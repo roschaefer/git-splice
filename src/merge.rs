@@ -645,7 +645,7 @@ impl Repo<'_> {
 
     /// Succeeds if commit <commit> is on a fetched branch or tag of any
     /// upstream splice <path> names: the pull above fetches them all.
-    fn on_an_upstream_of(&mut self, path: &str, commit: &str) -> bool {
+    pub(crate) fn on_an_upstream_of(&mut self, path: &str, commit: &str) -> bool {
         if quietly(|| contained(self.require_upstream_list(path))).is_err() {
             return false;
         }

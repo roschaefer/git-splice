@@ -1,12 +1,12 @@
 # A monorepo commit as the synced commit
 
-> **Known bug, [#7](https://github.com/roschaefer/git-splice/issues/7).** This page shows what `git-splice` does today, bug included. See [known bugs and limitations](../../99-known-bugs.md#known-bugs).
-
 `.splice` records the synced commit, the upstream commit the next push
-builds on. When an edit of `.splice` names a monorepo commit there
-instead, the push builds on that commit and publishes the monorepo's
-history with it, files outside the splice included. No check stops it
-today.
+builds on. When an edit of `.splice` names a commit of the monorepo's
+own history there instead, a push would build on that commit and
+publish the monorepo's history with it, files outside the splice
+included. `git-splice` refuses such a synced commit, unless a fetched
+upstream branch has it: then it's upstream history the monorepo
+merged in.
 
 ## Output
 
@@ -70,41 +70,30 @@ $ echo "b" >>vendor/a/file.txt &&
 
 ```scrut
 $ git splice push vendor/a
-ok   vendor/a: pushed 4ee8c36 to main
+!!   vendor/a: 147cba2 records 530224f as the synced commit, a commit of the monorepo's own history that no fetched upstream branch has
+     a push builds on the synced commit, and would publish the
+     monorepo's history with it
+!!   Failed: vendor/a
+[1]
 ```
 
-The upstream now has the monorepo's commits, *n* among them:
+The upstream still has only its own commit:
 
 ```scrut
-$ git -C "$UPSTREAM" log --graph --format=%s main
-* b: change vendor/a
-*   e: name n in vendor/a/.splice
-|\  
-| * n: add notes.txt
-| * add vendor/a
-| * initial commit
-* seed
+$ git -C "$UPSTREAM" log --format=%s main
+seed
 ```
 
 <div align="center">
 
-![The monorepo's a, n, e and b, H at b; in vendor/a/, n on top of a, and e prime merging n and k, the upstream's commit before; b prime on top, T and R; U(H) points at n](monorepo-history-pushed.drawio.svg)
+![The monorepo's a, n, e and b, H at b; U(H) points at n; in vendor/a/, k and T](monorepo-commit-refused.drawio.svg)
 
 </div>
 
 <!--
 ```scrut
 $ k="$(git config --blob HEAD~3:vendor/a/.splice splice.commit)" &&
->   check_drawing "$TESTDIR/monorepo-history-pushed.drawio.svg" a=HEAD~3 k="$k"
-ok   monorepo-history-pushed.drawio.svg: 9 commits, 10 arrows, 3 boxes, 1 lanes
+>   check_drawing "$TESTDIR/monorepo-commit-refused.drawio.svg" a=HEAD~3 k="$k"
+ok   monorepo-commit-refused.drawio.svg: 5 commits, 6 arrows, 3 boxes, 1 lanes
 ```
 -->
-
-With *n* come its files, the ones outside the splice too:
-
-```scrut
-$ git -C "$UPSTREAM" ls-tree -r --name-only main~1^2
-notes.txt
-vendor/a/.splice
-vendor/a/file.txt
-```
