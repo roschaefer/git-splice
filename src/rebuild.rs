@@ -779,6 +779,7 @@ impl Repo<'_> {
     /// before when the child's last sync is the same, instead of walking the
     /// child's history from its last sync again.
     fn child_rebuild(&mut self, child: &str, rev: &str) -> Res<Option<String>> {
+        let name = self.name_in_head(child);
         // The rebuilds are kept by commit: a name such as HEAD can move.
         let rev = &commit_of(rev).ok_or(Fail::Soft)?;
         let last_sync = splice_last_sync(child, rev);
@@ -811,9 +812,9 @@ impl Repo<'_> {
                     // A splice inside this one may be what failed: its message
                     // is already this one's.
                     Fail::Said(message) => message,
-                    Fail::Unfetched => Status::new(format!("{child}: can't be rebuilt here, and the rebuild of the splice around it records it")).hint("to fetch what it needs:").command(cmd(["git", "splice", "fetch"]).operands([child])),
+                    Fail::Unfetched => Status::new(format!("{name}: can't be rebuilt here, and the rebuild of the splice around it records it")).hint("to fetch what it needs:").command(cmd(["git", "splice", "fetch"]).operands([&name])),
                     _ => Status::new(format!(
-                        "{child}: can't be rebuilt here, and the rebuild of the splice around it records it"
+                        "{name}: can't be rebuilt here, and the rebuild of the splice around it records it"
                     )),
                 };
                 log_err(message.clone());
@@ -830,6 +831,18 @@ impl Repo<'_> {
             },
         );
         Ok(made)
+    }
+
+    /// The path in HEAD of the splice at <path> in the history the rebuild
+    /// walks: the same, unless that's the history of the upstream above.
+    fn name_in_head(&self, path: &str) -> String {
+        match &self.from_above {
+            Some((there, here)) => match path.strip_prefix(&format!("{there}/")) {
+                Some(inside) => format!("{here}/{inside}"),
+                None => path.to_string(),
+            },
+            None => path.to_string(),
+        }
     }
 
     /// Folder tree of splice <path> in commit <rev> as its upstream gets it:
@@ -1133,7 +1146,11 @@ impl Repo<'_> {
             .strip_prefix(&format!("{}/", above.path))
             .unwrap_or(&stretch.path)
             .to_string();
-        let Some(rebuilt) = self.rebuild_with_start(&inner, &above.synced, name)?.0 else {
+        let named = Some((inner.clone(), self.name_in_head(name)));
+        let saved = std::mem::replace(&mut self.from_above, named);
+        let rebuilt = self.rebuild_with_start(&inner, &above.synced, name);
+        self.from_above = saved;
+        let Some(rebuilt) = rebuilt?.0 else {
             return Ok(false);
         };
         // A newer last sync above: the splice had this path in its first
