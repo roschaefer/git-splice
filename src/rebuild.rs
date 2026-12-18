@@ -30,6 +30,7 @@ use crate::rebuild_cache::{
 };
 use crate::repo::*;
 use crate::state::{state_blob_in, tree_with};
+use crate::trace::{self, trace};
 use crate::util::*;
 use std::io::{BufRead, BufReader};
 use std::process::Stdio;
@@ -710,8 +711,12 @@ impl Repo<'_> {
         at: &str,
         content_tree: &str,
     ) -> Res<(String, bool)> {
+        let without_synced = self.rebuild_without_synced;
+        let what = || trace::subject("published tree", path, at, without_synced);
         if !is_fixed(at) {
-            return self.make_published_tree(path, at, content_tree);
+            let published = self.make_published_tree(path, at, content_tree)?;
+            trace(|| format!("{}: computed, not kept: {at} can move", what()));
+            return Ok(published);
         }
         let key = PublishedTreeKey {
             path: path.to_string(),
@@ -720,9 +725,11 @@ impl Repo<'_> {
             without_synced: self.rebuild_without_synced,
         };
         if let Some(published) = self.context.rebuild_cache().published_tree(&key) {
+            trace(|| format!("{}: reused", what()));
             return Ok(published.clone());
         }
         let published = self.make_published_tree(path, at, content_tree)?;
+        trace(|| format!("{}: computed", what()));
         self.context
             .rebuild_cache()
             .remember_published_tree(key, published.clone());
@@ -795,8 +802,15 @@ impl Repo<'_> {
                 && (last.at == *rev || goes_on_from(child, &last.at, rev))
             {
                 made = Some(if last.at == *rev {
+                    trace(|| {
+                        format!(
+                            "{}: reused",
+                            trace::subject("rebuild", child, rev, without_synced)
+                        )
+                    });
                     Ok(last.rebuilt)
                 } else {
+                    trace(|| format!("step {child} at {}: reused", short(&last.at)));
                     let range = format!("{}..{rev}", last.at);
                     quietly(|| self.rebuild_walk(child, last.rebuilt, &range, false))
                 });
@@ -946,7 +960,7 @@ impl Repo<'_> {
         let made = self.remake_synced_walk(path, upper, synced, name);
         if made {
             // The rebuilds kept so far may have found the commit missing.
-            self.context.forget_rebuilds();
+            self.context.forget_rebuilds("made a synced commit again");
         }
         made
     }
@@ -1047,9 +1061,13 @@ impl Repo<'_> {
         rev: &str,
         name: &str,
     ) -> Res<(Option<String>, Option<String>)> {
+        let without_synced = self.rebuild_without_synced;
+        let what = || trace::subject("rebuild", path, rev, without_synced);
         // A name such as HEAD can move, as a pull commits.
         if !is_fixed(rev) {
-            return self.make_rebuild_with_start(path, rev, name);
+            let rebuilt = self.make_rebuild_with_start(path, rev, name)?;
+            trace(|| format!("{}: computed, not kept: {rev} can move", what()));
+            return Ok(rebuilt);
         }
         let key = RebuildKey {
             path: path.to_string(),
@@ -1058,9 +1076,11 @@ impl Repo<'_> {
             without_synced: self.rebuild_without_synced,
         };
         if let Some(rebuilt) = self.context.rebuild_cache().rebuilt(&key) {
+            trace(|| format!("{}: reused", what()));
             return Ok(rebuilt.clone());
         }
         let rebuilt = self.make_rebuild_with_start(path, rev, name)?;
+        trace(|| format!("{}: computed", what()));
         self.context
             .rebuild_cache()
             .remember_rebuild(key, rebuilt.clone());
@@ -1323,10 +1343,19 @@ impl Repo<'_> {
                 .q()
                 .env("GIT_NO_LAZY_FETCH", "1")
                 .out();
+                let at = hash_of(commits[n]);
                 if let Some(tree) = tree {
+                    trace(|| format!("step {path} at {}: reused", short(&at)));
                     done = n + 1;
                     prev = Some(copy);
                     prev_tree = Some(tree);
+                } else {
+                    trace(|| {
+                        format!(
+                            "step {path} at {}: forgotten: its rebuilt commit is gone",
+                            short(&at)
+                        )
+                    });
                 }
             }
         }
@@ -1350,6 +1379,7 @@ impl Repo<'_> {
         // fetched: such a walk isn't remembered.
         let mut nested = false;
         for (commit, object) in commits[done..].iter().zip(objects.lines()) {
+            trace(|| format!("step {path} at {}: computed", short(&hash_of(commit))));
             let mut words = object.split(' ');
             let (Some(folder), Some("tree")) = (words.next(), words.next()) else {
                 continue;

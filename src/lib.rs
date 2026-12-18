@@ -24,5 +24,6 @@ pub mod state;
 pub mod status;
 #[cfg(test)]
 mod test_support;
+mod trace;
 pub mod tree;
 pub mod util;
