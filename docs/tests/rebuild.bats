@@ -703,6 +703,45 @@ two_splices_ahead() {
   [[ "$output" == *"synced commit 1234567 isn't available locally"* ]]
 }
 
+# A monorepo that merged its upstream's history in, as `git subtree add`
+# without --squash does, and is a splice from the next commit on.
+merged_in_fixture() {
+  make_bare_repo "$upstream"
+  seed_bare_repo "$upstream" "seed"
+  init_monorepo "$monorepo"
+  cd "$monorepo"
+  git subtree add -q --prefix=vendor/a "$upstream" main >/dev/null 2>&1
+  git config --file vendor/a/.splice splice.commit "$(git ls-remote "$upstream" refs/heads/main | cut -f1)"
+  git config --file vendor/a/.splice splice.id 0123456789abcdef
+  git config --file vendor/a/.splice upstream.origin.url "$upstream"
+  git add vendor/a/.splice
+  git commit -q -m "make vendor/a a splice"
+  commit_local "$monorepo" "vendor/a" "first"
+}
+
+@test "rebuild: a synced commit from the monorepo's own history is refused, as a push would publish that history" {
+  scenario_push_ahead "$monorepo" "$upstream"
+  cd "$monorepo"
+  local monorepo_commit
+  monorepo_commit="$(git rev-parse HEAD~1)"
+  git config --file vendor/a/.splice splice.commit "$monorepo_commit"
+  git commit -q -am "point at a monorepo commit"
+  run splice rebuild vendor/a
+  [ "$status" -eq 1 ]
+  [[ "$output" == "!!   vendor/a: $(git rev-parse --short=7 HEAD) records ${monorepo_commit:0:7} as the synced commit, a commit of the monorepo's own history that no fetched upstream branch has"* ]]
+}
+
+@test "rebuild: a synced commit the monorepo merged in from its upstream builds on, once a fetched upstream branch has it" {
+  merged_in_fixture
+  run splice rebuild vendor/a
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"a commit of the monorepo's own history that no fetched upstream branch has"* ]]
+  fetch_splice "$monorepo" "$upstream" vendor/a
+  local rebuilt
+  rebuilt="$(splice rebuild vendor/a)"
+  [ "$(git rev-parse "$rebuilt^")" = "$(splice_config vendor/a commit)" ]
+}
+
 @test "rebuild: a commit that only changes .splice adds nothing upstream" {
   scenario_push_ahead "$monorepo" "$upstream"
   cd "$monorepo"
