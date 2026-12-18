@@ -173,26 +173,71 @@ in a worktree of its own, since it has the upstream's layout, and reword
 it there:
 
 ```scrut
-$ git worktree add -q --detach ../edited "$(git splice rebuild vendor/pkg-a)" &&
->   git -C ../edited commit -q --amend -m "pkg-a: fix the parser"
+$ export rebuilt=$(git splice rebuild vendor/pkg-a)
+```
+
+```scrut
+$ git worktree add -q --detach ../edited $rebuilt
+```
+
+```scrut
+$ cd ../edited
+```
+
+```scrut
+$ ls
+file.txt
+```
+
+```scrut
+$ git log --oneline -1
+b45e8d3 pkg-a: fix INTERNAL-123
+```
+
+```scrut
+$ git commit -q --amend -m "pkg-a: fix the parser"
+```
+
+```scrut
+$ git log --oneline -1
+f3dbe32 pkg-a: fix the parser
+```
+
+```scrut
+$ git diff --quiet $rebuilt && echo "same files"
+same files
+```
+
+```scrut
+$ export edited=$(git rev-parse HEAD)
+```
+
+```scrut
+$ cd ../monorepo
 ```
 
 `--rebuilt-commit` pushes the edited commit instead of the rebuild. It
 refuses a commit whose files differ from the folder's, or that doesn't
 contain the synced commit -- unless `--force` is given too, to edit
 commits the upstream already has. The rest of its history goes upstream
-as it is, as with `git push`:
+as it is, as with `git push`. [`log`](03-log.md) lists the commit with
+the ticket before the push, and nothing to publish after it:
 
 ```scrut
-$ git splice push --rebuilt-commit "$(git -C ../edited rev-parse HEAD)" vendor/pkg-a
+$ git splice log vendor/pkg-a
+===  vendor/pkg-a (main)
+< b45e8d3 pkg-a: fix INTERNAL-123  (Walkthrough <walkthrough@example.com>)
+```
+
+```scrut
+$ git splice push --rebuilt-commit $edited vendor/pkg-a
 ok   vendor/pkg-a: pushed f3dbe32 to main
 ??   vendor/pkg-a: record f3dbe32 as the synced commit before the next change to it
      git splice pull --bump vendor/pkg-a
 ```
 
 ```scrut
-$ git -C "$WALKTHROUGH/upstream/pkg-a.git" log -1 --format=%s main
-pkg-a: fix the parser
+$ git splice log vendor/pkg-a
 ```
 
 Like every push, it records no sync point, and the monorepo still has

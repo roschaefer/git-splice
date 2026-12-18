@@ -24,7 +24,15 @@ rename_in_diagram() {
   rename_in_diagram
   run "$BATS_TEST_DIRNAME/../check-export" "$drawing"
   [ "$status" -eq 1 ]
-  [ "$output" = "!!   $drawing: the picture isn't its diagram's export: run 'just drawings-check --write'" ]
+  [ "${lines[0]}" = "!!   $drawing: the picture isn't its diagram's export: run 'just drawings-check --write'" ]
+}
+
+@test "drawing-export: a stale picture shows where its export differs" {
+  sed -i 's/>fix\/parser</>fix\/lexer</' "$drawing"
+  run "$BATS_TEST_DIRNAME/../check-export" "$drawing"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"< "*"fix/lexer"* ]]
+  [[ "$output" == *"> "*"fix/parser"* ]]
 }
 
 @test "drawing-export: a picture edited by hand fails" {

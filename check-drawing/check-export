@@ -48,6 +48,9 @@ for i in "${!drawings[@]}"; do
     printf 'wrote %s\n' "${drawings[$i]}"
   else
     printf "!!   %s: the picture isn't its diagram's export: run 'just drawings-check --write'\n" "${drawings[$i]}"
+    # Where they differ, one element per line, so a check elsewhere, e.g. in
+    # CI, shows what its draw.io drew otherwise.
+    diff <(picture "${drawings[$i]}" | sed 's/></>\n</g') <(picture "$out" | sed 's/></>\n</g') | head -20 >&2 || true
     stale=1
   fi
 done
