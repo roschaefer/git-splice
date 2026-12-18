@@ -28,6 +28,7 @@
 //!   walk asks for the next commit next, and the rebuild walks on from the
 //!   latest one instead of from the last sync.
 
+use crate::trace::trace;
 use crate::util::*;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -206,8 +207,21 @@ impl RebuildCache {
         self.steps.get(key)
     }
 
-    /// Forgets what's kept in memory so far.
-    pub(crate) fn forget_rebuilds(&mut self) {
+    /// Forgets what's kept in memory so far, because of <why>.
+    pub(crate) fn forget_rebuilds(&mut self, why: &str) {
+        let rebuilds = self.rebuilds.len() + self.nested_rebuilds.len();
+        let trees = self.published_trees.len();
+        if rebuilds + trees > 0 {
+            let count =
+                |n: usize, what: &str| format!("{n} {what}{}", if n == 1 { "" } else { "s" });
+            trace(|| {
+                format!(
+                    "forgot {} and {}: {why}",
+                    count(rebuilds, "rebuild"),
+                    count(trees, "published tree")
+                )
+            });
+        }
         self.rebuilds.clear();
         self.published_trees.clear();
         self.nested_rebuilds.clear();
