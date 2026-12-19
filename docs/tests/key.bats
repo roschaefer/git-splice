@@ -4,6 +4,7 @@ setup() {
   load '../09-scenarios/01-everyday-sync/02-up-to-date/setup'
   load '../09-scenarios/01-everyday-sync/04-never-fetched/setup'
   load '../09-scenarios/04-upstreams/03-shared-remote-url/setup'
+  load '../09-scenarios/01-everyday-sync/02-up-to-date/02-push-ahead/setup'
   monorepo="$BATS_TEST_TMPDIR/monorepo"
   upstream="$BATS_TEST_TMPDIR/upstream.git"
 }
@@ -41,6 +42,31 @@ setup() {
   [ -z "$(git config --local splice.upstream.url || true)" ]
   run "$ENTRYPOINT" status vendor/a
   [ "${lines[*]:1}" = "  up to date  vendor/a" ]
+}
+
+@test "key: renaming keeps the reflogs of the splice refs" {
+  scenario_push_ahead "$monorepo" "$upstream"
+  cd "$monorepo"
+  splice push vendor/a >/dev/null
+  local before
+  before="$(git reflog show --format='%H %gs' refs/splices/upstream/heads/main)"
+  splice key vendor/a lib >/dev/null
+  [ "$(git reflog show --format='%H %gs' refs/splices/lib/heads/main | tail -n +2)" = "$before" ]
+}
+
+@test "push --force-if-includes: after a key rename, still replaces commits this clone pushed" {
+  scenario_push_ahead "$monorepo" "$upstream"
+  cd "$monorepo"
+  splice push vendor/a >/dev/null
+  splice key vendor/a lib >/dev/null
+  git commit -q --amend -m "local change, reworded"
+  echo "second" >>vendor/a/file.txt
+  git commit -q -am "second change"
+  local rebuilt
+  rebuilt="$(splice rebuild vendor/a)"
+  run splice push --force-if-includes vendor/a
+  [ "$status" -eq 0 ]
+  [ "$output" = "ok   vendor/a: pushed ${rebuilt:0:7} to main" ]
 }
 
 @test "key: a rename applies to every splice with the same URL" {

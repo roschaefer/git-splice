@@ -7,6 +7,42 @@ use crate::util::*;
 
 pub const USAGE: &str = include_str!("usage/key.txt");
 
+/// Where the files backend keeps the reflog of <reference>.
+fn log_file(reference: &str) -> Res<std::path::PathBuf> {
+    match git(&["rev-parse", "--git-path", &format!("logs/{reference}")]).out() {
+        Some(path) => Ok(path.trim().into()),
+        None => die(format!("couldn't find the reflog of {reference}")),
+    }
+}
+
+/// Moves the reflog files that exist; reftable keeps no such files.
+fn move_log_files(
+    logs: &[(std::path::PathBuf, std::path::PathBuf)],
+    old: &str,
+) -> Res<Vec<(std::path::PathBuf, std::path::PathBuf)>> {
+    let mut moved = Vec::new();
+    for (from, to) in logs {
+        if !from.is_file() {
+            continue;
+        }
+        let result = match to.parent() {
+            Some(dir) => std::fs::create_dir_all(dir).and_then(|()| std::fs::rename(from, to)),
+            None => std::fs::rename(from, to),
+        };
+        if let Err(error) = result {
+            for (back_from, back_to) in moved.iter().rev() {
+                let _ = std::fs::rename(back_to, back_from);
+            }
+            return die(format!(
+                "couldn't move the reflogs of key '{old}': {}: {error}",
+                from.display()
+            ));
+        }
+        moved.push((from.clone(), to.clone()));
+    }
+    Ok(moved)
+}
+
 /// Renames upstream key <old> of splice <path> to <new>: its refs, in one
 /// transaction, then its entry in the repository's config. Under the lock that
 /// recording a key takes, so neither picks a key the other is taking.
@@ -46,16 +82,28 @@ fn rename_upstream_key(repo: &mut Repo, path: &str, old: &str, new: &str) -> Res
         return die(format!("couldn't move the refs of key '{old}'"));
     };
     let mut moves = String::new();
+    let mut logs = Vec::new();
     for line in refs.lines() {
         if let Some((reference, object)) = line.split_once(' ') {
             let rest = reference
                 .strip_prefix(&format!("refs/splices/{old}/"))
                 .unwrap_or(reference);
-            moves.push_str(&format!("create refs/splices/{new}/{rest} {object}\n"));
+            let renamed = format!("refs/splices/{new}/{rest}");
+            moves.push_str(&format!("create {renamed} {object}\n"));
             moves.push_str(&format!("delete {reference} {object}\n"));
+            logs.push((log_file(reference)?, log_file(&renamed)?));
         }
     }
-    if !git(&["update-ref", "--stdin"]).input(moves).ok() {
+    // The files backend keeps a ref's reflog in a file the delete removes,
+    // so move it first, as `git branch -m` does; the create then appends.
+    let moved = move_log_files(&logs, old)?;
+    if !git(&["update-ref", "-m", "git splice key: renamed", "--stdin"])
+        .input(moves)
+        .ok()
+    {
+        for (from, to) in moved.iter().rev() {
+            let _ = std::fs::rename(to, from);
+        }
         return die(format!("couldn't move the refs of key '{old}'"));
     }
     if !git(&[
