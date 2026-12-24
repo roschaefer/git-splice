@@ -170,3 +170,84 @@ head_with_other_contents() {
   [ "$(splice rebuild vendor/a)" = "$rebuilt" ]
   [ ! -e .git/splice-rebuilds ]
 }
+
+# Runs git-splice with arguments $@ and GIT_SPLICE_TRACE=1, and prints the
+# trace's lines.
+traced() {
+  GIT_SPLICE_TRACE=1 splice "$@" 2>&1 >/dev/null | sed -n 's/^splice: //p'
+}
+
+@test "rebuild cache: GIT_SPLICE_TRACE shows a second status going on from the first one's last step" {
+  three_unpushed
+  local first second
+  first="$(traced status)"
+  second="$(traced status)"
+  [ "$(grep -c '^step vendor/a at .*: computed$' <<<"$first")" -eq 3 ]
+  grep -qx "step vendor/a at $(git rev-parse --short=7 HEAD): reused" <<<"$second"
+  [ "$(grep -c '^step .*: computed$' <<<"$second")" -eq 0 ]
+  grep -qx 'rebuild vendor/a at HEAD: computed, not kept: HEAD can move' <<<"$second"
+}
+
+@test "rebuild cache: GIT_SPLICE_TRACE shows a command reusing a splice inside another's published tree" {
+  scenario_nested_splices "$monorepo" "$upstream"
+  commit_local "$monorepo" vendor/a "a change"
+  commit_local "$monorepo" vendor/a/b "b change"
+  cd "$monorepo"
+  local trace head
+  trace="$(traced status)"
+  head="$(git rev-parse --short=7 HEAD)"
+  grep -qx "published tree vendor/a/b at $head: computed" <<<"$trace"
+  grep -qx "published tree vendor/a/b at $head: reused" <<<"$trace"
+}
+
+@test "rebuild cache: GIT_SPLICE_TRACE shows a push forgetting the rebuilds it kept" {
+  scenario_nested_splices "$monorepo" "$upstream"
+  commit_local "$monorepo" vendor/a "a change"
+  commit_local "$monorepo" vendor/a/b "b change"
+  cd "$monorepo"
+  local trace
+  trace="$(traced push --all)"
+  grep -qx 'forgot 1 rebuild and 1 published tree: pushed' <<<"$trace"
+  grep -qx 'forgot 3 rebuilds and 3 published trees: pushed' <<<"$trace"
+}
+
+@test "rebuild cache: GIT_SPLICE_TRACE shows a kept step forgotten when gc pruned its commit" {
+  three_unpushed
+  local rebuilt
+  rebuilt="$(splice rebuild vendor/a)"
+  rm ".git/objects/${rebuilt:0:2}/${rebuilt:2}"
+  grep -qx "step vendor/a at $(git rev-parse --short=7 HEAD): forgotten: its rebuilt commit is gone" \
+    <<<"$(traced rebuild vendor/a)"
+}
+
+@test "rebuild cache: GIT_SPLICE_TRACE writes where GIT_TRACE would: stderr, a file descriptor, an absolute path" {
+  three_unpushed
+  local stderr="$BATS_TEST_TMPDIR/stderr" file="$BATS_TEST_TMPDIR/trace"
+  local value
+  for value in 0 false ""; do
+    GIT_SPLICE_TRACE="$value" splice status >/dev/null 2>"$stderr"
+    [ ! -s "$stderr" ]
+  done
+  for value in 1 2 true; do
+    GIT_SPLICE_TRACE="$value" splice status >/dev/null 2>"$stderr"
+    grep -q '^splice: rebuild vendor/a' "$stderr"
+  done
+  GIT_SPLICE_TRACE=3 splice status 3>"$file" >/dev/null 2>"$stderr"
+  [ ! -s "$stderr" ]
+  grep -q '^splice: rebuild vendor/a' "$file"
+  printf 'before\n' >"$file"
+  GIT_SPLICE_TRACE="$file" splice status >/dev/null 2>"$stderr"
+  [ ! -s "$stderr" ]
+  [ "$(head -1 "$file")" = before ]
+  grep -q '^splice: rebuild vendor/a' "$file"
+}
+
+@test "rebuild cache: GIT_SPLICE_TRACE warns about a relative path or a closed file descriptor, and traces nothing" {
+  three_unpushed
+  local stderr="$BATS_TEST_TMPDIR/stderr"
+  GIT_SPLICE_TRACE=trace.log splice status >/dev/null 2>"$stderr"
+  [ "$(head -1 "$stderr")" = "??   unknown trace value for 'GIT_SPLICE_TRACE': trace.log" ]
+  [ ! -e trace.log ]
+  GIT_SPLICE_TRACE=7 splice status >/dev/null 2>"$stderr"
+  [ "$(cat "$stderr")" = "??   could not trace into file descriptor 7: not open" ]
+}

@@ -86,6 +86,15 @@ The shared command option
 .B --upstream <name>
 selects one of the upstreams named in .splice; without it, commands use
 the splice's default upstream.
+.SH ENVIRONMENT
+.TP
+.B GIT_SPLICE_TRACE
+Print a line for each rebuild, published tree and walk step a command
+computes, takes from the rebuild cache, or forgets, and why. Its values
+mean what they mean for
+.BR GIT_TRACE :
+1, 2 or true print to stderr, 3 to 9 to that file descriptor, and an
+absolute path appends to that file.
 .SH EXAMPLES
 Splice a library into the current repository:
 .PP

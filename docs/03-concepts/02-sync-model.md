@@ -276,7 +276,9 @@ Rebuilding walks every commit since B, pushed or not. Each clone
 remembers the commits it rebuilt in `.git/splice-rebuilds`, so later
 runs only walk the commits added since. The file is a cache: deleting
 it is safe, and the next run walks everything again, as the first run
-in a fresh clone does.
+in a fresh clone does. With `GIT_SPLICE_TRACE=1`, a command prints which
+rebuilds and steps it computes, takes from the cache, or forgets, a line
+each, as `GIT_TRACE` prints Git's commands.
 [`pull --bump`](../04-advanced-workflows/03-bump.md) moves B forward where that cost
 matters.
 

@@ -45,14 +45,14 @@ impl ExecutionContext {
     /// concern, and its rebuilds may differ now, e.g. after a fetch.
     pub(crate) fn start_command(&mut self) {
         self.left_out.clear();
-        self.forget_rebuilds();
+        self.forget_rebuilds("a new command");
     }
 
     /// Forgets the rebuilds kept so far: a fetch, a push, or a commit made
     /// again can change them.
-    pub(crate) fn forget_rebuilds(&mut self) {
+    pub(crate) fn forget_rebuilds(&mut self, why: &str) {
         if let Some(cache) = &mut self.rebuild_cache {
-            cache.forget_rebuilds();
+            cache.forget_rebuilds(why);
         }
     }
 
