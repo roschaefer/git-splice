@@ -32,6 +32,14 @@ lfs_oid() {
   [ -f "$(lfs_object .git/lfs "$oid")" ]
 }
 
+@test "clone: downloads the Git LFS content of an upstream given as a path" {
+  scenario_lfs_upstream "$monorepo" "$upstream"
+  cd "$monorepo"
+  run splice clone "$(realpath --relative-to=. "$upstream")" vendor/a
+  [ "$status" -eq 0 ]
+  [ "$(cat vendor/a/model.bin)" = "weights, version 1" ]
+}
+
 @test "fetch: an upstream without Git LFS files runs no git lfs" {
   load '../09-scenarios/01-everyday-sync/02-up-to-date/setup'
   scenario_up_to_date "$monorepo" "$upstream"
