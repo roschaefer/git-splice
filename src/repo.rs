@@ -132,6 +132,10 @@ pub struct Repo<'context> {
     /// commit in its history that the upstream branch has.
     pub remade: HashMap<String, String>,
     pub rebuild_without_synced: bool,
+    /// While a rebuild walks a splice's history in the upstream above: the
+    /// splice's path there and its path in HEAD, which the splices inside it
+    /// are named by.
+    pub from_above: Option<(String, String)>,
     pub joins_rewritten: bool,
     pub merge_bump: bool,
     pub merge_rebase: bool,
@@ -928,6 +932,7 @@ impl<'context> Repo<'context> {
             splice_ids: Default::default(),
             remade: Default::default(),
             rebuild_without_synced: Default::default(),
+            from_above: Default::default(),
             joins_rewritten: Default::default(),
             merge_bump: Default::default(),
             merge_rebase: Default::default(),

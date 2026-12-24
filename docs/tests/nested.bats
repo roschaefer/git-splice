@@ -842,6 +842,29 @@ b_rewritten_in_upstream_a() {
   [[ "$output" != *"b/.splice can't be read"* ]]
 }
 
+@test "nested: a splice inside b that can't be rebuilt in the history of a's upstream is named by its path in the monorepo" {
+  scenario_three_levels "$monorepo" "$upstream"
+  work_in_upstream_a
+  local synced
+  synced="$(git config --file b/c/.splice splice.commit)"
+  # c's record names a commit c's upstream never had, then the one before.
+  echo "lost" >>b/c/file.txt
+  git config --file b/c/.splice splice.commit "$(printf '1%.0s' {1..40})"
+  git commit -q -am "c: lost"
+  git checkout -q HEAD~1 -- b/c/file.txt
+  git config --file b/c/.splice splice.commit "$synced"
+  git commit -q -am "c: back"
+  git push -q origin main
+  cd "$monorepo"
+  splice pull vendor/a >/dev/null
+  run splice rebuild vendor/a/b
+  [ "$status" -eq 1 ]
+  [ "${lines[0]}" = "!!   vendor/a/b/c: can't be rebuilt here, and the rebuild of the splice around it records it" ]
+  [ "${lines[2]}" = "     git splice fetch vendor/a/b/c" ]
+  run splice fetch vendor/a/b/c
+  [ "$status" -eq 0 ]
+}
+
 @test "nested: a change to b after a pull of a that took b across a rewrite of b's upstream is pushed on top of the rewritten commit, without the rewritten-away one" {
   b_rewritten_in_upstream_a
   commit_local "$monorepo" vendor/a/b "b local"
