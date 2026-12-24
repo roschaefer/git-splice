@@ -24,11 +24,11 @@ commit that isn't part of that splice's history:
 - **So a push publishes the inner upstream's history to the outer
   upstream**, merged with the outer upstream's own. The files stay
   the outer upstream's.
-- **A `.splice` like this is the editor's to keep right.** A check that
-  the synced commit is part of the splice's own history, as
-  [#7](https://github.com/roschaefer/git-splice/issues/7) asks for, would
-  catch it. Until then, the way out is to give each `.splice` back its
-  own id before the push.
+- **A `.splice` like this is the editor's to keep right.** The synced
+  commit is an upstream commit, so the check that refuses a
+  [monorepo commit as the synced commit](../../01-everyday-sync/02-up-to-date/monorepo-commit-as-synced-commit.md)
+  lets it through. The way out is to give each `.splice` back its own
+  id before the push.
 
 ## Output
 

@@ -1097,6 +1097,9 @@ impl Repo<'_> {
             }
             lineage.synced.clear();
         }
+        if !from_above && !lineage.synced.is_empty() {
+            self.refuse_monorepo_commit_as_synced(&lineage, name)?;
+        }
 
         let (prev, range, start) = if lineage.synced.is_empty() {
             let Some((range, mount)) = from_mount(&mut lineage, name)? else {
@@ -1114,6 +1117,24 @@ impl Repo<'_> {
             prev = self.rebuild_walk(&segment.path, prev, &segment.range, true)?;
         }
         Ok((prev, start))
+    }
+
+    /// A synced commit from the monorepo's own history drags that history,
+    /// files outside the splice included, into what the rebuild publishes.
+    /// Upstream history the monorepo merged in is on a fetched branch.
+    fn refuse_monorepo_commit_as_synced(&mut self, lineage: &Lineage, name: &str) -> Res<()> {
+        let (last_sync, synced) = (&lineage.last_sync, &lineage.synced);
+        if !is_ancestor(synced, last_sync) || self.on_an_upstream_of(name, synced) {
+            return Ok(());
+        }
+        fail(
+            Status::new(format!(
+                "{name}: {} records {} as the synced commit, a commit of the monorepo's own history that no fetched upstream branch has",
+                short(last_sync),
+                short(synced)
+            ))
+            .hint("a push builds on the synced commit, and would publish the monorepo's history with it"),
+        )
     }
 
     /// Takes the history from <above> as the splice's start: its rebuild at
