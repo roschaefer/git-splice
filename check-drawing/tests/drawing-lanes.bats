@@ -68,7 +68,7 @@ edit_drawing() {
 }
 
 @test "drawing lanes: a commit in another splice's lane" {
-  edit_drawing -u '//mxCell[@id="m"]/mxGeometry/@x' -v 500
+  edit_drawing -u '//mxCell[@id="m"]/mxGeometry/@x' -v 380
   run check_drawing "$drawing" "${revs[@]}"
   [ "$status" -eq 1 ]
   [ "${lines[0]}" = "!!   m is in the lane vendor/a/, but isn't in that splice's upstream history or R" ]
@@ -95,7 +95,7 @@ edit_drawing() {
 }
 
 @test "drawing lanes: a commit that juts out of its lane is outside it" {
-  edit_drawing -u '//mxCell[@id="m"]/mxGeometry/@x' -v 860
+  edit_drawing -u '//mxCell[@id="m"]/mxGeometry/@x' -v 720
   run check_drawing "$drawing" "${revs[@]}"
   [ "$status" -eq 1 ]
   [ "${lines[0]}" = "!!   m isn't a monorepo commit, but it's outside every lane: draw it in its splice's lane" ]
@@ -116,7 +116,7 @@ edit_drawing() {
 }
 
 @test "drawing lanes: a nested splice's lane may cover the middle of its parent's" {
-  edit_drawing -u '//mxCell[@id="lane_b"]/mxGeometry/@x' -v 400 -u '//mxCell[@id="lane_b"]/mxGeometry/@width' -v 490
+  edit_drawing -u '//mxCell[@id="lane_b"]/mxGeometry/@x' -v 400 -u '//mxCell[@id="lane_b"]/mxGeometry/@width' -v 340
   run check_drawing "$drawing" "${revs[@]}"
   [ "$status" -eq 0 ]
   [ "$output" = "ok   nested-splices.drawio: 4 commits, 5 arrows, 4 boxes, 2 lanes" ]
